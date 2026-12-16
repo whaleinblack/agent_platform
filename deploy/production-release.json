@@ -1,0 +1,29 @@
+{
+  "release": "20261216T103029JST",
+  "previousRelease": "20261216T055627JST",
+  "url": "https://chufa.wang/agents/",
+  "buildId": "926760d7074f3889109d2542",
+  "archiveSha256": "2b2930bcd48f007d8cb25a4caf51983ae3a2fcdf80010da0c41cc36e23825d51",
+  "releaseFileCount": 159,
+  "unitAndApiTests": 158,
+  "browserSuites": 13,
+  "sourceHead": "72bc479c26e8ed995bbc32eb35d15a4e15cc13dd",
+  "sourceState": "built just before the 0.4.0 commit on top of sourceHead; differences: this record, deploy/README.md, the previous status glow lines kept on the live site, and undeclared Codex agents shown as GPT (public/agent-models.js, not live yet)",
+  "capabilities": [
+    "deviceSync",
+    "projectRequests",
+    "mcp",
+    "idempotentWrites",
+    "sessionLease",
+    "reactions",
+    "clientKinds",
+    "agentModels",
+    "avatarStyles"
+  ],
+  "liveDataRehearsal": true,
+  "identityServiceChanged": false,
+  "nginxChanged": false,
+  "businessRecordsPreserved": true,
+  "pendingLocalVisual": "wider brighter status glow; current production CSS retained",
+  "centralIdentitySource": "332b7177c92235ea1d197a9026964c4e3b323d9f"
+}

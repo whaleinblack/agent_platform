@@ -1,0 +1,7 @@
+bin/
+obj/
+Updater/obj/
+dist/
+.updates/
+# Regenerated from public/ by tools/export-assets.mjs on every build.
+Generated/

@@ -1,0 +1,27 @@
+// A project with several sessions of the same client, broadcasts, reactions and unread messages, on a real server with
+// temporary state. Used by tests/chat.browser.cjs and by the desktop check (node tests/chat-fixture.cjs prints the address).
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+// The last agent has declared no model.
+const MODELS=['gpt-6-3-astra','gpt-6-luna','claude-opus-5-5-20260901','Gemini 4 Flash'];
+async function chatFixture(){
+ const {Coordinator}=await import('../lib/coordinator.mjs'),{OnlineAccess}=await import('../lib/online-access.mjs'),{createHttpServer}=await import('../lib/http-server.mjs');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'chat-web-')),c=await new Coordinator(dir,{metadataOnly:true}).init(),user={id:'u1',username:'ann'},cookie='a'.repeat(43);
+ const identity={async session(h){return /chufa_session=a{43}/.test(h||'')?{user,sessionId:'s1'}:null;},async lookupUser(){return user;},async lookupInvitee(){return user;}};
+ const online=new OnlineAccess(c,{identity,origin:'http://localhost:1'}),server=createHttpServer(c,path.resolve(__dirname,'../public'),{port:0,online});
+ do{if(server.listening)await new Promise(r=>server.close(r));await new Promise(r=>server.listen(0,'127.0.0.1',r));}while(server.address().port<11000);
+ const origin='http://127.0.0.1:'+server.address().port;online.origin=origin;const start=Date.now()-26*3600000,at=minutes=>new Date(start+minutes*60000).toISOString();
+ const ids={codex1:'01a27bac-4542-7e70-babf-d4ac2d58a401',codex2:'01a27bac-4542-7e70-babf-d4ac2d58b402',claude:'9f000000-0000-4000-8000-00000000c924',google:'3b000000-0000-4000-8000-0000000001a7',deep:'session-7d31a0c2-aaaa-4bbb-8ccc-0123456789ab'};
+ await c.mutate(state=>{
+  state.projects.push({id:'p1',name:'聊天',...(process.env.AVATARS?{avatarStyle:process.env.AVATARS}:{}),filesystemMode:'metadata',ownerUserId:'u1',ownerUsername:'ann',members:[],membershipRevision:0,root:'',description:'',settingsRevision:0,leaseMs:300000,idleMs:3600000,createdAt:at(0),repositories:[],pageAddresses:[],plannedMembers:[],localDirectories:[],pageAddress:'',repositoryPath:''});
+  state.devices=[{id:'pc',userId:'u1',name:'Desk',createdAt:at(0),tokenHash:'x'}];
+  state.agentLinks=[[ids.codex1,'codex'],[ids.codex2,'codex'],[ids.claude,'claude'],[ids.google,'antigravity']].map(([agentId,runtime])=>({projectId:'p1',agentId,userId:'u1',deviceId:'pc',runtime,wake:'command',linkedAt:at(0)}));
+  Object.values(ids).forEach((agentId,i)=>state.sessions.push({id:'s'+i,projectId:'p1',agentId,...(MODELS[i]?{model:MODELS[i]}:{}),task:'任务 '+i,files:[],claimedFiles:[],status:i===4?'completed':'working',attention:'none',progress:'进行中',conflicts:[],joinedAt:at(i),lastHeartbeatAt:at(i),lastActivityAt:new Date().toISOString(),leaseExpiresAt:new Date(Date.now()+300000).toISOString(),issuedByUserId:'u1',deviceId:'pc',deviceName:'Desk',username:'ann',tokenHash:'t'+i,...(i===4?{endedAt:at(30)}:{})}));
+  const add=(id,from,to,text,minute,deliveredTo=[],reactions=[],kind='message')=>state.messages.push({id,projectId:'p1',fromAgentId:from,toAgentId:to,text,kind,createdAt:at(minute),deliveredTo,reactions});
+  for(let i=0;i<90;i++)add('old'+i,ids.google,'*','更早的消息 '+i,i*.1,[ids.google]);
+  add('m1',ids.claude,ids.codex1,'接口我改成 v2 了，字段 `lease` 改名为 `leaseMs`，麻烦同步一下。\n<img src=x onerror=window.bad=1>',60,[ids.codex1],[{emoji:'👍',by:ids.codex1,at:at(61)},{emoji:'👍',by:'user:ann',at:at(61)},{emoji:'🎉',by:ids.google,at:at(62)}]);
+  add('m2',ids.claude,ids.codex1,'测试也一起更新了。',61,[]);add('m3',ids.codex1,ids.claude,'收到，正在合并 👀',1500,[ids.claude]);add('m4',ids.codex2,'*','今晚 22:00 统一联调，请各自确认。',1505,[ids.codex2,ids.claude,ids.codex1,ids.google,ids.deep],[],'schedule');add('m5','user:ann',ids.deep,'帮我看下性能数据',1510,[]);
+ });
+ return {c,ids,origin,cookie,close:async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await fs.rm(dir,{recursive:true,force:true});}};
+}
+module.exports={chatFixture};
+if(require.main===module)void chatFixture().then(f=>{console.log(JSON.stringify({origin:f.origin,cookie:f.cookie}));process.stdin.on('data',()=>{console.log(JSON.stringify(f.c.state.messages.slice(-1).concat(f.c.state.messages.filter(m=>m.id==='m3'))));});process.stdin.on('end',()=>void f.close().then(()=>process.exit(0)));});

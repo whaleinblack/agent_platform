@@ -1,0 +1,25 @@
+[Unit]
+Description=Agent collaboration platform (chufa.wang/agents)
+After=network.target chufa-identity.service
+Wants=chufa-identity.service
+# Per-request identity verification fails closed; dependency maintenance must not
+# stop this coordinator and invalidate unrelated agents' file claims.
+
+[Service]
+Type=simple
+User=chufa-agents
+Group=chufa-agents
+WorkingDirectory=/srv/helper_sites/services/agents/current
+Environment=AGENT_COORD_ONLINE_CONFIG=/srv/helper_sites/services/agents/private/config.json
+ExecStart=/opt/travel-planner/node-v24/bin/node online-server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/helper_sites/services/agents/state
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,652 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using AgentDesk.Controls;
+using AgentDesk.Core;
+using AgentDesk.Views;
+
+namespace AgentDesk
+{
+    // Port of public/app.js: one single-flight sync loop (every 2 s), keyed list updates and the same texts.
+    public partial class MainWindow : Window
+    {
+        static readonly Dictionary<string, string> StatusNames = new Dictionary<string, string> { ["working"] = "工作中", ["waiting"] = "等待中", ["completed"] = "已完成", ["idle"] = "已空闲", ["failed"] = "失败", ["cancelled"] = "已取消", ["timed_out"] = "已超时" };
+        static readonly Dictionary<string, string> EventNames = new Dictionary<string, string> { ["project.created"] = "项目已创建", ["agent.joined"] = "Agent 已加入", ["agent.updated"] = "会话已更新", ["message.sent"] = "消息已发送", ["note.posted"] = "公告已发布", ["project.updated"] = "项目设置已更新", ["project.deleted"] = "项目已归档", ["rules.updated"] = "规则已更新", ["rules.confirmed"] = "规则已确认", ["rules.granted"] = "已授予规则修改授权", ["rules.grantRevoked"] = "已撤销规则修改授权", ["agent.linked"] = "Agent 已关联电脑", ["agent.unlinked"] = "Agent 已取消关联", ["workspace.updated"] = "代码工作区已更新", ["message.reacted"] = "表情回应已更新" };
+        static readonly Dictionary<string, string> SignalNames = new Dictionary<string, string> { ["green"] = "开发中", ["yellow"] = "等待用户判断或暂停", ["red"] = "有报警需要处理", ["off"] = "无 Agent 工作" };
+        public static readonly Dictionary<string, string> RoleNames = new Dictionary<string, string> { ["owner"] = "所有者", ["admin"] = "管理", ["editor"] = "开发", ["viewer"] = "查看" };
+        static readonly string[] Rights = { "read", "edit", "manage", "delete", "manageMembers", "manageRules", "issueAgents" };
+
+        public readonly Api Api;
+        List<Dictionary<string, object>> projects = new List<Dictionary<string, object>>();
+        readonly Dictionary<string, Dictionary<string, object>> snapshots = new Dictionary<string, Dictionary<string, object>>();
+        readonly Dictionary<string, (string recipient, string text, bool schedule, string feedback, string tone)> messageDrafts = new Dictionary<string, (string, string, bool, string, string)>();
+        readonly Dictionary<string, bool> weekOpen = new Dictionary<string, bool>();
+        bool projectsLoaded, busy, queued, signInRequired, messagePending, screenshotTaken, loginPending;
+        string selectedId = "", selectedSession = "", tab = "agents", syncError = "", accountCode = "";
+        Dictionary<string, object> accountUser;
+        DateTime? lastSync;
+        readonly DispatcherTimer timer = new DispatcherTimer();
+        readonly ObservableCollection<ProjectItem> projectItems = new ObservableCollection<ProjectItem>();
+        readonly ObservableCollection<AgentRow> agentRows = new ObservableCollection<AgentRow>();
+        readonly ObservableCollection<NoteWeek> noteWeeks = new ObservableCollection<NoteWeek>();
+        readonly ObservableCollection<EventItem> eventItems = new ObservableCollection<EventItem>();
+
+        public MainWindow(string baseUrl, string devCookie)
+        {
+            InitializeComponent();
+            InitializeShell();
+            Api = new Api(baseUrl, devCookie);
+            Api.SignInRequired += (s, e) => { Api.ForgetSession(); RequireSignIn(); };
+            ProjectList.ItemsSource = projectItems;
+            AgentRows.ItemsSource = agentRows;
+            NoteWeeks.ItemsSource = noteWeeks;
+            InitializeChat();
+            EventList.ItemsSource = eventItems;
+            timer.Tick += (s, e) => { timer.Stop(); _ = Sync(); };
+            SourceInitialized += (s, e) => Theme.StyleTitleBar(this);
+            Activated += (s, e) => RequestSync();
+            I18n.Changed += (s, e) => { Render(); RenderBridge(); };
+            Theme.Changed += (s, e) => RenderThemeControl();
+            SelectByTag(ThemeSelect, Theme.Mode);
+            SelectByTag(LanguageSelect, I18n.Language);
+            RenderThemeControl();
+            ApplyTab();
+            InitializeBridge();
+            Render();
+            // Start syncing even when launched hidden in the tray (the window may never load).
+            Dispatcher.BeginInvoke(new Action(() => _ = Sync()), DispatcherPriority.Loaded);
+        }
+
+        // ---------- data access ----------
+        Dictionary<string, object> Snapshot() => snapshots.TryGetValue(selectedId, out var data) ? data : null;
+        Dictionary<string, object> SelectedProject() => projects.FirstOrDefault(p => J.Str(p, "id") == selectedId) ?? J.Obj(Snapshot(), "project");
+        static bool Active(object agent) => J.Str(agent, "status") is var status && (status == "working" || status == "waiting");
+        static bool Matches(string query, params string[] values) => string.Join("\n", values).IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+        public Dictionary<string, bool> Access(Dictionary<string, object> project = null)
+        {
+            var granted = J.Obj(project ?? SelectedProject(), "permissions");
+            return Rights.ToDictionary(key => key, key => J.Bool(granted, key));
+        }
+        static IEnumerable<Dictionary<string, object>> Newest(IEnumerable<Dictionary<string, object>> items, string field = "createdAt") =>
+            items.Reverse().OrderByDescending(item => J.Time(item, field) ?? DateTime.MinValue);
+        public static string CleanError(Exception error)
+        {
+            if (error is ApiError api)
+            {
+                if (api.Code == "PROJECT_PERMISSION_REQUIRED") return I18n.T("你在此项目中没有该权限。");
+                if (api.Code == "IDENTITY_UNAVAILABLE") return I18n.T("账户服务暂时不可用，请稍后重试。");
+                return I18n.T(api.Source ?? "请求失败，请稍后重试。");
+            }
+            return I18n.T("请求失败，请稍后重试。");
+        }
+
+        // ---------- sync ----------
+        void RequireSignIn()
+        {
+            timer.Stop();
+            queued = false;
+            Api.Token = "";
+            Api.Generation++;
+            signInRequired = true;
+            syncError = "";
+            projects = new List<Dictionary<string, object>>();
+            projectsLoaded = false;
+            snapshots.Clear();
+            selectedId = selectedSession = "";
+            CloseDialog(true);
+            Render();
+        }
+
+        async Task Bootstrap()
+        {
+            // A failed session check is a connection error, not a sign-out; only an explicit answer signs out.
+            var session = await Api.Send("/api/auth/session");
+            var authenticated = J.Bool(session, "authenticated");
+            accountUser = authenticated ? J.Obj(session, "user") : null;
+            accountCode = authenticated ? "" : J.Str(session, "code");
+            // No session, or an expired one: forget it. A denied account keeps its session so it can switch or change password.
+            if (!authenticated && accountCode == "") Api.ForgetSession();
+            if (!authenticated) { RequireSignIn(); throw new ApiError("需要登录", 401, "", true); }
+            var result = await Api.Send("/api/bootstrap");
+            if (J.Obj(result, "user") is Dictionary<string, object> user) accountUser = user;
+            var token = J.Str(result, "token");
+            if (token == "") throw new ApiError("服务未返回管理员凭据。", 0);
+            Api.Token = token;
+            Api.Generation++;
+            signInRequired = false;
+            Api.PersistSession();
+            if (!projectsLoaded && J.Obj(result, "snapshot") is Dictionary<string, object> snapshot && J.Get(snapshot, "projects") is object[])
+            {
+                projects = J.Objs(snapshot, "projects").ToList();
+                projectsLoaded = true;
+                if (selectedId == "" && projects.Count > 0) SelectProject(J.Str(projects[0], "id"), false);
+                Render();
+            }
+        }
+
+        public void RequestSync() { timer.Stop(); _ = Sync(); }
+
+        async Task Sync()
+        {
+            if (busy) { queued = true; return; }
+            timer.Stop();
+            busy = true;
+            RenderConnection();
+            try
+            {
+                if (Api.Token == "") await Bootstrap();
+                var list = await Api.Send("/api/projects");
+                if (!(J.Get(list, "projects") is object[])) throw new ApiError("项目列表格式无效。", 0);
+                projects = J.Objs(list, "projects").ToList();
+                projectRequests = J.Objs(list, "projectRequests").ToList();
+                projectsLoaded = true;
+                if (selectedId == "" || !projects.Any(p => J.Str(p, "id") == selectedId)) SelectProject(projects.Count > 0 ? J.Str(projects[0], "id") : "", false);
+                Render();
+                var projectId = selectedId;
+                if (projectId != "")
+                {
+                    var data = await Api.Send("/api/projects/" + Uri.EscapeDataString(projectId));
+                    if (J.Str(J.Obj(data, "project"), "id") != projectId || !new[] { "agents", "messages", "notes", "events" }.All(key => J.Get(data, key) is object[]))
+                        throw new ApiError("项目快照格式无效。", 0);
+                    snapshots[projectId] = data;
+                }
+                syncError = "";
+                lastSync = DateTime.UtcNow;
+                await CheckCapabilities();
+            }
+            catch (ApiError error)
+            {
+                if (error.Stale) { }
+                else if (error.SignInRequired) RequireSignIn();
+                else
+                {
+                    syncError = CleanError(error);
+                    if (error.Status == 403) Api.Token = "";
+                }
+            }
+            finally
+            {
+                busy = false;
+                Render();
+                NotifySignals();
+                ShowProjectRequest();
+                var delay = queued ? 0 : 2000;
+                queued = false;
+                if (!signInRequired) { timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, delay)); timer.Start(); }
+                TakeScreenshotIfRequested();
+            }
+        }
+
+        // ---------- selection ----------
+        void SaveMessageDraft()
+        {
+            if (selectedId == "") return;
+            messageDrafts[selectedId] = (recipientId, MessageText.Text, KindSchedule.IsChecked == true, MessageFeedback.Text, (string)MessageFeedback.Tag ?? "");
+        }
+        void LoadMessageDraft()
+        {
+            messageDrafts.TryGetValue(selectedId, out var draft);
+            SetRecipient(draft.recipient);
+            MessageText.Text = draft.text ?? "";
+            KindSchedule.IsChecked = draft.schedule;
+            Feedback(MessageFeedback, draft.feedback ?? "", draft.tone ?? "", raw: true);
+        }
+        void SelectProject(string id, bool refresh = true)
+        {
+            if (selectedId == id) return;
+            SaveMessageDraft();
+            selectedId = id;
+            selectedSession = "";
+            LoadMessageDraft();
+            Render();
+            if (refresh) RequestSync();
+        }
+
+        // ---------- rendering ----------
+        void Render()
+        {
+            RenderProjects();
+            RenderHeading();
+            RenderAgents();
+            RenderWorkspaces();
+            RenderNotes();
+            RenderMessages();
+            RenderEvents();
+            RenderConnection();
+            RenderPanels();
+        }
+
+        partial void RenderPanels();
+
+        void RenderConnection()
+        {
+            var connected = lastSync != null && syncError == "" && !signInRequired;
+            ConnectionDot.Tone = signInRequired ? "owner-required" : syncError != "" ? "error" : connected ? "connected" : "";
+            ConnectionText.Text = I18n.T(signInRequired ? "未登录" : syncError != "" ? "连接中断" : connected ? "已连接" : "正在连接");
+            var spin = (RotateTransform)RefreshIcon.RenderTransform;
+            if (busy && spin.HasAnimatedProperties == false) spin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.4)) { RepeatBehavior = RepeatBehavior.Forever });
+            else if (!busy) spin.BeginAnimation(RotateTransform.AngleProperty, null);
+            SyncError.Visibility = syncError != "" && !signInRequired ? Visibility.Visible : Visibility.Collapsed;
+            SyncErrorText.Text = syncError != "" ? I18n.T("{error} 将自动重试。", "error", syncError) : "";
+            LastSync.Text = signInRequired ? I18n.T("等待登录") : lastSync is DateTime time ? I18n.T("同步于 {time}", "time", Format.Time(time)) : I18n.T("尚未同步");
+            var hasProject = selectedId != "" && Snapshot() != null;
+            var rights = Access();
+            var signedIn = Api.Token != "";
+            MessageFields.IsEnabled = signedIn && hasProject && !messagePending && rights["edit"];
+            SettingsButton.IsEnabled = signedIn && selectedId != "" && rights["manage"];
+            SettingsButton.ToolTip = selectedId != "" && !rights["manage"] ? I18n.T("你在此项目中没有该权限。") : null;
+            MembersButton.IsEnabled = DirsButton.IsEnabled = signedIn && selectedId != "" && rights["read"];
+            NewProjectButton.IsEnabled = WelcomeNewProject.IsEnabled = signedIn;
+            OpenNoteButton.IsEnabled = signedIn && hasProject && rights["edit"];
+            RenderAccount();
+        }
+
+        // Project light (same rule as the web): the server's summary wins; otherwise only the selected project's live data.
+        string ProjectSignal(Dictionary<string, object> project)
+        {
+            var summary = J.Str(J.Obj(project, "activity"), "signal");
+            if (SignalNames.ContainsKey(summary)) return summary;
+            var data = J.Str(project, "id") == selectedId ? Snapshot() : null;
+            if (data == null) return "off";
+            var now = DateTime.UtcNow;
+            var agents = J.Objs(data, "agents").ToList();
+            var live = agents.Where(Active).ToList();
+            var recentFailure = agents.Any(a => (J.Str(a, "status") == "failed" || J.Str(a, "status") == "timed_out") && now - (J.Time(a, "endedAt") ?? DateTime.MinValue) < TimeSpan.FromMinutes(30));
+            if (recentFailure || live.Any(a => J.Str(a, "attention") == "error" || (J.Time(a, "leaseExpiresAt") ?? DateTime.MaxValue) <= now)) return "red";
+            if (live.Any(a => J.Str(a, "status") == "waiting" || J.Str(a, "attention") == "user" || J.Str(a, "attention") == "paused")) return "yellow";
+            return live.Any(a => J.Str(a, "status") == "working") ? "green" : "off";
+        }
+
+        void RenderProjects()
+        {
+            var query = ProjectSearch.Text;
+            var visible = projects.Where(p => Matches(query, J.Str(p, "name"), J.Str(p, "root"), J.Str(p, "description"))).ToList();
+            ProjectCount.Text = projects.Count.ToString(CultureInfo.InvariantCulture);
+            var items = visible.Select(p =>
+            {
+                var signal = ProjectSignal(p);
+                var owner = J.Str(p, "ownerUsername");
+                return new ProjectItem
+                {
+                    Id = J.Str(p, "id"), Name = J.Str(p, "name"), Signal = signal, Selected = J.Str(p, "id") == selectedId,
+                    Subtitle = J.Str(p, "root") != "" ? J.Str(p, "root") : owner != "" ? I18n.T("所有者") + " · " + owner : "",
+                    Tip = $"{J.Str(p, "name")}\n{J.Str(p, "root")}\n{I18n.T(SignalNames[signal])}".Replace("\n\n", "\n")
+                };
+            }).ToList();
+            Collections.Reconcile(projectItems, items, (current, incoming) => current.CopyFrom(incoming));
+            ProjectEmpty.Visibility = visible.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            ProjectEmpty.Text = I18n.T(signInRequired && !projectsLoaded ? "登录后查看项目" : !projectsLoaded ? (syncError != "" ? "项目暂不可用" : "正在加载项目…") : projects.Count == 0 ? "暂无项目" : "没有匹配的项目");
+        }
+
+        // Signed in centrally but not allowed here: explain why instead of asking to sign in again.
+        static readonly Dictionary<string, (string title, string text, string action)> AccessNotices = new Dictionary<string, (string, string, string)>
+        {
+            ["APP_ACCESS_REQUIRED"] = ("暂无 Agent 协调台使用权限", "你已登录 chufa.wang，但这个账号还没有开通 Agent 协调台。请联系管理员在用户管理中为你开通，或切换账号。", "切换账号"),
+            ["PASSWORD_CHANGE_REQUIRED"] = ("需要先修改密码", "这个账号还在使用临时密码。请先在 chufa.wang 账户页修改密码，然后回到这里刷新。", "前往修改密码"),
+            ["ACCOUNT_DISABLED"] = ("账号已停用", "这个 chufa.wang 账号已停用，无法使用 Agent 协调台。请联系管理员。", "切换账号")
+        };
+
+        void RenderHeading()
+        {
+            var project = SelectedProject();
+            ProjectTitle.Text = project != null ? J.Str(project, "name") : I18n.T("选择项目");
+            ProjectRoot.Text = J.Str(project, "root");
+            ProjectRoot.Visibility = ProjectRoot.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            ProjectDescription.Text = J.Str(project, "description");
+            ProjectDescription.Visibility = ProjectDescription.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            ProjectSettingsText.Text = project != null ? I18n.T("租约 {lease} · 空闲 {idle}", "lease", Format.Duration(J.Num(project, "leaseMs")), "idle", Format.Duration(J.Num(project, "idleMs"))) : "";
+            var role = J.Str(project, "role");
+            ProjectAccess.Text = project != null && role != "" ? I18n.T("所有者 {owner} · 你的角色：{role}", "owner", J.Str(project, "ownerUsername") is var owner && owner != "" ? owner : "—", "role", I18n.T(RoleNames.TryGetValue(role, out var name) ? name : role)) : "";
+            ProjectAccess.Visibility = ProjectAccess.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            foreach (var button in new[] { SettingsButton, DirsButton, MembersButton }) button.Visibility = project != null ? Visibility.Visible : Visibility.Collapsed;
+            Workspace.Visibility = project != null ? Visibility.Visible : Visibility.Collapsed;
+            Welcome.Visibility = project != null ? Visibility.Collapsed : Visibility.Visible;
+            var denied = signInRequired && AccessNotices.TryGetValue(accountCode, out var notice) ? notice : default;
+            WelcomeTitle.Text = I18n.T(denied.title ?? (signInRequired ? "登录 Agent 协调台" : syncError != "" && !projectsLoaded ? "工作区暂不可用" : !projectsLoaded ? "正在连接工作区" : "暂无项目"));
+            WelcomeText.Text = I18n.T(denied.text ?? (signInRequired ? "使用 chufa.wang 账户登录后，查看你有权限的项目。" : syncError != "" && !projectsLoaded ? "请检查本地服务连接。" : !projectsLoaded ? "正在获取项目数据…" : "项目列表为空。"));
+            WelcomeNewProject.Visibility = signInRequired ? Visibility.Collapsed : Visibility.Visible;
+            WelcomeLogin.Visibility = signInRequired && denied.title != null ? Visibility.Visible : Visibility.Collapsed;
+            WelcomeLoginText.Text = I18n.T(denied.action ?? "");
+            SignInForm.Visibility = signInRequired && denied.title == null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        static string Lease(Dictionary<string, object> agent)
+        {
+            if (!Active(agent)) return I18n.T("已结束");
+            if (!(J.Time(agent, "leaseExpiresAt") is DateTime time)) return I18n.T("租约未记录");
+            var seconds = (int)Math.Ceiling((time - DateTime.UtcNow).TotalSeconds);
+            return seconds <= 0 ? I18n.T("租约已过期") : I18n.T("租约剩余 {n} 秒", "n", seconds);
+        }
+        static string Progress(Dictionary<string, object> agent) =>
+            J.Num(agent, "progress") is double value ? value.ToString(CultureInfo.InvariantCulture) + "%" : J.Str(agent, "progress") is var text && text != "" ? text : I18n.T("未更新");
+        static string Origin(Dictionary<string, object> agent)
+        {
+            var user = J.Str(agent, "userDisplayName") is var display && display != "" ? display : J.Str(agent, "username");
+            var device = J.Str(agent, "deviceName");
+            return user == "" && device == "" ? "" : I18n.T("来自 {user} · {device}", "user", user == "" ? "—" : user, "device", device == "" ? "—" : device);
+        }
+        static string StatusName(string status) => I18n.T(StatusNames.TryGetValue(status, out var name) ? name : status == "" ? "未知状态" : status);
+
+        void RenderAgents()
+        {
+            var data = Snapshot();
+            var agents = J.Objs(data, "agents").ToList();
+            var query = AgentSearch.Text;
+            var visible = agents.Where(a => (ShowHistory.IsChecked == true || Active(a)) && Matches(query, J.Str(a, "agentId"), J.Str(a, "task"), J.Str(a, "progress"), J.Str(a, "id"), string.Join("\n", J.Strs(a, "files")), J.Str(a, "userDisplayName"), J.Str(a, "username"), J.Str(a, "deviceName")))
+                .OrderByDescending(a => Active(a)).ThenByDescending(a => J.Time(a, "joinedAt") ?? DateTime.MinValue).ToList();
+            StatWorking.Text = agents.Count(a => J.Str(a, "status") == "working").ToString(CultureInfo.InvariantCulture);
+            StatWaiting.Text = agents.Count(a => J.Str(a, "status") == "waiting").ToString(CultureInfo.InvariantCulture);
+            var conflicts = agents.Count(a => Active(a) && J.Arr(a, "conflicts").Any());
+            StatConflicts.Text = conflicts.ToString(CultureInfo.InvariantCulture);
+            StatConflicts.SetResourceReference(TextBlock.ForegroundProperty, conflicts > 0 ? "B.Danger" : "B.Text");
+            StatTotal.Text = agents.Count.ToString(CultureInfo.InvariantCulture);
+            AgentsCount.Text = agents.Count(Active).ToString(CultureInfo.InvariantCulture);
+            var rows = visible.Select(a =>
+            {
+                var conflictCount = J.Arr(a, "conflicts").Count();
+                var expired = Active(a) && J.Time(a, "leaseExpiresAt") is DateTime lease && lease <= DateTime.UtcNow;
+                return new AgentRow
+                {
+                    Id = J.Str(a, "id"), AgentId = J.Str(a, "agentId"), Who = Person(J.Str(a, "agentId")), Task = J.Str(a, "task"), Origin = Origin(a), Status = J.Str(a, "status"), StatusName = StatusName(J.Str(a, "status")),
+                    Progress = Progress(a), Files = J.Arr(a, "files").Count().ToString(CultureInfo.InvariantCulture), Claims = I18n.T("申领 {n}", "n", J.Arr(a, "claimedFiles").Count()),
+                    Conflicts = conflictCount > 0 ? I18n.T("{n} 处冲突", "n", conflictCount) : "", Heartbeat = Format.Relative(J.Time(a, "lastHeartbeatAt")), HeartbeatTip = Format.Date(J.Time(a, "lastHeartbeatAt")),
+                    Lease = Lease(a), Expired = expired, Active = Active(a), Selected = J.Str(a, "id") == selectedSession, CancelTip = I18n.T("终止 {agent} 的会话", "agent", J.Str(a, "agentId"))
+                };
+            }).ToList();
+            Collections.Reconcile(agentRows, rows, (current, incoming) => current.CopyFrom(incoming));
+            AgentEmpty.Visibility = visible.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            AgentEmpty.Text = I18n.T(data == null ? (syncError != "" ? "会话暂不可用，正在重试…" : "正在加载会话…") : query.Trim() != "" ? "没有匹配的会话" : agents.Count == 0 ? "暂无 Agent 会话" : ShowHistory.IsChecked != true ? "暂无活动会话" : "暂无会话");
+            var selected = agents.FirstOrDefault(a => J.Str(a, "id") == selectedSession);
+            if (selected == null) selectedSession = "";
+            SessionDetail.Visibility = selected != null ? Visibility.Visible : Visibility.Collapsed;
+            if (selected != null) SessionDetail.Content = DetailView.Build(selected, Person(J.Str(selected, "agentId")), StatusName(J.Str(selected, "status")), Origin(selected), Progress(selected), CloseDetail);
+        }
+
+        void CloseDetail() { selectedSession = ""; RenderAgents(); }
+
+        static readonly TimeZoneInfo Tokyo = TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time");
+        void RenderNotes()
+        {
+            var data = Snapshot();
+            var notes = Newest(J.Objs(data, "notes")).ToList();
+            var query = NoteSearch.Text;
+            var visible = notes.Where(n => Matches(query, J.Str(n, "title"), J.Str(n, "text"), string.Join("\n", J.Strs(n, "tags")), J.Str(n, "authorAgentId"))).ToList();
+            NotesCount.Text = notes.Count.ToString(CultureInfo.InvariantCulture);
+            var groups = new List<NoteWeek>();
+            var search = query.Trim().ToLowerInvariant();
+            foreach (var note in visible)
+            {
+                string id, label;
+                if (J.Time(note, "createdAt") is DateTime created)
+                {
+                    // Monday–Sunday weeks in Japan time, matching the web board.
+                    var local = TimeZoneInfo.ConvertTimeFromUtc(created, Tokyo).Date;
+                    var monday = local.AddDays(-(((int)local.DayOfWeek + 6) % 7));
+                    id = monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    label = $"{id} ～ {monday.AddDays(6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+                }
+                else { id = "undated"; label = I18n.T("日期未知"); }
+                var week = groups.FirstOrDefault(g => g.Key == id) ?? new NoteWeek { Key = id, Id = selectedId + ":" + id, Label = label };
+                if (!groups.Contains(week)) groups.Add(week);
+                var time = J.Time(note, "createdAt") is DateTime at ? TimeZoneInfo.ConvertTimeFromUtc(at, Tokyo).ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture) : I18n.T("未知时间");
+                week.Notes.Add(new NoteItem { Id = J.Str(note, "id"), Title = J.Str(note, "title"), Author = J.Str(note, "authorAgentId"), Time = time, Text = J.Str(note, "text"), Tags = J.Strs(note, "tags").ToList() });
+            }
+            groups = groups.OrderBy(g => g.Key == "undated").ThenByDescending(g => g.Key, StringComparer.Ordinal).ToList();
+            foreach (var week in groups)
+            {
+                week.Count = I18n.T("{n} 条公告", "n", week.Notes.Count);
+                var openKey = week.Key + "\u0000" + search;
+                week.Open = weekOpen.TryGetValue(openKey, out var open) ? open : search != "" || week == groups[0];
+            }
+            Collections.Reconcile(noteWeeks, groups, (current, incoming) =>
+            {
+                current.Label = incoming.Label;
+                current.Count = incoming.Count;
+                current.Open = incoming.Open;
+                current.Notes.Clear();
+                foreach (var note in incoming.Notes) current.Notes.Add(note);
+            });
+            NoteEmpty.Visibility = visible.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            NoteEmpty.Text = I18n.T(data == null ? "正在加载公告…" : query.Trim() != "" ? "没有匹配的公告" : "暂无公告");
+        }
+
+        static readonly System.Text.RegularExpressions.Regex Secret = new System.Text.RegularExpressions.Regex("token|authorization|password|secret|credential", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static object Redact(object value) => value switch
+        {
+            Dictionary<string, object> map => map.ToDictionary(pair => pair.Key, pair => Secret.IsMatch(pair.Key) ? I18n.T("[已隐藏]") : Redact(pair.Value)),
+            object[] items => items.Select(Redact).ToArray(),
+            _ => value
+        };
+        static string Pretty(object value) => PrettyJson.Format(Json.Write(Redact(value)));
+        void RenderEvents()
+        {
+            var data = Snapshot();
+            var query = EventSearch.Text;
+            string Name(Dictionary<string, object> e) => J.Str(e, "type") == "agent.left"
+                ? I18n.T("会话状态：{status}", "status", I18n.T(StatusNames.TryGetValue(J.Str(J.Obj(e, "data"), "status"), out var s) ? s : "已结束"))
+                : I18n.T(EventNames.TryGetValue(J.Str(e, "type"), out var name) ? name : J.Str(e, "type"));
+            var items = Newest(J.Objs(data, "events"), "at").Select(e =>
+            {
+                var detail = J.Obj(e, "data");
+                var subject = new[] { J.Str(detail, "agentId"), J.Str(detail, "title"), J.Str(detail, "name") }.FirstOrDefault(v => v != "") ?? "";
+                var type = J.Str(e, "type");
+                return new EventItem { Id = J.Str(e, "id") is var id && id != "" ? id : J.Str(e, "at") + type, Title = Name(e) + (subject != "" ? " · " + subject : ""), Time = Format.Date(J.Time(e, "at")), Details = Pretty(J.Get(e, "data")), Icon = type == "message.sent" ? "message-square" : type == "note.posted" ? "pin" : "activity" };
+            }).Where(e => Matches(query, e.Title, e.Details)).GroupBy(e => e.Id).Select(g => g.First()).ToList();
+            Collections.Reconcile(eventItems, items, (current, incoming) => current.CopyFrom(incoming));
+            EventCard.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            EventEmpty.Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            EventEmpty.Text = I18n.T(data == null ? "正在加载活动…" : query.Trim() != "" ? "没有匹配的活动" : "暂无活动");
+        }
+
+        void RenderAccount()
+        {
+            var name = J.Str(accountUser, "username");
+            AccountButton.Visibility = accountUser != null && !signInRequired ? Visibility.Visible : Visibility.Collapsed;
+            AccountName.Text = name;
+            AccountAvatar.Text = name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "";
+            AccountMenuHeader.Header = name + (J.Str(accountUser, "role") is var role && role != "" ? "\n" + I18n.T("全站角色：{role}", "role", role) : "");
+        }
+
+        void RenderThemeControl()
+        {
+            var title = $"{I18n.T(Theme.Mode == "system" ? "跟随系统" : "主题")} · {I18n.T(Theme.Resolved == "dark" ? "深色" : "浅色")}";
+            ThemeSelect.ToolTip = title;
+            AmbientWarm.Visibility = Theme.Resolved == "dark" ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // ---------- feedback helpers ----------
+        public static void Feedback(TextBlock target, string text, string tone = "", bool raw = false)
+        {
+            target.Text = raw ? text : I18n.T(text);
+            target.Tag = tone;
+            target.SetResourceReference(TextBlock.ForegroundProperty, tone == "error" ? "B.Danger" : tone == "success" ? "B.Mint" : "B.Muted");
+        }
+        static void SelectByTag(ComboBox box, string tag)
+        {
+            foreach (ComboBoxItem item in box.Items) if ((string)item.Tag == tag) { box.SelectedItem = item; return; }
+        }
+
+        // ---------- events ----------
+        void OnProjectClick(object sender, RoutedEventArgs e) => SelectProject((string)((FrameworkElement)sender).Tag);
+        void OnRefresh(object sender, RoutedEventArgs e) => RequestSync();
+        void OnSearchChanged(object sender, TextChangedEventArgs e) { if (IsLoaded) { Render(); } }
+        void OnFilterChanged(object sender, RoutedEventArgs e) { if (IsLoaded) Render(); }
+        void OnTab(object sender, RoutedEventArgs e)
+        {
+            tab = (string)((FrameworkElement)sender).Tag;
+            if (PanelAgents != null) ApplyTab();
+        }
+        void ApplyTab()
+        {
+            PanelAgents.Visibility = tab == "agents" ? Visibility.Visible : Visibility.Collapsed;
+            PanelBoard.Visibility = tab == "board" ? Visibility.Visible : Visibility.Collapsed;
+            PanelRoadmap.Visibility = tab == "roadmap" ? Visibility.Visible : Visibility.Collapsed;
+            PanelRules.Visibility = tab == "rules" ? Visibility.Visible : Visibility.Collapsed;
+            PanelMessages.Visibility = tab == "messages" ? Visibility.Visible : Visibility.Collapsed;
+            PanelEvents.Visibility = tab == "events" ? Visibility.Visible : Visibility.Collapsed;
+            // The selected tab's icon and count turn orange (.tabs [aria-selected="true"] svg / .count).
+            foreach (RadioButton button in Tabs.Children)
+            {
+                var selected = (string)button.Tag == tab;
+                if (!(button.Content is StackPanel content)) continue;
+                foreach (var child in content.Children)
+                {
+                    if (child is Controls.Icon icon) { if (selected) icon.SetResourceReference(Controls.Icon.ForegroundProperty, "B.Orange"); else icon.ClearValue(Controls.Icon.ForegroundProperty); }
+                    if (child is Border pill && pill.Child is TextBlock count)
+                    {
+                        pill.SetResourceReference(Border.BackgroundProperty, selected ? "B.OrangeSoft" : "B.Surface3");
+                        count.SetResourceReference(TextBlock.ForegroundProperty, selected ? "B.Orange" : "B.Text2");
+                    }
+                }
+            }
+            PlaceComposer();
+            RenderPanels();
+        }
+        // .workspace-header { flex-wrap: wrap }: keep at least ~320px for the title, otherwise move the actions below it.
+        void OnHeaderSize(object sender, SizeChangedEventArgs e)
+        {
+            HeaderActions.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var wrap = Header.ActualWidth - HeaderActions.DesiredSize.Width < 320;
+            Grid.SetRow(HeaderActions, wrap ? 1 : 0);
+            Grid.SetColumn(HeaderActions, wrap ? 0 : 1);
+            Grid.SetColumnSpan(HeaderActions, wrap ? 2 : 1);
+            HeaderActions.Margin = new Thickness(0, wrap ? 14 : 0, 0, 0);
+        }
+
+        public void SelectTab(string name)
+        {
+            foreach (RadioButton button in Tabs.Children) if ((string)button.Tag == name) button.IsChecked = true;
+        }
+        void OnSelectSession(object sender, RoutedEventArgs e)
+        {
+            var id = (string)((FrameworkElement)sender).Tag;
+            selectedSession = selectedSession == id ? "" : id;
+            RenderAgents();
+        }
+        void OnToggleWeek(object sender, RoutedEventArgs e)
+        {
+            var key = (string)((FrameworkElement)sender).Tag;
+            var week = noteWeeks.FirstOrDefault(w => w.Key == key);
+            if (week == null) return;
+            week.Open = !week.Open;
+            weekOpen[key + "\u0000" + NoteSearch.Text.Trim().ToLowerInvariant()] = week.Open;
+        }
+        void OnThemeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded || !(ThemeSelect.SelectedItem is ComboBoxItem item)) return;
+            Theme.Apply((string)item.Tag);
+            App.Settings.Theme = Theme.Mode;
+            App.Settings.Save();
+        }
+        void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded || !(LanguageSelect.SelectedItem is ComboBoxItem item)) return;
+            I18n.SetLanguage((string)item.Tag);
+            App.Settings.Language = I18n.Language;
+            App.Settings.Save();
+            RenderThemeControl();
+        }
+        void OnAccountMenu(object sender, RoutedEventArgs e)
+        {
+            AccountMenu.PlacementTarget = AccountButton;
+            AccountMenu.IsOpen = true;
+        }
+
+        async void OnSendMessage(object sender, RoutedEventArgs e)
+        {
+            var recipient = recipientId;
+            var text = MessageText.Text.Trim();
+            if (messagePending || Api.Token == "" || Snapshot() == null) return;
+            if (text == "") { Feedback(MessageFeedback, "请填写此字段。", "error"); MessageText.Focus(); return; }
+            var projectId = selectedId;
+            SaveMessageDraft();
+            messagePending = true;
+            SendLabel.Text = I18n.T("发送中…");
+            Feedback(MessageFeedback, "正在提交…");
+            RenderConnection();
+            try
+            {
+                var result = await Api.Send("/api/messages", "POST", new Dictionary<string, object> { ["projectId"] = projectId, ["toAgentId"] = recipient, ["text"] = text, ["kind"] = KindSchedule.IsChecked == true ? "schedule" : "message" });
+                if (J.Obj(result, "message") is Dictionary<string, object> message) AppendSnapshot(projectId, "messages", message);
+                if (messageDrafts.TryGetValue(projectId, out var draft)) messageDrafts[projectId] = (draft.recipient, "", draft.schedule, I18n.T("消息已提交。"), "success");
+                if (selectedId == projectId) { MessageText.Text = ""; Feedback(MessageFeedback, "消息已提交。", "success"); }
+                RequestSync();
+            }
+            catch (ApiError error)
+            {
+                if (selectedId == projectId) Feedback(MessageFeedback, CleanError(error), "error", raw: true);
+            }
+            finally
+            {
+                messagePending = false;
+                SendLabel.Text = I18n.T("发送");
+                Render();
+            }
+        }
+
+        public void AppendSnapshot(string projectId, string field, Dictionary<string, object> item)
+        {
+            if (!snapshots.TryGetValue(projectId, out var data) || !(J.Get(data, field) is object[] items)) return;
+            var list = items.ToList();
+            var index = list.FindIndex(entry => J.Str(entry, "id") == J.Str(item, "id"));
+            if (index < 0) list.Add(item); else list[index] = item;
+            // A new object, because participants are cached per snapshot.
+            snapshots[projectId] = new Dictionary<string, object>(data) { [field] = list.ToArray() };
+        }
+
+        // Dialogs, account actions and project commands live in MainWindow.Dialogs.cs.
+
+        // ---------- screenshot (checks) ----------
+        void TakeScreenshotIfRequested()
+        {
+            if (screenshotTaken || !App.Options.TryGetValue("screenshot", out var path) || !projectsLoaded && !signInRequired) return;
+            screenshotTaken = true;
+            if (App.Options.TryGetValue("tab", out var name)) SelectTab(name);
+            if (App.Options.TryGetValue("select-agent", out var agent))
+            {
+                selectedSession = J.Objs(Snapshot(), "agents").Where(a => J.Str(a, "agentId") == agent).Select(a => J.Str(a, "id")).FirstOrDefault() ?? "";
+                RenderAgents();
+            }
+            if (App.Options.TryGetValue("dialog", out var dialog))
+                switch (dialog)
+                {
+                    case "settings": OpenSettings(selectedId); break;
+                    case "members": OpenMembers(selectedId); break;
+                    case "devices": OpenDevices(); break;
+                    case "dirs": OpenDirs(selectedId); break;
+                    case "delete": OpenDeleteProject(selectedId); break;
+                    case "new": OnNewProject(null, null); break;
+                    case "note": OnOpenNote(null, null); break;
+                    case "about": case "app-settings": OpenAppSettings(); break;
+                    case "bridge": OpenBridge(); break;
+                }
+            var delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(App.Options.TryGetValue("screenshot-delay", out var wait) && int.TryParse(wait, out var milliseconds) ? milliseconds : dialog != null ? 1800 : 900) };
+            delay.Tick += (s, e) =>
+            {
+                delay.Stop();
+                var root = (FrameworkElement)Content;
+                var dpi = VisualTreeHelper.GetDpi(this);
+                var bitmap = new RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+                bitmap.Render(root);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+                using (var file = File.Create(path)) encoder.Save(file);
+                Application.Current.Shutdown();
+            };
+            delay.Start();
+        }
+    }
+}

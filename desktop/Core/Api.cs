@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AgentDesk.Core
+{
+    public sealed class ApiError : Exception
+    {
+        public ApiError(string source, int status, string code = "", bool signInRequired = false) : base(source)
+        {
+            Source = source;
+            Status = status;
+            Code = code ?? "";
+            SignInRequired = signInRequired;
+        }
+        public new string Source { get; }
+        public int Status { get; }
+        public string Code { get; }
+        public bool SignInRequired { get; }
+        public bool Stale { get; set; }
+    }
+
+    // HTTP client for the online platform and the central account service, with the same error handling as the
+    // web client's api(). Signing in works like the account page: identifier and password go over HTTPS to
+    // /account/api/login and the server answers with the chufa_session cookie; writes then carry the session's
+    // CSRF token. The password is never stored; only the session cookie is kept (see SessionStore).
+    public sealed class Api
+    {
+        const string CookieName = "chufa_session";
+        readonly HttpClient http;
+        readonly CookieContainer cookies = new CookieContainer();
+        readonly Uri baseUri;
+        readonly bool persistSession;
+        string storedCookie = "";
+
+        public Api(string baseUrl, string devCookie)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | (SecurityProtocolType)12288;
+            baseUri = new Uri(baseUrl.TrimEnd('/') + "/");
+            persistSession = string.IsNullOrEmpty(devCookie);
+            http = new HttpClient(new HttpClientHandler { CookieContainer = cookies, UseCookies = true, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(12) };
+            storedCookie = persistSession ? SessionStore.Load(Origin) : "";
+            var initial = persistSession ? storedCookie : devCookie;
+            if (initial != "")
+            {
+                try { cookies.Add(new Cookie(CookieName, initial, "/", baseUri.Host) { Secure = baseUri.Scheme == "https", HttpOnly = true }); }
+                catch (CookieException) { SessionStore.Clear(Origin); storedCookie = ""; }
+            }
+        }
+        public string BaseUrl => baseUri.ToString().TrimEnd('/');
+        public string Origin => baseUri.GetLeftPart(UriPartial.Authority);
+        public string Token { get; set; } = "";
+        public int Generation { get; set; }
+        public event EventHandler SignInRequired;
+
+        // A password only ever goes over HTTPS (or to a local development server).
+        public bool CanSendPassword => baseUri.Scheme == "https" || baseUri.IsLoopback;
+
+        Cookie SessionCookie => cookies.GetCookies(baseUri).Cast<Cookie>().FirstOrDefault(cookie => cookie.Name == CookieName && !cookie.Expired);
+
+        // Keeps a new or rotated session across restarts.
+        public void PersistSession()
+        {
+            var value = SessionCookie?.Value ?? "";
+            if (!persistSession || value == "" || value == storedCookie) return;
+            SessionStore.Save(Origin, value);
+            storedCookie = value;
+        }
+
+        // Forgets this computer's session (the server side is revoked separately by Logout).
+        public void ForgetSession()
+        {
+            foreach (var cookie in cookies.GetCookies(baseUri).Cast<Cookie>().Where(cookie => cookie.Name == CookieName)) cookie.Expired = true;
+            if (persistSession) SessionStore.Clear(Origin);
+            storedCookie = "";
+            Token = "";
+        }
+
+        async Task<(int status, object data)> Exchange(string url, string method, object body, CancellationToken cancel = default)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), url);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
+            request.Headers.TryAddWithoutValidation("Origin", Origin);
+            if (!string.IsNullOrEmpty(Token) && url.StartsWith(BaseUrl + "/", StringComparison.Ordinal)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+            if (body != null) request.Content = new StringContent(Json.Write(body), Encoding.UTF8, "application/json");
+            HttpResponseMessage response;
+            try { response = await http.SendAsync(request, cancel).ConfigureAwait(true); }
+            catch (TaskCanceledException) { throw new ApiError("请求超时，请检查本地服务。", 0); }
+            catch (HttpRequestException) { throw new ApiError("无法连接本地服务，请检查服务是否已启动。", 0); }
+            using (response)
+            {
+                var text = await response.Content.ReadAsStringAsync().ConfigureAwait(true);
+                object data;
+                try { data = Json.Parse(text); } catch { data = null; }
+                return ((int)response.StatusCode, data);
+            }
+        }
+
+        public async Task<Dictionary<string, object>> Send(string path, string method = "GET", object body = null, CancellationToken cancel = default)
+        {
+            var generation = Generation;
+            var (status, data) = await Exchange(path.StartsWith("/api/", StringComparison.Ordinal) ? BaseUrl + path : path, method, body, cancel);
+            // Sign-in state changed while this request was in flight: drop it.
+            if (generation != Generation) throw new ApiError("登录状态已变化，请重试。", 0) { Stale = true };
+            if (status < 200 || status >= 300)
+            {
+                if (status == 401 || J.Bool(data, "ownerSignInRequired"))
+                {
+                    SignInRequired?.Invoke(this, EventArgs.Empty);
+                    throw new ApiError("需要管理员登录", status, "", true);
+                }
+                var detail = J.Get(data, "error") is string error ? error : J.Str(J.Get(data, "error"), "message") is var nested && nested != "" ? nested : J.Str(data, "message");
+                throw new ApiError(detail != "" ? detail : I18n.T("请求失败（{status}）", "status", status), status, J.Str(data, "code"));
+            }
+            if (!(data is Dictionary<string, object> result)) throw new ApiError("服务器返回了无效的数据。", status);
+            return result;
+        }
+
+        // Central sign-in, the same request as the account page. Errors carry the service's code.
+        public async Task Login(string identifier, string password)
+        {
+            if (!CanSendPassword) throw new ApiError("登录地址不是 HTTPS，已阻止发送密码。", 0);
+            var (status, data) = await Exchange(Origin + "/account/api/login", "POST", new Dictionary<string, object> { ["identifier"] = identifier, ["password"] = password });
+            if (status < 200 || status >= 300) throw new ApiError("暂时无法完成操作，请重试。", status, J.Str(data, "code"));
+            if (SessionCookie == null) throw new ApiError("服务器返回了无效的数据。", status);
+            PersistSession();
+        }
+
+        // Revokes the session centrally (all services), then forgets it here even if the server can't be reached.
+        public async Task Logout()
+        {
+            try { await Exchange(Origin + "/account/api/logout", "POST", new Dictionary<string, object>()); }
+            finally { ForgetSession(); }
+        }
+    }
+}

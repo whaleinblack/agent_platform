@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native desktop client for the agent platform: WPF on the .NET Framework 4.8 that ships with Windows.
+     Builds with Visual Studio Build Tools (no targeting pack needed); run Build.ps1, which exports shared assets first. -->
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>AgentDesk</RootNamespace>
+    <AssemblyName>AgentDesk</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <LangVersion>latest</LangVersion>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform>AnyCPU</Platform>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+    <Prefer32Bit>false</Prefer32Bit>
+    <!-- Reference the installed framework directly instead of a targeting pack. -->
+    <FrameworkDir64>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</FrameworkDir64>
+    <FrameworkPathOverride>$(FrameworkDir64)</FrameworkPathOverride>
+    <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AgentDesk.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"><HintPath>$(FrameworkDir64)\System.dll</HintPath></Reference>
+    <Reference Include="System.Core"><HintPath>$(FrameworkDir64)\System.Core.dll</HintPath></Reference>
+    <Reference Include="System.Net.Http"><HintPath>$(FrameworkDir64)\System.Net.Http.dll</HintPath></Reference>
+    <Reference Include="System.Web.Extensions"><HintPath>$(FrameworkDir64)\System.Web.Extensions.dll</HintPath></Reference>
+    <Reference Include="System.IO.Compression"><HintPath>$(FrameworkDir64)\System.IO.Compression.dll</HintPath></Reference>
+    <Reference Include="System.IO.Compression.FileSystem"><HintPath>$(FrameworkDir64)\System.IO.Compression.FileSystem.dll</HintPath></Reference>
+    <Reference Include="System.Xml"><HintPath>$(FrameworkDir64)\System.Xml.dll</HintPath></Reference>
+    <Reference Include="System.Runtime.Serialization"><HintPath>$(FrameworkDir64)\System.Runtime.Serialization.dll</HintPath></Reference>
+    <Reference Include="System.Security"><HintPath>$(FrameworkDir64)\System.Security.dll</HintPath></Reference>
+    <Reference Include="System.Windows.Forms"><HintPath>$(FrameworkDir64)\System.Windows.Forms.dll</HintPath></Reference>
+    <Reference Include="System.Drawing"><HintPath>$(FrameworkDir64)\System.Drawing.dll</HintPath></Reference>
+    <Reference Include="System.Xaml"><HintPath>$(FrameworkDir64)\System.Xaml.dll</HintPath></Reference>
+    <Reference Include="WindowsBase"><HintPath>$(FrameworkDir64)\WPF\WindowsBase.dll</HintPath></Reference>
+    <Reference Include="PresentationCore"><HintPath>$(FrameworkDir64)\WPF\PresentationCore.dll</HintPath></Reference>
+    <Reference Include="PresentationFramework"><HintPath>$(FrameworkDir64)\WPF\PresentationFramework.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="**\*.xaml" Exclude="App.xaml;bin\**;obj\**;Updater\**" />
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**;Updater\**" />
+    <EmbeddedResource Include="Generated\i18n.json"><LogicalName>i18n.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Generated\agent-icons.json"><LogicalName>agent-icons.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Assets\emoji.png"><LogicalName>emoji.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\public\avatars\*.jpg"><LogicalName>avatars/%(Filename).jpg</LogicalName></EmbeddedResource>
+    <None Include="app.manifest" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

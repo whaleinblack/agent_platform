@@ -4,12 +4,20 @@
   "private": true,
   "license": "MIT",
   "description": "Local coordination for coding agents, with claims, messages and HTML roadmaps.",
-  "repository": {"type": "git", "url": "https://github.com/whaleinblack/agent_platform.git"},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/whaleinblack/agent_platform.git"
+  },
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "start:online": "node online-server.mjs"
   },
-  "engines": {"node": ">=22"},
-  "devDependencies": {"playwright": "1.58.2"}
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
 }

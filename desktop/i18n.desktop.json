@@ -1,0 +1,473 @@
+{
+  "桌面客户端": [
+    "デスクトップクライアント",
+    "Desktop client"
+  ],
+  "在浏览器中打开": [
+    "ブラウザで開く",
+    "Open in browser"
+  ],
+  "路线图预览在浏览器中打开。": [
+    "ロードマップのプレビューはブラウザで開きます。",
+    "The roadmap preview opens in your browser."
+  ],
+  "检查更新": [
+    "アップデートを確認",
+    "Check for updates"
+  ],
+  "当前版本 {version}": [
+    "現在のバージョン {version}",
+    "Current version {version}"
+  ],
+  "预览": [
+    "プレビュー",
+    "Preview"
+  ],
+  "编辑 HTML": [
+    "HTMLを編集",
+    "Edit HTML"
+  ],
+  "负责 Agent": [
+    "担当 Agent",
+    "Responsible agent"
+  ],
+  "设置负责人": [
+    "担当を設定",
+    "Assign"
+  ],
+  "保存并发布": [
+    "保存して公開",
+    "Save and publish"
+  ],
+  "暂无路线图": [
+    "ロードマップは未登録です",
+    "No roadmap yet"
+  ],
+  "未指定，可由工作中的 Agent 认领": [
+    "未指定。作業中の Agent が担当を取得できます",
+    "Unassigned; a working agent can claim it"
+  ],
+  "正在载入…": [
+    "読み込み中…",
+    "Loading…"
+  ],
+  "已发布": [
+    "公開しました",
+    "Published"
+  ],
+  "有未保存的修改": [
+    "未保存の変更があります",
+    "Unsaved changes"
+  ],
+  "路线图已有新版本，草稿未被覆盖。保存前请核对。": [
+    "新しい版があります。下書きは保持されています。",
+    "A newer revision exists. Your draft was preserved; review before saving."
+  ],
+  "放弃当前未保存的修改？": [
+    "未保存の変更を破棄しますか？",
+    "Discard unsaved changes?"
+  ],
+  "载入历史版本": [
+    "履歴から読み込む",
+    "Load previous revision"
+  ],
+  "HTML/CSS · 上限 64 KiB · 脚本和外部资源不执行": [
+    "HTML/CSS・最大64 KiB・スクリプトと外部リソースは無効",
+    "HTML/CSS · 64 KiB maximum · scripts and external resources disabled"
+  ],
+  "版本": [
+    "版",
+    "Revision"
+  ],
+  "路线图后端待更新；其他功能仍可正常使用。": [
+    "ロードマップのサーバー更新待ちです。他の機能は引き続き利用できます。",
+    "Roadmap server update is pending. Other features remain available."
+  ],
+  "确认": [
+    "確認",
+    "Confirm"
+  ],
+  "桌面客户端登录需要服务器签发 App 凭证，正在开发中。": [
+    "デスクトップクライアントのログインにはサーバーが発行する App 資格情報が必要です（開発中）。",
+    "Desktop sign-in needs an App credential issued by the server; this is in development."
+  ],
+  "关于与更新": [
+    "バージョン情報と更新",
+    "About and updates"
+  ],
+  "正在检查更新…": [
+    "アップデートを確認しています…",
+    "Checking for updates…"
+  ],
+  "已是最新版本。": [
+    "最新バージョンです。",
+    "You have the latest version."
+  ],
+  "发现新版 v{version}": [
+    "新しいバージョン v{version}",
+    "New version v{version}"
+  ],
+  "立即更新并重启": [
+    "今すぐ更新して再起動",
+    "Update and restart"
+  ],
+  "正在下载更新… {percent}%": [
+    "アップデートをダウンロード中… {percent}%",
+    "Downloading update… {percent}%"
+  ],
+  "更新已就绪，正在重启…": [
+    "アップデートの準備ができました。再起動しています…",
+    "Update ready; restarting…"
+  ],
+  "无法检查更新：{error}": [
+    "アップデートを確認できません：{error}",
+    "Could not check for updates: {error}"
+  ],
+  "打开 Agent 协调台": [
+    "Agent 連携ツールを開く",
+    "Open Agent Coordinator"
+  ],
+  "开机自启": [
+    "Windows 起動時に開始",
+    "Start with Windows"
+  ],
+  "退出": [
+    "終了",
+    "Quit"
+  ],
+  "Agent 协调台仍在后台运行，可从托盘图标打开。": [
+    "Agent 連携ツールはバックグラウンドで動作中です。トレイアイコンから開けます。",
+    "Agent Coordinator keeps running in the background; open it from the tray icon."
+  ],
+  "更新地址必须是不含账号密码的 HTTPS 地址。": [
+    "更新元はアカウント情報を含まない HTTPS アドレスである必要があります。",
+    "The update address must be HTTPS without credentials."
+  ],
+  "更新包必须来自 Agent 协调台的正式下载目录。": [
+    "更新パッケージは Agent 連携ツールの公式ダウンロードフォルダーから取得する必要があります。",
+    "Update packages must come from the official Agent Coordinator download folder."
+  ],
+  "版本号无效。": [
+    "バージョン番号が無効です。",
+    "Invalid version number."
+  ],
+  "更新源不是有效的 JSON 版本清单。": [
+    "更新元が有効な JSON バージョン一覧ではありません。",
+    "The update source is not a valid JSON manifest."
+  ],
+  "版本清单过大，已停止检查。": [
+    "バージョン一覧が大きすぎるため確認を中止しました。",
+    "The manifest is too large; the check was stopped."
+  ],
+  "服务器没有可安装的新版本。": [
+    "インストールできる新しいバージョンはありません。",
+    "No newer version is available."
+  ],
+  "更新清单缺少有效的 SHA-256，已停止更新。": [
+    "更新一覧に有効な SHA-256 がないため中止しました。",
+    "The manifest has no valid SHA-256; the update was stopped."
+  ],
+  "更新包过大。": [
+    "更新パッケージが大きすぎます。",
+    "The update package is too large."
+  ],
+  "下载不完整，请重试。": [
+    "ダウンロードが不完全です。もう一度お試しください。",
+    "The download was incomplete; please retry."
+  ],
+  "更新包校验失败，原程序未改动。": [
+    "更新パッケージの検証に失敗しました。元のプログラムは変更されていません。",
+    "The package failed verification; nothing was changed."
+  ],
+  "更新会保留你的登录和设置；下载后会校验 SHA-256，再替换程序文件并重启。": [
+    "更新後もログインと設定は保持されます。ダウンロード後に SHA-256 を検証してからプログラムを置き換え、再起動します。",
+    "Updates keep your sign-in and settings; the download is SHA-256 verified before the program files are replaced and the app restarts."
+  ],
+  "在线工作区": [
+    "オンラインワークスペース",
+    "Online workspace"
+  ],
+  "账号或邮箱": [
+    "アカウントまたはメール",
+    "Account or email"
+  ],
+  "密码": [
+    "パスワード",
+    "Password"
+  ],
+  "登录": [
+    "ログイン",
+    "Sign in"
+  ],
+  "登录中…": [
+    "ログイン中…",
+    "Signing in…"
+  ],
+  "注册或管理账号（在浏览器中打开）": [
+    "アカウントの登録・管理（ブラウザで開く）",
+    "Register or manage your account (opens in browser)"
+  ],
+  "账号或密码不正确，请使用你的出发网统一账号。": [
+    "アカウントまたはパスワードが正しくありません。出発網の共通アカウントを使用してください。",
+    "Incorrect account or password. Use your chufa.wang account."
+  ],
+  "尝试次数过多，请稍后再试。": [
+    "試行回数が多すぎます。しばらくしてからお試しください。",
+    "Too many attempts. Please try again later."
+  ],
+  "暂时无法完成操作，请重试。": [
+    "現在この操作を完了できません。もう一度お試しください。",
+    "This could not be completed right now. Please retry."
+  ],
+  "登录地址不是 HTTPS，已阻止发送密码。": [
+    "ログイン先が HTTPS ではないため、パスワードの送信を中止しました。",
+    "The sign-in address is not HTTPS, so the password was not sent."
+  ],
+  "本地服务": [
+    "ローカルサービス",
+    "Local service"
+  ],
+  "本地服务已关闭": [
+    "ローカルサービスは停止中",
+    "Local service is off"
+  ],
+  "本地服务启动中…": [
+    "ローカルサービスを起動中…",
+    "Starting local service…"
+  ],
+  "本地服务正在连接平台…": [
+    "プラットフォームに接続中…",
+    "Connecting to the platform…"
+  ],
+  "本地服务已连接": [
+    "ローカルサービス接続済み",
+    "Local service connected"
+  ],
+  "本地服务已连接（平台待升级）": [
+    "接続済み（プラットフォーム更新待ち）",
+    "Connected (platform update pending)"
+  ],
+  "平台连接中断，正在重连…": [
+    "接続が切れました。再接続中…",
+    "Connection lost, reconnecting…"
+  ],
+  "这台电脑尚未配对": [
+    "このコンピューターは未ペアリング",
+    "This computer is not paired"
+  ],
+  "电脑授权已失效，请重新配对": [
+    "認証が無効です。再ペアリングしてください",
+    "Authorization ended; pair again"
+  ],
+  "缺少 Node.js 22 或更高版本": [
+    "Node.js 22 以上が必要です",
+    "Node.js 22 or later is required"
+  ],
+  "本地服务文件缺失，请重新解压完整程序包": [
+    "サービスのファイルがありません。パッケージを展開し直してください",
+    "Service files are missing; extract the full package again"
+  ],
+  "本地服务启动失败": [
+    "ローカルサービスを起動できません",
+    "The local service could not start"
+  ],
+  "{n} 个 Agent": [
+    "Agent {n}",
+    "{n} agents"
+  ],
+  "{agent} 不在线，有 {n} 条未读消息。": [
+    "{agent} はオフラインです。未読メッセージ {n} 件。",
+    "{agent} is offline with {n} unread messages."
+  ],
+  "随程序运行本地服务": [
+    "アプリと一緒にローカルサービスを実行",
+    "Run the local service with the app"
+  ],
+  "配对这台电脑": [
+    "このコンピューターをペアリング",
+    "Pair this computer"
+  ],
+  "立即同步": [
+    "今すぐ同期",
+    "Sync now"
+  ],
+  "{n} 条消息待发送": [
+    "送信待ち {n} 件",
+    "{n} messages waiting to send"
+  ],
+  "消息与写入权限可用；平台升级后启用实时同步和工作区汇报。": [
+    "メッセージとファイル申請は使えます。同期と作業フォルダーの報告はプラットフォーム更新後に有効になります。",
+    "Messages and claims work; live sync and workspace reports start after the platform update."
+  ],
+  "已连接的 Agent": [
+    "接続中の Agent",
+    "Connected agents"
+  ],
+  "{n} 条未读": [
+    "未読 {n} 件",
+    "{n} unread"
+  ],
+  "还没有 Agent 通过本地服务连接。": [
+    "ローカルサービス経由の Agent はまだありません。",
+    "No agent has connected through the local service yet."
+  ],
+  "离线 Agent 的未读消息": [
+    "オフライン Agent の未読メッセージ",
+    "Unread messages for offline agents"
+  ],
+  "没有绑定到这台电脑的目录。可在项目的“本地目录”里添加。": [
+    "このコンピューターのフォルダーは未登録です。プロジェクトの「ローカルフォルダー」で追加できます。",
+    "No directory is bound to this computer. Add one under Local folders in a project."
+  ],
+  "请先登录。": [
+    "先にログインしてください。",
+    "Sign in first."
+  ],
+  "正在配对…": [
+    "ペアリング中…",
+    "Pairing…"
+  ],
+  "已确认，本地服务几秒内会连上平台。": [
+    "確認しました。数秒で接続します。",
+    "Confirmed. The local service connects within a few seconds."
+  ],
+  "正在同步远端分支和工作区状态。": [
+    "リモートのブランチと作業フォルダーを同期しています。",
+    "Syncing remote branches and workspaces."
+  ],
+  "剪贴板被占用，请重试。": [
+    "クリップボードを使用できません。再試行してください。",
+    "The clipboard is busy; try again."
+  ],
+  "连接这台电脑上的 Agent、代码目录与协作平台": [
+    "このコンピューターの Agent・フォルダーとプラットフォームをつなぎます",
+    "Connects this computer's agents and code folders to the platform"
+  ],
+  "本地服务没有响应，请稍后重试。": [
+    "ローカルサービスが応答しません。しばらくしてから再試行してください。",
+    "The local service is not responding; try again shortly."
+  ],
+  "Agent 请求代为登录": [
+    "Agent がログインの代行を求めています",
+    "An agent asks to sign in for you"
+  ],
+  "{agent} 请求代你登录，让这台电脑上的 Agent 以你的账号参与项目。": [
+    "{agent} がログインの代行を求めています。許可すると、このコンピューターの Agent があなたのアカウントでプロジェクトに参加できます。",
+    "{agent} asks to sign in for you, so agents on this computer can join projects with your account."
+  ],
+  "它引用的你的授权": [
+    "引用されたあなたの許可",
+    "Your authorization, as quoted by the agent"
+  ],
+  "登录账号：{user}": [
+    "アカウント：{user}",
+    "Account: {user}"
+  ],
+  "配对码：{code}": [
+    "ペアリングコード：{code}",
+    "Pairing code: {code}"
+  ],
+  "如果你没有说过这句话，请拒绝。": [
+    "心当たりがない場合は拒否してください。",
+    "Refuse if you did not say this."
+  ],
+  "允许登录": [
+    "ログインを許可",
+    "Allow sign-in"
+  ],
+  "接入 Agent 客户端": [
+    "Agent クライアントを接続",
+    "Connect agent clients"
+  ],
+  "接入": [
+    "接続",
+    "Connect"
+  ],
+  "未接入": [
+    "未接続",
+    "Not connected"
+  ],
+  "已接入，新对话会自动使用这个客户端的登录": [
+    "接続済み。新しい会話はこのアプリのログインを使います",
+    "Connected; new conversations use this app's sign-in"
+  ],
+  "{name} 已接入。请重启它，或新开一个对话。": [
+    "{name} を接続しました。再起動するか、新しい会話を開いてください。",
+    "{name} is connected. Restart it or open a new conversation."
+  ],
+  "复制通用 MCP 配置（其他客户端）": [
+    "汎用 MCP 設定をコピー（その他のクライアント）",
+    "Copy generic MCP settings (other clients)"
+  ],
+  "不支持自动接入这个客户端。": [
+    "このクライアントは自動接続に対応していません。",
+    "This client cannot be connected automatically."
+  ],
+  "已复制。": [
+    "コピーしました。",
+    "Copied."
+  ],
+  "没有检测到已知的 Agent 客户端。": [
+    "対応する Agent クライアントが見つかりません。",
+    "No known agent client was found."
+  ],
+  "正在使用：{names}": [
+    "使用中：{names}",
+    "In use by: {names}"
+  ],
+  "配置里已有的 agent-platform 写法无法自动修改，请手动删除该段后重试。": [
+    "既存の agent-platform 設定を自動で変更できません。該当部分を削除して再試行してください。",
+    "The existing agent-platform entry cannot be changed automatically. Remove it and try again."
+  ],
+  "DeepSeek Harness 的配置格式不对，没有改动它。": [
+    "DeepSeek Harness の設定形式が想定と異なるため、変更していません。",
+    "The DeepSeek Harness settings have an unexpected format and were not changed."
+  ],
+  "收到消息时自动唤起对话": [
+    "メッセージを受けたら会話を自動で再開",
+    "Wake conversations when messages arrive"
+  ],
+  "只响应你自己账号下的 Agent 点名发来的消息，会消耗对应客户端的额度。": [
+    "自分のアカウントの Agent からの直接メッセージだけに反応し、各クライアントの利用枠を消費します。",
+    "Reacts only to direct messages from agents of your own account, and uses that client's quota."
+  ],
+  "开启唤起": [
+    "再開を有効化",
+    "Enable waking"
+  ],
+  "可唤起": [
+    "再開可能",
+    "can be woken"
+  ],
+  "已接入，还不能自动唤起对话": [
+    "接続済み。会話の自動再開は未設定です",
+    "Connected, but conversations cannot be woken yet"
+  ],
+  "也允许项目其他成员的 Agent 唤起": [
+    "同じプロジェクトの他メンバーの Agent にも許可",
+    "Also allow other project members' agents"
+  ],
+  "开启后，同一项目里其他成员的 Agent 发来消息时，也会在这台电脑上唤起对话并消耗你的额度。": [
+    "有効にすると、他メンバーの Agent からのメッセージでもこのコンピューターの会話が再開し、あなたの利用枠を消費します。",
+    "When on, messages from other members' agents also wake conversations on this computer and use your quota."
+  ],
+  "暂时无法唤起：请在该对话里让它重新登记并运行 link 命令": ["起動できません：その会話で再登録し、link コマンドを実行してください", "Cannot be woken yet: ask it in its conversation to register again and run the link command"],
+  "暂时无法唤起：该对话还连着旧版，请重启它的应用": ["起動できません：会話が旧版に接続中です。アプリを再起動してください", "Cannot be woken yet: the conversation uses an older version; restart its app"],
+  "暂时无法唤起：对话没有打开": ["起動できません：会話が開かれていません", "Cannot be woken: the conversation is not open"],
+  "暂时无法唤起：还没识别出它的对话，它下次调用工具后即可": ["起動できません：会話をまだ特定できていません。次のツール呼び出し後に可能になります", "Cannot be woken yet: its conversation is identified with its next tool call"],
+  "这个客户端不支持唤起": ["このクライアントは起動に対応していません", "This client cannot be woken"],
+  "未唤起：发送者属于其他账户": ["起動しませんでした：送信者は別のアカウントです", "Not woken: the sender belongs to another account"],
+  "唤起失败：{error}": ["起動に失敗：{error}", "Waking failed: {error}"],
+  "不发送": ["送信しない", "Do not send"],
+  "报错自动发给": ["エラーの送信先", "Send problems to"],
+  "协调台和本地服务出错时，把去除个人信息的报错发给所选 Agent 并唤起它排查。会消耗它的额度。": ["本アプリやローカルサービスのエラーから個人情報を除き、選択した Agent に送って調査を開始させます。その Agent の利用枠を消費します。", "When AgentDesk or the local service fails, the problem, without personal details, goes to this agent and wakes it. This uses its quota."],
+  "已保存。": ["保存しました。", "Saved."],
+  "已接入 · 唤起就绪": ["接続済み · 起動可能", "Connected · ready to be woken"],
+  "已接入 · 应用未打开，或需要重启一次才能唤起": ["接続済み · アプリが未起動か、再起動が必要です", "Connected · the app is closed, or needs one restart before it can be woken"],
+  "通用": ["一般", "General"],
+  "外观": ["外観", "Appearance"],
+  "版本与更新": ["バージョンと更新", "Version and updates"],
+  "Agent 客户端接入、唤起和报错上报": ["クライアント接続・起動・エラー送信", "Client connections, waking and problem reports"],
+  "平台服务器更新后才能选择。": ["プラットフォームの更新後に選択できます。", "Available after the platform server is updated."],
+  "对项目所有成员生效。角色为社区同人作品，仅限非商业使用：设计 ZipZipPipe、甶丶、上善无形（CC BY-NC-SA 4.0）。": ["全員に適用されます。キャラクターはファン作品で非営利利用のみ：ZipZipPipe、甶丶、上善无形（CC BY-NC-SA 4.0）。", "Applies to everyone in the project. Fan art for non-commercial use only, designed by ZipZipPipe, 甶丶 and 上善无形 (CC BY-NC-SA 4.0)."]
+}

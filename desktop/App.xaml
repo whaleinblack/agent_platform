@@ -1,0 +1,15 @@
+<Application x:Class="AgentDesk.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- Index 0 holds the active token dictionary (swapped by Core.Theme). -->
+        <ResourceDictionary Source="Generated/Tokens.Dark.xaml"/>
+        <ResourceDictionary Source="Generated/Icons.xaml"/>
+        <ResourceDictionary Source="Theme/Controls.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

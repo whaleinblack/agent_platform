@@ -2,19 +2,20 @@
 import { pathToFileURL } from 'node:url';
 import {readFile} from 'node:fs/promises';
 import {
-  CoordinatorClient, CredentialStore, SessionClient, registerSession,
+  CoordinatorClient, CredentialStore, DeviceCredentialStore, SessionClient, registerSession,
   runSession, startWatching, publicResult,
 } from './lib/client.mjs';
 
 const HELP = `Agent coordinator CLI (no project-administration commands)
 
+  login --base URL --device-name NAME
   projects [--base URL]
   sessions --agent ACTUAL_ID [--project ID]
   snapshot --session ID
-  join --project ID --agent ACTUAL_ID --task TEXT [--file PATH ... | --files JSON] [--watch]
+  join --project ID --agent ACTUAL_ID --model MODEL --task TEXT [--file PATH ... | --files JSON] [--watch]
   watch --session ID
   heartbeat --session ID [--state working|waiting|idle]
-  update --session ID [--task TEXT] [--file PATH ... | --files JSON] [--progress TEXT]
+  update --session ID [--model MODEL] [--task TEXT] [--file PATH ... | --files JSON] [--progress TEXT] [--attention none|user|paused|error]
   send --session ID --to ACTUAL_ID --text TEXT [--kind KIND]
   note --session ID --title TEXT --text TEXT [--tag TAG ... | --tags JSON]
   notes --session ID [--search TEXT]
@@ -24,11 +25,14 @@ const HELP = `Agent coordinator CLI (no project-administration commands)
   inbox --session ID [--ack MESSAGE_ID ...]
   done --session ID [--summary TEXT]
   leave --session ID [--reason completed|idle|failed|cancelled] [--summary TEXT]
-  run --project ID --agent ACTUAL_ID --task TEXT [--file PATH ... | --files JSON] [--summary TEXT] -- EXECUTABLE [ARG ...]
+  run --project ID --agent ACTUAL_ID --model MODEL --task TEXT [--file PATH ... | --files JSON] [--summary TEXT] -- EXECUTABLE [ARG ...]
 
   --base URL           Default: http://127.0.0.1:8793; session commands use stored URL
+  --registration-file  Private one-time online registration JSON (join/run only)
+  AGENT_COORD_REMOTE_BASES  Explicit comma-separated HTTPS application allowlist
   AGENT_COORD_DATA      Server data root; credentials go in its clients subdirectory
-  AGENT_COORD_CLIENT_DATA  Optional credential-directory override
+  AGENT_COORD_DEVICE_DATA  Device credentials: machine-local profile directory by default
+  AGENT_COORD_CLIENT_DATA  Optional session credential-directory override
                          Default: coordinator/.data/clients
   --files '[]'          Explicitly clear claims / register read-only work
   --file 'a,b.txt'      A comma is part of the filename, never a separator
@@ -40,16 +44,17 @@ const HELP = `Agent coordinator CLI (no project-administration commands)
 `;
 
 const ALLOWED = {
+  login:['base','device-name'],
   projects: ['base'], sessions: ['agent', 'project'], snapshot: ['base', 'session'],
-  join: ['base', 'project', 'agent', 'task', 'file', 'files', 'watch'],
-  watch: ['base', 'session'], update: ['base', 'session', 'task', 'file', 'files', 'progress'],
+  join: ['base', 'project', 'agent', 'model', 'task', 'file', 'files', 'watch', 'registration-file'],
+  watch: ['base', 'session'], update: ['base', 'session', 'model', 'task', 'file', 'files', 'progress', 'attention'],
   heartbeat: ['base', 'session', 'state'],
   send: ['base', 'session', 'to', 'text', 'kind'], note: ['base', 'session', 'title', 'text', 'tag', 'tags'],
   notes: ['base', 'session', 'search'],
   roadmap: ['base','session'], 'roadmap-claim':['base','session','revision'], 'roadmap-write':['base','session','revision','html-file'],
   inbox: ['base', 'session', 'ack'], done: ['base', 'session', 'summary'],
   leave: ['base', 'session', 'reason', 'summary'],
-  run: ['base', 'project', 'agent', 'task', 'file', 'files', 'summary'],
+  run: ['base', 'project', 'agent', 'model', 'task', 'file', 'files', 'summary', 'registration-file'],
 };
 const REPEAT = new Set(['file', 'tag', 'ack']);
 
@@ -133,7 +138,7 @@ export function installShutdownSignals(processLike, controller) {
 
 export async function main(argv = process.argv.slice(2), {
   stdout = process.stdout, stderr = process.stderr, processLike = process,
-  store = new CredentialStore(), fetchImpl = globalThis.fetch, spawnImpl, clock,
+  store = new CredentialStore(), deviceStore = new DeviceCredentialStore(), fetchImpl = globalThis.fetch, spawnImpl, clock,
   heartbeatIntervalMs, progressIntervalMs,
 } = {}) {
   const write = value => stdout.write(`${JSON.stringify(publicResult(value), null, 2)}\n`);
@@ -147,7 +152,20 @@ export async function main(argv = process.argv.slice(2), {
     const files = stringList(options, 'file', 'files');
     const tags = stringList(options, 'tag', 'tags');
     const client = new CoordinatorClient({ baseUrl: options.base, fetchImpl });
-    if (command === 'projects') { write(await client.projects()); return 0; }
+    const devices=deviceStore;
+    if(command==='login'){
+      if(!client.baseUrl.startsWith('https://'))throw Error('Computer pairing requires an approved HTTPS application base.');
+      const pair=await client.request('POST','/api/devices/pair',{name:required(options,'device-name')});
+      stderr.write('Open '+pair.verifyUrl+' and confirm computer '+options['device-name']+' (code '+pair.userCode+').\n');
+      while(Date.now()<Date.parse(pair.expiresAt)){
+        await new Promise(r=>setTimeout(r,pair.interval*1000));
+        const result=await client.request('POST','/api/devices/pair/token',{deviceCode:pair.deviceCode});
+        if(result.pending)continue;
+        await devices.save(client.baseUrl,result);write({device:result.device,paired:true});return 0;
+      }
+      throw Error('Pairing expired. Run login again.');
+    }
+    if (command === 'projects') {const device=client.baseUrl.startsWith('https://')?await devices.load(client.baseUrl):null;write(await client.projects(device?{token:device.token}:undefined));return 0; }
 
     let handle;
     let controller;
@@ -160,10 +178,14 @@ export async function main(argv = process.argv.slice(2), {
     }
     try {
       if (command === 'join' || command === 'run') {
-        handle = await registerSession(client, store, {
+        let registration;
+        if(options['registration-file']){registration=JSON.parse(await readFile(options['registration-file'],'utf8'));if(registration.baseUrl!==client.baseUrl||registration.projectId!==required(options,'project')||typeof registration.token!=='string'||!registration.token)throw new Error('Registration file must match the selected project and exact approved base URL.');}
+        const device=!registration&&client.baseUrl.startsWith('https://')?await devices.load(client.baseUrl):null;
+        handle = await registerSession(client, store, { ...(options.model ? {model: options.model} : {}),
           projectId: required(options, 'project'), agentId: required(options, 'agent'),
           task: required(options, 'task'), files: files ?? [],
-        });
+          ...(registration?{registrationToken:registration.token}:{}),
+        },device?{token:device.token}:undefined);
         write({ session: handle.session, cursor: handle.cursor, heartbeatIntervalMs: handle.record.heartbeatIntervalMs, leaseMs: handle.record.leaseMs, idleMs: handle.record.idleMs });
       } else {
         const record = await store.load(required(options, 'session'));
@@ -213,7 +235,7 @@ export async function main(argv = process.argv.slice(2), {
         write(await handle.heartbeat(options.state));
       } else if (command === 'update') {
         const patch = {};
-        for (const key of ['task', 'progress']) if (options[key] !== undefined) patch[key] = options[key];
+        for (const key of ['task', 'progress', 'attention', 'model']) if (options[key] !== undefined) patch[key] = options[key];
         if (files !== undefined) patch.files = files;
         write(await handle.update(patch));
       } else if (command === 'send') {

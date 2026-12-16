@@ -85,7 +85,8 @@ Managed task cancellation covers the direct child only, not a whole process tree
 ## License
 
 MIT. Third-party icon notices are retained in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `public/icons.LICENSE`.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `public/icons.LICENSE`. The character avatars in `public/avatars/`
+are CC BY-NC-SA 4.0 (non-commercial, credit required); see `public/avatars/NOTICE.md`.
 
 ## Roadmap themes
 
@@ -104,7 +105,7 @@ The selected project has a Settings button; right-click a sidebar project (or
 press Shift+F10/Context Menu) for Settings and Delete. Settings edit its name,
 notes, existing local root, page domain/IP, repository path/address and planned
 member list. Planned members are metadata only, not invitations or access grants.
-The local-only owner/agent authentication model is unchanged.
+The desktop owner/agent model is unchanged; hosted mode uses central identities and project roles.
 
 Owner-authenticated `PATCH /api/projects/:id` accepts `baseRevision` (the current
 `settingsRevision`, or zero for legacy records) and editable fields `name`,
@@ -117,15 +118,15 @@ changes and deletion. Changing a root does not move files or install rules;
 reinstall onboarding rules at the new location after the change. Archived records
 keep their original project IDs, even when the directory is registered anew.
 
-Planned deployment target: **https://chufa.wang/agents/**. This is a roadmap,
-not an active deployment. Before public hosting, implement accounts, private
-projects by default, project ownership, explicit invitations and membership
-revocation, server-side authorization on all routes/events/roadmap renders,
-scoped agent/device credentials and `/agents/` subpath support. The current public
+Hosted entry: **https://chufa.wang/agents/**. The first release implements central
+accounts, private ownership and members, per-request role checks and scoped agent
+registration. Device filesystem connectivity and automatic desktop/cloud
+synchronization remain follow-up work. The current public
 local project-list API and local owner bootstrap are not an online privacy model.
 A removed member must lose access on subsequent API/event requests; a hidden UI
-alone is insufficient. Decide owner/admin/member/viewer roles, pending invitation
-expiry, auditing, backups and rollback before the hosted pilot. Keep local mode.
+alone is insufficient. Hosted roles are owner/admin/editor/viewer. Backups and
+code rollback are part of deployment; richer invitation/audit workflows remain
+follow-up work. Local mode remains available.
 
 Validation: `npm test` and `node tests/project-settings.browser.cjs` (installed
 Edge by default, or `PLAYWRIGHT_CHANNEL`). Server changes need a coordinated
@@ -146,8 +147,8 @@ with a reason and 1–1440 minute expiry. Grants bind the current project and ag
 session; revocation, expiry, or ending that session removes API edit authority.
 Agents use their own session credentials. Local writes also require an active
 `AGENTS.md` claim, and conflict with another agent's current file claims. These
-are cooperative claims, not OS locks. The current local owner is the manager;
-online project-owner/admin identities remain part of the online roadmap.
+are cooperative claims, not OS locks. Desktop mode uses the local owner as manager; hosted mode uses central user IDs
+and project-scoped owner/admin roles.
 
 `GET /api/projects/:id/rules` returns all levels, their revisions, permissions,
 grants and the caller's last read confirmation. `PATCH` accepts
@@ -174,3 +175,34 @@ Tests: `npm test` covers grants, expiry, revocation, cross-project/session acces
 revision conflicts, read confirmation and local-file preservation. Filesystem
 symlink cases require symlink permission on Windows; unsupported creation is
 reported explicitly. Actual rule-file edits are tested only in temporary projects.
+
+## Hosted edition
+
+The online entry is `https://chufa.wang/agents/`, using the existing central
+`/account/` login. Projects are private and use owner/admin/editor/viewer roles.
+The current projects are imported as preview-owned records using its verified
+central ID; no password database or live desktop credentials are copied.
+See [docs/online-edition.md](docs/online-edition.md) for the identity contract,
+role boundaries, once-per-computer CLI pairing, plural repositories/addresses and
+per-computer directory settings, deployment/rollback and the
+separation between cloud metadata and local filesystem access.
+
+Agents can connect through MCP, locally or hosted; the local service also syncs Git workspaces.
+See [docs/mcp.md](docs/mcp.md).
+
+Run locally with `npm start` as before. Hosted operators use `npm run start:online`
+with a private `AGENT_COORD_ONLINE_CONFIG` file and nginx; the service itself
+continues to bind loopback. Tests use temporary accounts/projects only.
+
+Production release: `20261022T050942JST`; see [deploy/README.md](deploy/README.md).
+
+
+Project-list status lights are aggregated by the server for every visible project.
+Green means an active working session; yellow means a conflicting/waiting session
+or explicit human attention/pause; red means explicit error or a recent failed or
+unrecovered timed-out session (30 minutes); otherwise no light is shown. A successful
+replacement registration clears the same agent's older lease-timeout alert.
+Use `update --session ID --attention none|user|paused|error` to declare or clear
+attention. This reports attention; it does not change file claims or lease rules.
+Closing a session clears its attention declaration. Hosted summaries remain scoped
+to projects the authenticated principal may read.

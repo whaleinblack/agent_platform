@@ -19,10 +19,15 @@ function contrast(foreground,background){
   const ticket=server.ownerAccess.issueTicket(),base='http://localhost:'+server.address().port;
   await page.goto(base+'/#owner='+ticket.ticket);await page.locator('#project-settings-button').click();
   assert.equal(await page.locator('#settings-save').isDisabled(),true,'Nothing to save before edits');assert.equal(await focused(),'settings-name');
-  await page.locator('#settings-name').fill('Updated <safe>');await page.locator('#settings-description').fill('Project notes');await page.locator('#settings-root').fill(next);await page.locator('#settings-page').fill('https://example.test/agents');await page.locator('#settings-repository').fill('git@example.test:team/repo.git');await page.locator('#settings-members').fill('alice@example.test\nbob\nbob');
+  await page.locator('#settings-name').fill('Updated <safe>');await page.locator('#settings-description').fill('Project notes');await page.locator('#settings-root').fill(next);await page.locator('#settings-members').fill('alice@example.test\nbob\nbob');
+  // Shared lists: add two repositories and a page address, remove an empty row.
+  const addRow=async(list,value,note='')=>{await page.locator(`[data-list-add="${list}"]`).click();const row=page.locator(`#${list} .list-row`).last();await row.locator('[data-field="value"]').fill(value);if(note)await row.locator('[data-field="note"]').fill(note);};
+  await addRow('settings-repositories','git@example.test:team/repo.git','main');await addRow('settings-repositories','https://example.test/mirror.git');await addRow('settings-pages','https://example.test/agents');
+  await page.locator('[data-list-add="settings-pages"]').click();await page.locator('#settings-pages .list-row').last().locator('[data-list-remove]').click();assert.equal(await page.locator('#settings-pages .list-row').count(),1);
   assert.equal(await page.locator('#settings-members-count').innerText(),'2 项');
   await page.locator('#settings-save').click();await page.waitForFunction(()=>!document.getElementById('settings-dialog').open);
   assert.equal(c.project(p.id).name,'Updated <safe>');assert.equal(c.project(p.id).root,next);assert.deepEqual(c.project(p.id).plannedMembers,['alice@example.test','bob']);
+  assert.deepEqual(c.project(p.id).repositories.map(r=>[r.value,r.note]),[['git@example.test:team/repo.git','main'],['https://example.test/mirror.git','']]);assert.deepEqual(c.project(p.id).pageAddresses.map(r=>r.value),['https://example.test/agents']);
   assert.match(await page.locator('#policy-feedback').innerText(),/重新写入接入规则/,'Root changes remind the owner to reinstall rules');
   const item=page.locator(`[data-project-id="${p.id}"]`);await item.click({button:'right'});await page.getByRole('menuitem',{name:'设置',exact:true}).click();assert.equal(await page.locator('#settings-description').inputValue(),'Project notes');
   // A changed draft is not discarded silently: Escape asks, and dismissing keeps the dialog and draft.

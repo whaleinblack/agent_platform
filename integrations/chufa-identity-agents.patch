@@ -1,0 +1,77 @@
+--- a/server/server.mjs
++++ b/server/server.mjs
+@@ -28,6 +28,11 @@
+         if(client.requireOriginalMethod && !/^[A-Z]+$/.test(originalMethod||'')) return write(res,403,{code:'INVALID_ORIGINAL_METHOD'});
+         if(originalMethod && !['GET','HEAD','OPTIONS'].includes(originalMethod)
+           && (req.headers.origin!==origin || req.headers['sec-fetch-site']==='cross-site')) return write(res,403,{code:'INVALID_ORIGIN'});
++        if(url.pathname==='/internal/user') {
++          if(!client.userLookup || req.method!=='GET')return write(res,403,{code:'FORBIDDEN'});
++          const user=store.serviceUser({id:url.searchParams.get('id'),username:url.searchParams.get('username'),service});
++          return user?write(res,200,{user}):write(res,404,{code:'USER_UNAVAILABLE'});
++        }
+         const session=store.session(token);
+         if(!session) return write(res,401,{code:'AUTH_REQUIRED'});
+         if(!store.authorized(session,service)) return write(res,403,{code:session.user.passwordChangeRequired?'PASSWORD_CHANGE_REQUIRED':'ACCESS_DENIED'});
+--- a/server/store.mjs
++++ b/server/store.mjs
+@@ -49,6 +49,15 @@
+     return !!session && !session.user.passwordChangeRequired && session.user.grants.includes(service)
+       && (!['status','photo-admin','live-admin'].includes(service) || session.user.role==='admin');
+   }
++  serviceUser({id: userId,username,service}) {
++    if ((!!userId === !!username) || typeof service !== 'string') return null;
++    const field=userId?'id':'username',value=userId||username;
++    if(typeof value!=='string'||!value||value.length>320)return null;
++    const row=this.db.prepare(`SELECT u.id,u.username,u.role,u.password_change_required FROM users u
++      JOIN identity_grants g ON g.user_id=u.id WHERE u.${field}=? COLLATE NOCASE
++      AND u.status='active' AND u.password_change_required=0 AND g.service=?`).get(value,service);
++    return row?{id:row.id,username:row.username,role:row.role,passwordChangeRequired:false,grants:[service]}:null;
++  }
+   async login(identifier,password) {
+     const name=typeof identifier==='string'?identifier.trim():'';
+     if (!name || name.length>320) return null;
+--- a/public/app.js
++++ b/public/app.js
+@@ -1,5 +1,5 @@
+ const $=id=>document.getElementById(id);
+-const routes={production:['旅行规划','/'],development:['开发站旅行规划','/dev/'],drive:['我的网盘','/drive/'],status:['运维后台','/status/'], 'photo-admin':['摄影管理','/photo/status/'],'live-admin':['直播管理','/live/status/']};
++const routes={agents:['Agent 协作平台','/agents/'],production:['旅行规划','/'],development:['开发站旅行规划','/dev/'],drive:['我的网盘','/drive/'],status:['运维后台','/status/'], 'photo-admin':['摄影管理','/photo/status/'],'live-admin':['直播管理','/live/status/']};
+ let current=null;
+ async function api(path,body){const r=await fetch('/account/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const v=await r.json();if(!r.ok)throw Error(({BAD_CREDENTIALS:'账号或密码不正确，请使用你的出发网统一账号。',RATE_LIMITED:'尝试次数过多，请稍后再试。',PASSWORD_CHANGE_FAILED:'修改未成功，请核对当前密码与新密码要求。',IDENTITY_UNAVAILABLE:'账号服务暂时不可用，请稍后重试。'})[v.code]||'暂时无法完成操作，请重试。');return v;}
+ function show(user){current=user;$('login').hidden=!!user;$('signed').hidden=!user;if(!user)return;$('identity').textContent=`已登录 · ${user.username}`;$('services').replaceChildren();if(user.passwordChangeRequired){$('message').textContent='请先修改临时密码，再访问其他服务。';$('signed').querySelector('details').open=true;return;}for(const scope of Object.keys(routes)){if(!user.grants.includes(scope))continue;if(['status','photo-admin','live-admin'].includes(scope)&&user.role!=='admin')continue;const a=document.createElement('a');[a.textContent,a.href]=routes[scope];$('services').append(a);}}
+--- a/tests/identity.test.mjs
++++ b/tests/identity.test.mjs
+@@ -18,7 +18,7 @@
+  db.prepare('INSERT INTO users VALUES (?,?,?,?,?,?,0,NULL,NULL)').run('p','preview','preview@example.invalid','admin','active',await passwordHash('Preview-Test-123'));
+  for(const scope of ['drive','status','photo-admin','live-admin'])db.prepare('INSERT INTO identity_grants VALUES (?,?)').run('p',scope);
+  const store=new IdentityStore(path),key='t'.repeat(48);
+- const server=createIdentityServer({store,clients:[{token:key,services:['drive','status','photo-admin']},{token:'n'.repeat(48),services:['status'],requireOriginalMethod:true}],origin:'https://chufa.wang'});
++ const server=createIdentityServer({store,clients:[{token:key,services:['drive','status','photo-admin']},{token:'a'.repeat(48),services:['agents'],userLookup:true},{token:'n'.repeat(48),services:['status'],requireOriginalMethod:true}],origin:'https://chufa.wang'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base=`http://127.0.0.1:${server.address().port}`;
+  return {db,store,key,base,close:async()=>{await new Promise(r=>server.close(r));store.close();db.close();rmSync(dir,{recursive:true,force:true});}};
+@@ -75,3 +75,24 @@
+   assert.ok(results.filter(r=>r.status===429).length>=4);
+  }finally{await f.close();}
+ });
++
++
++test('dedicated agents client reads only approved user metadata without session or password material',async()=>{
++ const f=await fixture();try{
++  f.db.prepare('INSERT INTO identity_grants VALUES (?,?)').run('p','agents');
++  const headers={Authorization:'Bearer '+'a'.repeat(48)};
++  const r=await fetch(f.base+'/internal/user?service=agents&username=preview',{headers});assert.equal(r.status,200);
++  const value=await r.json();assert.equal(value.user.id,'p');assert.deepEqual(value.user.grants,['agents']);assert.equal('password_hash' in value.user,false);assert.equal('email' in value.user,false);
++  assert.equal((await fetch(f.base+'/internal/user?service=drive&username=preview',{headers})).status,403);
++  assert.equal((await fetch(f.base+'/internal/user?service=drive&username=preview',{headers:{Authorization:'Bearer '+f.key}})).status,403);
++  f.db.prepare("DELETE FROM identity_grants WHERE user_id='p' AND service='agents'").run();assert.equal((await fetch(f.base+'/internal/user?service=agents&id=p',{headers})).status,404);
++  f.db.prepare('INSERT INTO identity_grants VALUES (?,?)').run('p','agents');f.db.prepare("UPDATE users SET status='disabled' WHERE id='p'").run();assert.equal((await fetch(f.base+'/internal/user?service=agents&id=p',{headers})).status,404);
++ }finally{await f.close();}
++});
++
++
++test('central account portal remains complete after agents integration',async()=>{
++ const f=await fixture();try{
++  for(const route of ['/account/','/account/app.js','/account/style.css']){const r=await fetch(f.base+route);assert.equal(r.status,200);assert.ok((await r.text()).length>50);}
++ }finally{await f.close();}
++});

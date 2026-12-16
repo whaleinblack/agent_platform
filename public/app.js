@@ -1,8 +1,13 @@
 (() => {
   "use strict";
 
+  // The online server marks <html> with data-auth-mode="online" and data-base-path; local pages have neither.
+  const online = document.documentElement.dataset.authMode === "online";
+  const basePath = (document.documentElement.dataset.basePath || "").replace(/\/+$/, "");
+  const defaultLoginUrl = `/account/?next=${basePath}/`;
+
   // Keep browser authorization on one host; API clients keep their original URLs.
-  if (location.protocol === "http:" && ["127.0.0.1", "agents"].includes(location.hostname)) {
+  if (!online && location.protocol === "http:" && ["127.0.0.1", "agents"].includes(location.hostname)) {
     const canonical = new URL(location.href);
     canonical.hostname = "localhost";
     location.replace(canonical.href);
@@ -68,7 +73,7 @@
     history.replaceState(history.state, "", window.location.pathname + window.location.search + (remaining ? `#${remaining}` : ""));
     return ticket;
   }
-  let ownerTicket = takeOwnerTicket();
+  let ownerTicket = online ? null : takeOwnerTicket();
   const $ = id => document.getElementById(id);
   const catalog = JSON.parse($("i18n-catalog").textContent);
   const languageKey = "agent-coordinator.language";
@@ -117,13 +122,14 @@
   const list = value => Array.isArray(value) ? value : [];
   const active = agent => ["working", "waiting"].includes(agent.status);
   const statusNames = {working: "工作中", waiting: "等待中", completed: "已完成", idle: "已空闲", failed: "失败", cancelled: "已取消", timed_out: "已超时"};
-  const eventNames = {"project.created": "项目已创建", "agent.joined": "Agent 已加入", "agent.updated": "会话已更新", "message.sent": "消息已发送", "note.posted": "公告已发布", "project.updated": "项目设置已更新", "project.deleted": "项目已归档", "rules.updated": "规则已更新", "rules.confirmed": "规则已确认", "rules.granted": "已授予规则修改授权", "rules.grantRevoked": "已撤销规则修改授权"};
+  const eventNames = {"project.created": "项目已创建", "agent.joined": "Agent 已加入", "agent.updated": "会话已更新", "message.sent": "消息已发送", "note.posted": "公告已发布", "project.updated": "项目设置已更新", "project.deleted": "项目已归档", "rules.updated": "规则已更新", "rules.confirmed": "规则已确认", "rules.granted": "已授予规则修改授权", "rules.grantRevoked": "已撤销规则修改授权", "agent.linked": "Agent 已关联电脑", "agent.unlinked": "Agent 已取消关联", "workspace.updated": "代码工作区已更新", "message.reacted": "表情回应已更新"};
   const state = {
     token: "", projects: [], projectsLoaded: false, selectedId: "", snapshots: new Map(),
     selectedSession: "", tab: "agents", busy: false, queued: false, timer: null,
     syncError: "", lastSync: null, ownerSignInRequired: false, ownerSignInError: "", messagePending: false, projectPending: false,
     notePending: false, cancelPending: false, noteProjectId: "", cancelAgent: null,
-    messageDrafts: new Map(), noteDrafts: new Map(), policyPending: new Set(), policyFeedback: new Map()
+    messageDrafts: new Map(), noteDrafts: new Map(), policyPending: new Set(), policyFeedback: new Map(),
+    account: {checked: false, authenticated: false, user: null, loginUrl: defaultLoginUrl, logoutUrl: "/account/api/logout"}, logoutPending: false, authGeneration: 0
   };
   const iconCache = new Map();
   let dateFormat, timeFormat, relativeFormat;
@@ -241,9 +247,24 @@
     state.token = "";
     state.ownerSignInRequired = true;
     state.syncError = "";
+    state.authGeneration++;
+    if (online) {
+      // An explicit 401 or authenticated:false is a real sign-out; show the sign-in link.
+      state.account = {...state.account, checked: true, authenticated: false, user: null};
+      state.projects = [];
+      state.projectsLoaded = false;
+      state.snapshots.clear();
+      state.selectedId = "";
+      state.selectedSession = "";
+      clearPrivateViews();
+      render();
+      return;
+    }
     renderConnection();
   }
   function cleanError(error) {
+    if (error?.code === "PROJECT_PERMISSION_REQUIRED") return "你在此项目中没有该权限。";
+    if (error?.code === "IDENTITY_UNAVAILABLE") return "账户服务暂时不可用，请稍后重试。";
     let message = error?.source || error?.message || "请求失败，请稍后重试。";
     if (state.token && typeof message === "string") message = message.split(state.token).join("[已隐藏]");
     return message;
@@ -251,12 +272,14 @@
   async function api(path, {method = "GET", body} = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
-    const headers = {Accept: "application/json"};
+    const headers = {Accept: "application/json"}, generation = state.authGeneration;
     if (state.token) headers.Authorization = `Bearer ${state.token}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     try {
-      const response = await fetch(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, cache: "no-store", credentials: "same-origin"});
+      const response = await fetch(path.startsWith("/api/") ? basePath + path : path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal, cache: "no-store", credentials: "same-origin"});
       const data = await response.json().catch(() => null);
+      // Sign-in state changed while this request was in flight: drop it (and never let an old 401 sign out a new session).
+      if (generation !== state.authGeneration) throw Object.assign(new ApiError("登录状态已变化，请重试。", 0), {stale: true});
       if (!response.ok) {
         if (response.status === 401 || data?.ownerSignInRequired === true) {
           requireOwnerSignIn();
@@ -277,7 +300,14 @@
   }
   async function bootstrap() {
     let result;
-    if (ownerTicket !== null) {
+    if (online) {
+      // A failed session check is a connection error, not a sign-out; only an explicit answer signs out.
+      applySession(await api("/api/auth/session"));
+      if (!state.account.authenticated) { requireOwnerSignIn(); throw new ApiError("需要登录", 401, true); }
+      result = await api("/api/bootstrap");
+      if (result.user) state.account.user = result.user;
+      setTimeout(offerPendingPair, 0);
+    } else if (ownerTicket !== null) {
       const ticket = ownerTicket;
       ownerTicket = null;
       try { result = await api("/api/owner/session", {method: "POST", body: {ticket}}); }
@@ -292,6 +322,7 @@
     } else result = await api("/api/bootstrap");
     if (typeof result.token !== "string" || !result.token) throw new ApiError("服务未返回管理员凭据。", 0);
     state.token = result.token;
+    state.authGeneration++;
     state.ownerSignInRequired = false;
     state.ownerSignInError = "";
     if (!state.projectsLoaded && Array.isArray(result.snapshot?.projects)) {
@@ -311,6 +342,7 @@
       const result = await api("/api/projects");
       if (!Array.isArray(result.projects)) throw new ApiError("项目列表格式无效。", 0);
       state.projects = result.projects;
+      projectRequest.items = list(result.projectRequests);
       state.projectsLoaded = true;
       if (!state.selectedId || !state.projects.some(project => project.id === state.selectedId)) {
         selectProject(state.projects[0]?.id || "", false);
@@ -327,7 +359,8 @@
       state.syncError = "";
       state.lastSync = Date.now();
     } catch (error) {
-      if (error.ownerSignInRequired) requireOwnerSignIn();
+      if (error.stale) { /* superseded by a newer sign-in state */ }
+      else if (error.ownerSignInRequired) requireOwnerSignIn();
       else {
         state.syncError = cleanError(error);
         if (error.status === 403) state.token = "";
@@ -335,6 +368,7 @@
     } finally {
       state.busy = false;
       render();
+      showProjectRequest();
       // All automatic and manual refreshes share this one single-flight scheduler.
       const delay = state.queued ? 0 : 2000;
       state.queued = false;
@@ -347,7 +381,7 @@
     if (!state.selectedId) return;
     state.messageDrafts.set(state.selectedId, {
       recipient: $("message-recipient").value, text: $("message-text").value,
-      kind: $("message-form").elements.kind.value,
+      kind: $("message-schedule").checked ? "schedule" : "message",
       feedback: uiSources.get($("message-feedback")) ?? $("message-feedback").textContent, feedbackClass: $("message-feedback").className
     });
   }
@@ -355,7 +389,7 @@
     const draft = state.messageDrafts.get(state.selectedId);
     $("message-recipient").value = draft?.recipient ?? "*";
     $("message-text").value = draft?.text ?? "";
-    $("message-form").elements.kind.value = draft?.kind ?? "message";
+    $("message-schedule").checked = draft?.kind === "schedule";
     setText("message-feedback", draft?.feedback ?? "");
     $("message-feedback").className = draft?.feedbackClass ?? "form-feedback";
     clearValidation($("message-form"));
@@ -379,7 +413,7 @@
   function renderConnection() {
     const connected = !!state.lastSync && !state.syncError && !state.ownerSignInRequired;
     $("connection-dot").className = `connection-dot ${state.ownerSignInRequired ? "owner-required" : state.syncError ? "error" : connected ? "connected" : ""}`;
-    setText("connection-text", state.ownerSignInRequired ? "需要管理员登录" : state.syncError ? "连接中断" : connected ? "已连接" : "正在连接");
+    setText("connection-text", state.ownerSignInRequired ? (online ? "未登录" : "需要管理员登录") : state.syncError ? "连接中断" : connected ? "已连接" : "正在连接");
     $("refresh-button").classList.toggle("is-syncing", state.busy);
     $("refresh-button").setAttribute("aria-busy", String(state.busy));
     $("owner-sign-in").hidden = !state.ownerSignInRequired;
@@ -387,34 +421,62 @@
     $("owner-sign-in-error").hidden = !state.ownerSignInError;
     $("sync-error").hidden = !state.syncError || state.ownerSignInRequired;
     setText("sync-error-text", state.syncError ? message("{error} 将自动重试。", {error: t(state.syncError)}) : "");
-    setText("last-sync", state.ownerSignInRequired ? "等待管理员登录" : state.lastSync ? message("同步于 {time}", {time: timeFormat.format(state.lastSync)}) : "尚未同步");
+    setText("last-sync", state.ownerSignInRequired ? (online ? "等待登录" : "等待管理员登录") : state.lastSync ? message("同步于 {time}", {time: timeFormat.format(state.lastSync)}) : "尚未同步");
     $("project-list").setAttribute("aria-busy", String(!state.projectsLoaded && !state.ownerSignInRequired));
-    const hasProject = !!state.selectedId && !!snapshot();
-    $("message-fields").disabled = !state.token || !hasProject || state.messagePending;
+    const hasProject = !!state.selectedId && !!snapshot(), rights = access();
+    $("message-fields").disabled = !state.token || !hasProject || state.messagePending || !rights.edit;
     $("create-project-button").disabled = !state.token || state.projectPending;
     $("publish-note-button").disabled = !state.token || state.notePending;
     $("confirm-cancel-button").disabled = !state.token || state.cancelPending;
-    $("project-settings-button").disabled = !state.token || !state.selectedId;
+    $("project-settings-button").disabled = !state.token || !state.selectedId || !rights.manage;
+    $("members-button").disabled = !state.token || !state.selectedId || !rights.read;
+    $("dirs-button").disabled = !state.token || !state.selectedId || !rights.read;
+    $("project-settings-button").title = state.selectedId && !rights.manage ? t("你在此项目中没有该权限。") : "";
     $("policy-button").disabled = !state.token || state.policyPending.has(state.selectedId);
     $("policy-button").setAttribute("aria-busy", String(state.policyPending.has(state.selectedId)));
     $("policy-button").querySelector("span").textContent = t(state.policyPending.has(state.selectedId) ? "写入中…" : "接入规则");
     for (const button of document.querySelectorAll('[data-action="open-project"]')) button.disabled = !state.token;
-    for (const button of document.querySelectorAll('[data-action="open-note"], [data-action="cancel-session"]')) button.disabled = !state.token || !hasProject;
+    for (const button of document.querySelectorAll('[data-action="open-note"]')) button.disabled = !state.token || !hasProject || !rights.edit;
+    for (const button of document.querySelectorAll('[data-action="cancel-session"]')) button.disabled = !state.token || !hasProject || !rights.manage;
+    renderAccount();
+  }
+  const fullAccess = {read: true, edit: true, manage: true, delete: true, manageMembers: true, manageRules: true, issueAgents: true};
+  // Local pages are the owner's own machine; online projects grant only what the server lists.
+  function access(project = selectedProject()) {
+    if (!online) return fullAccess;
+    const granted = project?.permissions || {};
+    return Object.fromEntries(Object.keys(fullAccess).map(key => [key, granted[key] === true]));
+  }
+  // Project light: green = agents working, yellow = waiting on the user / paused / claim conflict,
+  // red = an error or alert needs handling, off = no active agent. The server's summary wins; without it
+  // only the selected project's live snapshot is used, so other projects never show stale state.
+  const signalNames = {green: "开发中", yellow: "等待用户判断或暂停", red: "有报警需要处理", off: "无 Agent 工作"};
+  function projectSignal(project) {
+    if (Object.hasOwn(signalNames, project.activity?.signal)) return project.activity.signal;
+    const data = project.id === state.selectedId ? snapshot() : null;
+    if (!data) return "off";
+    const now = Date.now(), agents = list(data.agents), live = agents.filter(active);
+    const recentFailure = agents.some(agent => ["failed", "timed_out"].includes(agent.status) && now - (stamp(agent.endedAt) ?? 0) < 30 * 60000);
+    if (recentFailure || live.some(agent => agent.attention === "error" || (stamp(agent.leaseExpiresAt) ?? Infinity) <= now)) return "red";
+    if (live.some(agent => agent.status === "waiting" || ["user", "paused"].includes(agent.attention))) return "yellow";
+    return live.some(agent => agent.status === "working") ? "green" : "off";
   }
   function renderProjects() {
     const query = $("project-search").value;
     const visible = state.projects.filter(project => matches(query, project.name, project.root, project.description));
     setText("project-count", state.projects.length);
     reconcile($("project-list"), visible, () => element("button", "project-button"), (node, project) => {
+      const signal = projectSignal(project);
       node.type = "button";
       node.dataset.projectId = project.id;
-      node.title = `${project.name}\n${project.root}`;
+      node.dataset.signal = signal;
+      node.title = `${project.name}\n${project.root}\n${t(signalNames[signal])}`;
       if (project.id === state.selectedId) node.setAttribute("aria-current", "page");
       else node.removeAttribute("aria-current");
-      markup(node, `${icon("folder")}<span><strong>${escape(project.name)}</strong><small>${escape(project.root)}</small></span>`);
+      markup(node, `${icon("folder")}<span><strong>${escape(project.name)}</strong><small>${escape(project.root || (online && project.ownerUsername ? t("所有者") + " · " + project.ownerUsername : ""))}</small><i class="project-signal ${signal}" aria-hidden="true"></i><span class="sr-only">${escape(t(signalNames[signal]))}</span></span>`);
     });
     $("project-empty").hidden = visible.length > 0;
-    setText("project-empty", state.ownerSignInRequired && !state.projectsLoaded ? "等待管理员登录" : !state.projectsLoaded ? (state.syncError ? "项目暂不可用" : "正在加载项目…") : state.projects.length === 0 ? "暂无项目" : "没有匹配的项目");
+    setText("project-empty", state.ownerSignInRequired && !state.projectsLoaded ? (online ? "登录后查看项目" : "等待管理员登录") : !state.projectsLoaded ? (state.syncError ? "项目暂不可用" : "正在加载项目…") : state.projects.length === 0 ? "暂无项目" : "没有匹配的项目");
   }
   function renderHeading() {
     const project = selectedProject();
@@ -426,6 +488,13 @@
     setText("project-settings", project ? message("租约 {lease} · 空闲 {idle}", {lease: duration(project.leaseMs), idle: duration(project.idleMs)}) : "");
     $("policy-button").hidden = !project;
     $("project-settings-button").hidden = !project;
+    $("members-button").hidden = !project || !online;
+    $("dirs-button").hidden = !project || !online;
+    if ($("dirs-dialog").open) paintDirs();
+    $("project-access").hidden = !online || !project?.role;
+    setText("project-access", online && project?.role ? message("所有者 {owner} · 你的角色：{role}", {owner: project.ownerUsername || "—", role: t(roleNames[project.role] || project.role)}) : "");
+    for (const button of $("welcome").querySelectorAll('[data-action="open-project"]')) button.hidden = online && state.ownerSignInRequired;
+    $("welcome-login").hidden = !online || !state.ownerSignInRequired;
     if ($("settings-dialog").open) updateSettingsState();
     const policyFeedback = state.policyFeedback.get(state.selectedId);
     $("policy-feedback").hidden = !policyFeedback;
@@ -433,8 +502,9 @@
     $("policy-feedback").className = `policy-feedback ${policyFeedback?.type || ""}`;
     $("project-workspace").hidden = !project;
     $("welcome").hidden = !!project;
-    setText("welcome-title", state.ownerSignInRequired ? "管理员工作区" : state.syncError && !state.projectsLoaded ? "工作区暂不可用" : !state.projectsLoaded ? "正在连接工作区" : "暂无项目");
-    setText("welcome-text", state.ownerSignInRequired ? "登录后显示项目和会话。" : state.syncError && !state.projectsLoaded ? "请检查本地服务连接。" : !state.projectsLoaded ? "正在获取项目数据…" : "项目列表为空。");
+    const denied = online && state.ownerSignInRequired ? accessNotices[state.account.code] : null;
+    setText("welcome-title", denied ? denied.title : state.ownerSignInRequired ? (online ? "登录 Agent 协调台" : "管理员工作区") : state.syncError && !state.projectsLoaded ? "工作区暂不可用" : !state.projectsLoaded ? "正在连接工作区" : "暂无项目");
+    setText("welcome-text", denied ? denied.text : state.ownerSignInRequired ? (online ? "使用 chufa.wang 账户登录后，查看你有权限的项目。" : "登录后显示项目和会话。") : state.syncError && !state.projectsLoaded ? "请检查本地服务连接。" : !state.projectsLoaded ? "正在获取项目数据…" : "项目列表为空。");
     $("agent-table-wrap").setAttribute("aria-busy", String(!!project && !data));
   }
   function badge(status) {
@@ -454,9 +524,15 @@
     }
     return `<span class="progress-value" title="${escape(value || t("未更新"))}">${escape(value || t("未更新"))}</span>`;
   }
+  // Online agents carry the user and computer they joined from.
+  function originMarkup(agent) {
+    const user = agent.userDisplayName || agent.username, device = agent.deviceName;
+    if (!user && !device) return "";
+    return `<div class="agent-origin" translate="no">${icon("monitor")}<span>${escape(t("来自 {user} · {device}", {user: user || "—", device: device || "—"}))}</span></div>`;
+  }
   function renderAgents() {
     const data = snapshot(), agents = list(data?.agents), query = $("agent-search").value;
-    const visible = agents.filter(agent => ($("show-history").checked || active(agent)) && matches(query, agent.agentId, agent.task, agent.progress, agent.id, list(agent.files)));
+    const visible = agents.filter(agent => ($("show-history").checked || active(agent)) && matches(query, agent.agentId, agent.task, agent.progress, agent.id, list(agent.files), agent.userDisplayName || "", agent.username || "", agent.deviceName || ""));
     visible.sort((a, b) => Number(active(b)) - Number(active(a)) || (stamp(b.joinedAt) ?? 0) - (stamp(a.joinedAt) ?? 0));
     setText("stat-working", agents.filter(agent => agent.status === "working").length);
     setText("stat-waiting", agents.filter(agent => agent.status === "waiting").length);
@@ -470,7 +546,7 @@
       node.classList.toggle("selected", agent.id === state.selectedSession);
       const conflictCount = list(agent.conflicts).length;
       const expired = active(agent) && stamp(agent.leaseExpiresAt) !== null && stamp(agent.leaseExpiresAt) <= Date.now();
-      markup(node, `<td><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" aria-expanded="${agent.id === state.selectedSession}" aria-controls="session-detail">${escape(agent.agentId)}</button><div class="task-summary" title="${escape(agent.task)}">${escape(agent.task)}</div></td>
+      markup(node, `<td><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" aria-expanded="${agent.id === state.selectedSession}" aria-controls="session-detail" title="${escape(agent.agentId)}">${avatar(identity(agent.agentId), "small")}<span>${escape(identity(agent.agentId).name)}</span></button><div class="task-summary" title="${escape(agent.task)}">${escape(agent.task)}</div>${originMarkup(agent)}</td>
         <td>${badge(agent.status)}</td><td>${progressMarkup(agent.progress)}</td>
         <td><div class="file-count">${icon("files")}<span>${list(agent.files).length}</span></div><div class="lease">${t("申领 {n}", {n: list(agent.claimedFiles).length})}</div>${conflictCount ? `<button type="button" class="conflict-link" data-action="select-session" data-session-id="${escape(agent.id)}">${t("{n} 处冲突", {n: conflictCount})}</button>` : ""}</td>
         <td><div class="heartbeat" title="${escape(date(agent.lastHeartbeatAt))}">${escape(relative(agent.lastHeartbeatAt))}</div><div class="lease ${expired ? "expired" : ""}">${escape(lease(agent))}</div></td>
@@ -483,12 +559,22 @@
     $("session-detail").hidden = !selected;
     if (selected) renderDetail(selected);
   }
+  // Git state of each computer's bound directory, as last reported by its local service.
+  function renderWorkspaces() {
+    const items = list(snapshot()?.workspaces);
+    $("workspaces").hidden = items.length === 0;
+    reconcile($("workspace-rows"), items.map(item => ({...item, id: `${item.deviceId}:${item.directoryId}`})), () => element("li", "workspace-item"), (node, item) => {
+      const parts = item.branch || item.head ? [item.branch || t("游离提交"), (item.head || "").slice(0, 7), item.ahead > 0 && t("未推送 {n}", {n: item.ahead}), item.behind > 0 && t("落后 {n}", {n: item.behind}), item.changed > 0 ? t("{n} 个文件有改动", {n: item.changed}) : t("没有本地改动"), item.error && t("远端同步失败")] : [t(item.error || "尚未同步")];
+      const tone = !item.online ? "off" : item.error ? "error" : item.behind > 0 || item.ahead > 0 || item.changed > 0 ? "attention" : "ok";
+      markup(node, `<span class="workspace-dot ${tone}" aria-hidden="true"></span><div><strong>${escape(item.deviceName)}${item.online ? "" : ` · ${t("电脑离线")}`}</strong><p title="${escape(item.error || "")}">${escape(parts.filter(Boolean).join(" · "))}</p><p class="workspace-path"><code>${escape(item.path)}</code> · ${escape(t("更新于 {time}", {time: relative(item.reportedAt)}))}</p></div>`);
+    });
+  }
   function fileMarkup(files) {
     return files.length ? `<ul class="file-list">${files.map(file => `<li>${icon("file-code")}${escape(file)}</li>`).join("")}</ul>` : `<p class="subtle-empty">${t("无")}</p>`;
   }
   function renderDetail(agent) {
     const conflicts = list(agent.conflicts);
-    markup($("session-detail"), `<div class="detail-header"><div><h2>${escape(agent.agentId)} ${badge(agent.status)}</h2><p class="detail-id">${escape(agent.id)}</p></div><button type="button" class="icon-button" data-action="close-detail" aria-label="${t("关闭会话详情")}" title="${t("关闭详情")}">${icon("x")}</button></div>
+    markup($("session-detail"), `<div class="detail-header"><div><h2>${avatar(identity(agent.agentId), "small")} ${escape(identity(agent.agentId).name)} ${badge(agent.status)}</h2><p class="detail-id">${escape(agent.agentId)}</p><p class="detail-id">${escape(agent.id)}</p>${originMarkup(agent)}</div><button type="button" class="icon-button" data-action="close-detail" aria-label="${t("关闭会话详情")}" title="${t("关闭详情")}">${icon("x")}</button></div>
       <p class="detail-task">${escape(agent.task)}</p><div class="detail-progress">${progressMarkup(agent.progress)}</div>
       <div class="detail-times"><span>${t("心跳")} ${escape(date(agent.lastHeartbeatAt))}</span><span>${t("最近活动")} ${escape(date(agent.lastActivityAt))}</span><span>${t("租约到期")} ${escape(date(agent.leaseExpiresAt))}</span>${agent.endedAt ? `<span>${t("结束")} ${escape(date(agent.endedAt))}</span>` : ""}</div>
       <div class="detail-files"><div><h3>${t("声明文件")} · ${list(agent.files).length}</h3>${fileMarkup(list(agent.files))}</div><div><h3>${t("当前申领")} · ${list(agent.claimedFiles).length}</h3>${fileMarkup(list(agent.claimedFiles))}</div>
@@ -540,29 +626,208 @@
     $("note-empty").hidden = visible.length > 0;
     setText("note-empty", !data ? "正在加载公告…" : query ? "没有匹配的公告" : "暂无公告");
   }
-  function deliveryMarkup(message) {
-    const delivered = list(message.deliveredTo);
-    return delivered.length ? `<p class="delivery">${t("已确认接收")} · ${delivered.map(escape).join(language === "en" ? ", " : "、")}</p>` : `<p class="delivery pending">${t("等待接收确认")}</p>`;
+  // ---------- who is who: client avatar, short name and a colour that differs between sessions of the same client ----------
+  const clientKinds = window.AgentIcons?.kinds || {};
+  function installGlyphs() {
+    if ($("agent-glyphs") || !Object.keys(clientKinds).length) return;
+    const holder = element("div");
+    holder.id = "agent-glyphs";
+    holder.hidden = true;
+    holder.innerHTML = `<svg>${Object.entries(clientKinds).map(([kind, {path}]) => `<symbol id="glyph-${kind}" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${path}"/></symbol>`).join("")}</svg>`;
+    document.body.append(holder);
   }
-  function recipientName(id) { return id === "*" ? t("所有 Agent") : id; }
-  function messageMarkup(message, recent = false) {
-    if (recent) return `<div class="recent-meta"><strong>${escape(message.fromAgentId)}</strong>${icon("arrow-right")}<strong>${escape(recipientName(message.toAgentId))}</strong>${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div><p>${escape(message.text)}</p><time>${escape(date(message.createdAt))}</time>`;
-    return `<div class="message-meta"><strong>${escape(message.fromAgentId)}</strong>${icon("arrow-right")}<strong>${escape(recipientName(message.toAgentId))}</strong><span class="badge">${t(message.kind === "schedule" ? "调度" : "消息")}</span><time>${escape(date(message.createdAt))}</time></div><p class="message-body">${escape(message.text)}</p>${deliveryMarkup(message)}`;
+  // The local service reports each agent's client. Older sessions are recognised by the form of their ID where that is certain.
+  function guessKind(id) {
+    const named = [["codex", /codex/i], ["claude", /claude/i], ["antigravity", /antigravity|gemini/i], ["deepseek", /deepseek|\bdsh\b|^session-/i], ["copilot", /copilot/i], ["cursor", /cursor/i]].find(([, pattern]) => pattern.test(id));
+    return named ? named[0] : /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/i.test(id) ? "codex" : "other";
   }
+  // The declared model decides the name and the character; its table is agent-models.js.
+  const models = window.AgentModels || {styles: ["logo"], families: [], clients: {}, marks: {}, words: {}};
+  for (const family of models.families) { family.test = new RegExp(family.match, "i"); for (const tier of family.tiers) tier.test = new RegExp(tier.match, "i"); }
+  function modelLook(model, kind) {
+    const family = model ? models.families.find(item => item.test.test(model)) : models.families.find(item => item.id === models.clients[kind]);
+    return {family, tier: model && family ? family.tiers.find(item => item.test.test(model)) : null};
+  }
+  // vendor/some-model-5-5-20260101 reads as "Some Model 5.5"; a name written for people stays as it is.
+  function modelLabel(model) {
+    if (/\s/.test(model) || /[A-Z]/.test(model)) return model;
+    const parts = model.replace(/^.*\//, "").replace(/\[.*\]$/, "").replace(/[-@](20\d{6}|20\d\d-\d\d-\d\d)$/, "").replace(/-latest$/, "").split(/[-_ ]+/).filter(Boolean), words = [];
+    for (const part of parts) {
+      const number = /^\d+(\.\d+)*$/.test(part), last = words[words.length - 1];
+      if (number && last && /^[\d.]+$/.test(last) && part.length < 3) words[words.length - 1] = `${last}.${part}`;
+      else words.push(models.words[part] || (number ? part : part[0].toUpperCase() + part.slice(1)));
+    }
+    return words.join(" ").replace(/^(GPT|GLM) (?=\d)/, "$1-") || model;
+  }
+  function avatarStyle() { const style = (snapshot()?.project || state.projects.find(project => project.id === state.selectedId))?.avatarStyle; return models.styles.includes(style) ? style : "logo"; }
+  function picture(who, style = avatarStyle()) {
+    if (style === "logo" || !who.family) return "";
+    const chibi = who.tier?.chibi || who.family.chibi, portrait = who.tier?.portrait || who.family.portrait;
+    return style === "chibi" || style === "scale" && who.tier?.small ? chibi : portrait;
+  }
+  const identityCache = new WeakMap();
+  function identities(data) {
+    if (!data) return new Map();
+    if (identityCache.has(data)) return identityCache.get(data);
+    const reported = new Map(list(data.agentLinks).filter(link => link.runtime && link.runtime !== "other" && clientKinds[link.runtime]).map(link => [link.agentId, link.runtime]));
+    const declared = new Map();
+    for (const agent of [...list(data.agents)].sort((a, b) => (stamp(a.joinedAt) ?? 0) - (stamp(b.joinedAt) ?? 0))) if (agent.model) declared.set(agent.agentId, agent.model);
+    const seen = new Map(), add = (id, at) => { if (id && id !== "*" && !/^user:|^owner$/.test(id) && !(seen.get(id) <= at)) seen.set(id, at); };
+    for (const agent of list(data.agents)) add(agent.agentId, stamp(agent.joinedAt) ?? 0);
+    for (const message of list(data.messages)) { add(message.fromAgentId, stamp(message.createdAt) ?? 0); add(message.toAgentId, stamp(message.createdAt) ?? 0); }
+    const result = new Map(), used = {}, count = key => (used[key] = (used[key] ?? -1) + 1) % 5;
+    for (const [id] of [...seen].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))) {
+      const model = declared.get(id) || "", guessed = guessKind(id), look = modelLook(model, reported.get(id) || guessed);
+      const kind = reported.get(id) || (guessed !== "other" ? guessed : models.marks[look.family?.id] || "other");
+      // Sessions with the same mark differ in colour, sessions with the same character in the ring around it.
+      result.set(id, {id, kind, model, ...look, variant: count(kind), ring: count(`look:${look.family?.id}:${look.tier?.portrait}`), name: shortName(id, kind, model)});
+    }
+    identityCache.set(data, result);
+    return result;
+  }
+  function shortName(id, kind, model = "") {
+    const client = model ? modelLabel(model) : clientKinds[kind]?.name || "Agent";
+    // Generated IDs shrink to their last four characters; a name that someone chose stays readable.
+    if (/[0-9a-f]{8}-[0-9a-f]{4}-|[0-9a-f]{16}/i.test(id)) return `${client} ${id.slice(-4)}`;
+    return !model && kind === "other" || !model && id.toLowerCase().includes(kind) ? id : `${client} ${id}`;
+  }
+  function identity(id, data = snapshot()) {
+    if (id === "*") return {id, all: true, name: t("全体")};
+    if (/^user:/.test(id) || id === "owner") {
+      const name = id === "owner" ? t("所有者") : id.slice(5), me = id === myAuthor();
+      return {id, person: true, name: me ? t("{name}（你）", {name}) : name, initial: ([...name][0] || "?").toUpperCase()};
+    }
+    return identities(data).get(id) || {id, kind: guessKind(id), ...modelLook("", guessKind(id)), variant: 0, ring: 0, name: shortName(id, guessKind(id))};
+  }
+  function myAuthor() { return online ? `user:${state.account.user?.username || ""}` : "owner"; }
+  function agentTip(who) { return [who.name, who.model, clientKinds[who.kind] && who.kind !== "other" ? clientKinds[who.kind].name : "", who.id].filter(Boolean).join(" · "); }
+  // Colours are SVG attributes because the page's security policy allows no inline styles.
+  function avatar(who, className = "") {
+    if (!who.id && !who.person && !who.all) return `<svg class="avatar ${className}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="${clientKinds[who.kind]?.colors[0] || "#52637a"}"/><use href="#glyph-${who.kind}" x="8.5" y="8.5" width="23" height="23" fill="#fff"/></svg>`;
+    const open = `<svg class="avatar ${className}" viewBox="0 0 40 40" ${className === "mini" ? `role="img" aria-label="${escape(who.name)}"` : 'aria-hidden="true"'}><title>${escape(who.person || who.all ? who.name : agentTip(who))}</title>`;
+    if (who.all) return `${open}<circle class="avatar-all" cx="20" cy="20" r="20"/><text x="20" y="27" text-anchor="middle">@</text></svg>`;
+    if (who.person) return `${open}<circle class="avatar-person" cx="20" cy="20" r="20"/><text x="20" y="26" text-anchor="middle">${escape(who.initial)}</text></svg>`;
+    const image = picture(who);
+    if (image) return `<img class="avatar picture ring-${who.ring} ${className}" src="avatars/${image}.jpg" alt="${className === "mini" ? escape(who.name) : ""}" title="${escape(agentTip(who))}" loading="lazy">`;
+    const kind = clientKinds[who.kind] ? who.kind : "other";
+    return `${open}<circle cx="20" cy="20" r="20" fill="${clientKinds[kind]?.colors[who.variant] || "#52637a"}"/><use href="#glyph-${kind}" x="8.5" y="8.5" width="23" height="23" fill="#fff"/></svg>`;
+  }
+  function recipientName(id) { return id === "*" ? t("所有 Agent") : identity(id).name; }
+
+  // ---------- chat ----------
+  function acknowledgedBy(message) { return list(message.deliveredTo).filter(id => id !== message.fromAgentId); }
+  function acknowledgementMarkup(message) {
+    const readers = acknowledgedBy(message);
+    return readers.length ? `<div class="chat-ack"><span>${t("已确认：")}</span>${readers.map(id => avatar(identity(id), "mini")).join("")}</div>` : `<div class="chat-ack pending"><span>${t("等待确认")}</span></div>`;
+  }
+  function reactionMarkup(message) {
+    const groups = new Map();
+    for (const reaction of list(message.reactions)) groups.set(reaction.emoji, [...(groups.get(reaction.emoji) || []), reaction.by]);
+    const disabled = access().edit ? "" : " disabled";
+    const pills = [...groups].map(([emoji, by]) => { const mine = by.includes(myAuthor()), label = escape(t("{names} 贴了 {emoji}", {names: by.map(id => identity(id).name).join(language === "en" ? ", " : "、"), emoji})); return `<button type="button" class="reaction${mine ? " mine" : ""}" data-action="react" data-message-id="${escape(message.id)}" data-emoji="${escape(emoji)}" aria-pressed="${mine}" title="${label}" aria-label="${label}"${disabled}><span>${escape(emoji)}</span><b>${by.length}</b></button>`; }).join("");
+    return `<div class="chat-reactions">${pills}<button type="button" class="reaction add" data-action="emoji-react" data-message-id="${escape(message.id)}" title="${t("贴表情")}" aria-label="${t("贴表情")}"${disabled}>${icon("smile-plus")}</button></div>`;
+  }
+  function chatMarkup(item) {
+    if (item.day) return `<span>${escape(item.day)}</span>`;
+    const {message, grouped} = item, sender = identity(message.fromAgentId), target = identity(message.toAgentId), time = stamp(message.createdAt);
+    return `${grouped ? `<span class="avatar-space"></span>` : avatar(sender)}<div class="chat-main">${grouped ? "" : `<div class="chat-name"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time title="${escape(date(message.createdAt))}">${escape(time === null ? "" : chatTime.format(time))}</time></div>`}
+      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div><p class="message-body">${escape(message.text)}</p></div>
+      <div class="chat-foot">${acknowledgementMarkup(message)}${reactionMarkup(message)}</div></div>`;
+  }
+  const chatTime = {format: value => new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {hour: "2-digit", minute: "2-digit"}).format(value)};
+  function dayLabel(time) {
+    const start = value => new Date(value).setHours(0, 0, 0, 0), days = Math.round((start(Date.now()) - start(time)) / 86400000);
+    return days === 0 ? t("今天") : days === 1 ? t("昨天") : new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {month: "long", day: "numeric", ...(new Date(time).getFullYear() === new Date().getFullYear() ? {} : {year: "numeric"})}).format(time);
+  }
+  const chat = {limit: 80, project: "", shown: "", messageId: "", anchor: null};
   function renderMessages() {
-    const data = snapshot(), messages = newest(list(data?.messages)), query = $("message-search").value, filter = $("message-filter").value;
-    const visible = messages.filter(message => (filter === "all" || message.kind === filter) && matches(query, message.text, message.fromAgentId, message.toAgentId, list(message.deliveredTo)));
+    const data = snapshot(), messages = newest(list(data?.messages)), query = $("message-search").value, filter = $("message-filter").value, log = $("message-list");
+    if (chat.project !== state.selectedId) { chat.project = state.selectedId; chat.limit = 80; chat.shown = ""; }
+    const visible = messages.filter(message => (filter === "all" || message.kind === filter) && matches(query, message.text, message.fromAgentId, message.toAgentId, identity(message.fromAgentId).name, identity(message.toAgentId).name, list(message.deliveredTo)));
     setText("messages-count", messages.length);
     setText("recent-count", messages.length);
-    reconcile($("message-list"), visible, () => element("article", "message-item"), (node, message) => markup(node, messageMarkup(message)));
-    reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => markup(node, messageMarkup(message, true)));
+    // Oldest first like any chat. Consecutive messages from one sender to one recipient share their heading.
+    const items = [];
+    if (visible.length > chat.limit) items.push({id: "more", more: true});
+    let day = "", previous = null;
+    for (const message of visible.slice(0, chat.limit).reverse()) {
+      const time = stamp(message.createdAt) ?? 0, label = dayLabel(time);
+      if (label !== day) { items.push({id: `day:${new Date(time).toDateString()}`, day: label}); day = label; previous = null; }
+      items.push({id: message.id, message, grouped: !!previous && previous.fromAgentId === message.fromAgentId && previous.toAgentId === message.toAgentId && time - (stamp(previous.createdAt) ?? 0) < 300000});
+      previous = message;
+    }
+    const last = visible[0]?.id || "", follow = chat.shown !== last && (chat.shown === "" || log.scrollHeight - log.scrollTop - log.clientHeight < 120 || visible[0]?.fromAgentId === myAuthor());
+    reconcile(log, items, item => element(item.message ? "article" : "div"), (node, item) => {
+      node.className = item.more ? "chat-more" : item.day ? "chat-day" : `chat-message${item.message.fromAgentId === myAuthor() ? " mine" : ""}${item.grouped ? " grouped" : ""}`;
+      markup(node, item.more ? `<button type="button" class="link-button" data-action="more-messages">${t("加载更早的消息")}</button>` : chatMarkup(item));
+    });
+    if (!$("panel-messages").hidden && follow) { log.scrollTop = log.scrollHeight; chat.shown = last; }
+    reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => { const sender = identity(message.fromAgentId); markup(node, `${avatar(sender)}<div><div class="recent-meta"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time>${escape(relative(message.createdAt))}</time></div><p><span class="mention" title="${escape(message.toAgentId)}">@${escape(identity(message.toAgentId).name)}</span> ${escape(message.text)}</p></div>`); });
     $("message-empty").hidden = visible.length > 0;
+    log.hidden = visible.length === 0;
     $("recent-empty").hidden = messages.length > 0;
     setText("message-empty", !data ? "正在加载消息…" : query || filter !== "all" ? "没有匹配的消息" : "暂无消息");
-    const recipients = new Set(["*"]);
-    for (const agent of list(data?.agents)) if (agent.agentId) recipients.add(agent.agentId);
-    for (const message of messages) if (message.toAgentId) recipients.add(message.toAgentId);
-    reconcile($("recipient-options"), [...recipients].map(id => ({id})), () => element("option"), (node, item) => { node.value = item.id; node.label = recipientName(item.id); });
+    renderRecipient();
+  }
+  function renderRecipient() {
+    const who = identity($("message-recipient").value || "*");
+    markup($("recipient-current"), `${avatar(who, "small")}<span>@${escape(who.name)}</span>`);
+    $("recipient-button").setAttribute("aria-label", t("发送给 {name}", {name: who.name}));
+    if (!$("recipient-panel").hidden) renderRecipientOptions();
+  }
+  function renderRecipientOptions() {
+    const data = snapshot(), query = $("recipient-search").value.trim(), live = new Set(list(data?.agents).filter(active).map(agent => agent.agentId));
+    const recent = newest(list(data?.messages)).flatMap(message => [message.fromAgentId, message.toAgentId]), known = [...identities(data).keys()].reverse();
+    const ids = [...new Set([...live, ...recent.filter(id => identities(data).has(id)), ...known])].filter(id => matches(query, id, identity(id).name)).slice(0, 40);
+    const option = id => { const who = identity(id), selected = $("message-recipient").value === id; return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; };
+    const free = query && /^[\w.:\-]+$/.test(query) && !ids.includes(query) ? [query] : [];
+    markup($("recipient-options"), [...(query ? [] : ["*"]), ...ids, ...free].map(option).join(""));
+  }
+  function toggleRecipients(open = $("recipient-panel").hidden) {
+    $("recipient-panel").hidden = !open;
+    $("recipient-button").setAttribute("aria-expanded", String(open));
+    if (open) { $("recipient-search").value = ""; renderRecipientOptions(); $("recipient-search").focus(); }
+  }
+  function pickRecipient(id) { $("message-recipient").value = id; toggleRecipients(false); renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
+  function placeComposer() {
+    const chatting = state.tab === "messages", home = $(chatting ? "chat-compose" : "side-compose"), form = $("message-form");
+    document.querySelector(".workspace-grid").classList.toggle("chatting", chatting);
+    // Moving the form keeps its text, selection of recipient and listeners; only focus needs care.
+    if (form.parentElement !== home) home.append(form);
+    if (chatting) { chat.shown = ""; renderMessages(); }
+  }
+  function openEmoji(anchor, messageId = "") {
+    const panel = $("emoji-panel");
+    if (!panel.childElementCount) panel.innerHTML = (window.AgentIcons?.emoji || []).map(emoji => `<button type="button" data-action="pick-emoji" data-emoji="${emoji}" aria-label="${emoji}">${emoji}</button>`).join("");
+    if (!panel.hidden && chat.anchor === anchor) return closeEmoji();
+    chat.anchor = anchor;
+    chat.messageId = messageId;
+    panel.hidden = false;
+    const at = anchor.getBoundingClientRect(), width = panel.offsetWidth, height = panel.offsetHeight;
+    panel.style.left = `${Math.max(8, Math.min(at.left, innerWidth - width - 8))}px`;
+    panel.style.top = `${at.top - height - 8 > 8 ? at.top - height - 8 : Math.min(at.bottom + 8, Math.max(8, innerHeight - height - 8))}px`;
+    panel.querySelector("button")?.focus({preventScroll: true});
+  }
+  function closeEmoji(refocus = false) { $("emoji-panel").hidden = true; if (refocus) chat.anchor?.focus?.(); chat.anchor = null; }
+  function pickEmoji(emoji) {
+    const messageId = chat.messageId;
+    closeEmoji();
+    if (messageId) { void react(messageId, emoji); return; }
+    const box = $("message-text");
+    box.setRangeText(emoji, box.selectionStart, box.selectionEnd, "end");
+    saveMessageDraft();
+    box.focus();
+  }
+  async function react(messageId, emoji) {
+    const projectId = state.selectedId, current = list(snapshot()?.messages).find(message => message.id === messageId);
+    if (!current) return;
+    const remove = list(current.reactions).some(reaction => reaction.emoji === emoji && reaction.by === myAuthor());
+    try {
+      const {message} = await api(`/api/messages/${encodeURIComponent(messageId)}/reactions`, {method: "POST", body: {emoji, ...(remove ? {remove: true} : {})}});
+      const data = state.snapshots.get(projectId);
+      if (data && message?.id) state.snapshots.set(projectId, {...data, messages: list(data.messages).map(item => item.id === message.id ? message : item)});
+      renderMessages();
+    } catch (error) { feedback("message-feedback", cleanError(error), "error"); }
   }
   function safeData(value) {
     return JSON.stringify(value, (key, data) => /token|authorization|password|secret|credential/i.test(key) ? t("[已隐藏]") : data, 2)?.split(state.token || "\u0000").join(t("[已隐藏]")) || "{}";
@@ -586,11 +851,12 @@
     renderProjects();
     renderHeading();
     renderAgents();
+    renderWorkspaces();
     renderNotes();
     renderMessages();
     renderEvents();
     renderConnection();
-    roadmapUI?.render(state.selectedId,snapshot(),state.token,language,state.tab==='roadmap');
+    roadmapUI?.render(state.selectedId,snapshot(),state.token,language,state.tab==='roadmap',access());
     renderRules();
   }
 
@@ -603,8 +869,9 @@
       $(`panel-${button.dataset.tab}`).hidden = !selected;
       if (selected && focus) button.focus();
     }
-    roadmapUI?.render(state.selectedId,snapshot(),state.token,language,state.tab==='roadmap');
+    roadmapUI?.render(state.selectedId,snapshot(),state.token,language,state.tab==='roadmap',access());
     renderRules();
+    placeComposer();
   }
   function feedback(id, text, type = "") {
     setText(id, text);
@@ -636,6 +903,40 @@
     for (const button of $(formId).querySelectorAll('[data-action^="close-"]')) button.disabled = pending;
     if (pending) feedback(feedbackId, "正在提交…");
   }
+  // A project prepared by an agent: shown to the signed-in account, created only on an explicit click.
+  const projectRequest = {items: [], current: null, pending: false};
+  const accessNames = {public: "公开仓库", cli: "本机 CLI 登录状态", gh: "本机 CLI 登录状态", ssh_key: "本机私钥"};
+  function showProjectRequest() {
+    const dialog = $("request-dialog");
+    if (dialog.open) {
+      if (!projectRequest.pending && !projectRequest.items.some(item => item.id === projectRequest.current?.id)) dialog.close();
+      return;
+    }
+    const item = projectRequest.items[0];
+    if (!item || !state.token || document.querySelector("dialog[open]")) return;
+    projectRequest.current = item;
+    setText("request-context", t("{agent} 在 {device} 上请求代你创建项目。请核对后再确认。", {agent: item.agentId, device: item.deviceName}));
+    $("request-name").value = item.name;
+    const rows = [["你的要求（由 Agent 引用）", item.authorization], ["描述", item.description], ["Git 仓库", item.repository || t("暂无仓库")], ["访问方式", item.repository && accessNames[item.access] ? t(accessNames[item.access]) : ""], ["本地目录", item.directory]].filter(row => row[1]);
+    markup($("request-details"), `<dl class="request-details">${rows.map(([label, value]) => `<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>`);
+    feedback("request-feedback", "");
+    dialog.showModal();
+  }
+  async function answerProjectRequest(approve) {
+    const item = projectRequest.current, name = $("request-name").value.trim();
+    if (!item || projectRequest.pending) return;
+    if (approve && !name) { feedback("request-feedback", "请填写此字段。", "error"); $("request-name").focus(); return; }
+    projectRequest.pending = true;
+    $("request-approve").disabled = true;
+    try {
+      const result = await api(`/api/project-requests/${encodeURIComponent(item.id)}/${approve ? "approve" : "refuse"}`, {method: "POST", body: approve ? {name} : {}});
+      projectRequest.items = projectRequest.items.filter(other => other.id !== item.id);
+      $("request-dialog").close();
+      if (result.project) { state.projects = [...state.projects.filter(project => project.id !== result.project.id), result.project]; selectProject(result.project.id, false); }
+      requestSync();
+    } catch (error) { feedback("request-feedback", cleanError(error), "error"); }
+    finally { projectRequest.pending = false; $("request-approve").disabled = false; }
+  }
   function closeDialog(id, pending) { if (!pending) $(id).close(); }
   function openProject() {
     feedback("project-feedback", "");
@@ -643,7 +944,8 @@
   }
 
   // Project settings and archive-style deletion. Drafts survive polling; closing a changed draft asks first.
-  const settingsFields = [["name", "name"], ["description", "description"], ["root", "root"], ["page", "pageAddress"], ["repository", "repositoryPath"]];
+  // Online projects keep folders per computer (separate dialog); the local edition keeps its single root.
+  const settingsFields = [["name", "name"], ["description", "description"], ...(online ? [] : [["root", "root"]])];
   const revisionConflict = "Project settings changed. Reopen settings and retry.";
   let settingsProject = null, settingsBaseline = "", settingsPending = false, deleteTarget = null, deletePending = false, contextProject = "", contextTrigger = null;
   const menu = $("project-context-menu");
@@ -666,10 +968,16 @@
     if (!state.token) return;
     contextProject = node.dataset.projectId;
     contextTrigger = node;
+    const rights = access(state.projects.find(project => project.id === contextProject));
+    for (const button of menu.querySelectorAll("[data-project-command]")) {
+      const command = button.dataset.projectCommand;
+      button.hidden = command === "members" && !online;
+      button.disabled = command === "settings" ? !rights.manage : command === "delete" ? !rights.delete : command === "members" ? !rights.read : false;
+    }
     menu.hidden = false;
     menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + "px";
     menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + "px";
-    menu.querySelector("button").focus();
+    menu.querySelector("button:not(:disabled):not([hidden])")?.focus();
   }
   $("project-list").addEventListener("contextmenu", event => {
     const node = event.target.closest("[data-project-id]");
@@ -690,7 +998,7 @@
   document.addEventListener("scroll", () => closeProjectMenu(), true);
   menu.addEventListener("focusout", event => { if (!menu.contains(event.relatedTarget)) closeProjectMenu(); });
   menu.addEventListener("keydown", event => {
-    const buttons = [...menu.querySelectorAll("button")], index = buttons.indexOf(document.activeElement);
+    const buttons = [...menu.querySelectorAll("button:not(:disabled):not([hidden])")], index = buttons.indexOf(document.activeElement);
     if (event.key === "Escape") { event.preventDefault(); closeProjectMenu(true); }
     else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
@@ -704,13 +1012,18 @@
     closeProjectMenu(true);
     if (command === "settings") openSettings(contextProject);
     else if (command === "rules") { selectProject(contextProject); selectTab("rules"); }
+    else if (command === "members") openMembers(contextProject);
     else openDeleteProject(contextProject);
   });
 
   function readSettings() {
     const values = {};
     for (const [field, key] of settingsFields) values[key] = $("settings-" + field).value.trim();
-    values.plannedMembers = [...new Set($("settings-members").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
+    values.avatarStyle = $("settings-form").elements.avatarStyle.value || "logo";
+    values.repositories = readList("settings-repositories");
+    values.pageAddresses = readList("settings-pages");
+    // Online sharing goes through real members; planned members stay a local-edition note.
+    values.plannedMembers = online ? undefined : [...new Set($("settings-members").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
     return values;
   }
   const settingsDirty = () => !!settingsProject && JSON.stringify(readSettings()) !== settingsBaseline;
@@ -718,24 +1031,29 @@
     settingsProject = structuredClone(project);
     for (const [field, key] of settingsFields) $("settings-" + field).value = project[key] || "";
     $("settings-members").value = list(project.plannedMembers).join("\n");
+    const samples = ["claude-haiku-1", "gpt-1-sol", "gemini-1-pro", "deepseek-1"].map(model => ({name: model, ring: 0, kind: "", ...modelLook(model, "")}));
+    markup($("settings-avatars"), models.styles.map(style => `<label class="avatar-choice"><input type="radio" name="avatarStyle" value="${style}"><span><span class="avatar-samples">${style === "logo" ? ["claude", "codex", "antigravity", "deepseek"].map(kind => avatar({kind, variant: 0, ring: 0, name: "", id: ""}, "small")).join("") : samples.map(who => `<img class="avatar picture small" src="avatars/${picture(who, style)}.jpg" alt="">`).join("")}</span><b>${t({logo: "应用图标", chibi: "Q 版", portrait: "精致立绘", scale: "按模型大小"}[style])}</b><small>${t({logo: "客户端的标志", chibi: "每家模型一个 Q 版形象", portrait: "按型号区分的立绘", scale: "小模型 Q 版，大模型立绘"}[style])}</small></span></label>`).join(""));
+    $("settings-form").elements.avatarStyle.value = models.styles.includes(project.avatarStyle) ? project.avatarStyle : "logo";
+    fillList("settings-repositories", legacyList(project.repositories, project.repositoryPath, "legacy-repository"));
+    fillList("settings-pages", legacyList(project.pageAddresses, project.pageAddress, "legacy-page"));
     settingsBaseline = JSON.stringify(readSettings());
-    setText("settings-context", project.root, true);
+    setText("settings-context", online ? project.name : project.root, true);
     $("settings-reload").hidden = true;
     clearValidation($("settings-form"));
     updateSettingsState();
   }
   function updateSettingsState() {
-    const members = readSettings().plannedMembers.length, sessions = settingsProject ? activeCount(settingsProject.id) : 0;
+    const members = list(readSettings().plannedMembers).length, sessions = settingsProject ? activeCount(settingsProject.id) : 0;
     setText("settings-members-count", members ? message("{n} 项", {n: members}) : "可选");
     setText("settings-root-active", sessions ? message("当前有 {n} 个活动会话，保存时无法更换路径。", {n: sessions}) : "");
     $("settings-root-active").hidden = !sessions;
     $("settings-save").disabled = settingsPending || !state.token || !settingsDirty();
-    $("settings-delete").disabled = settingsPending || !state.token || !settingsProject;
+    $("settings-delete").disabled = settingsPending || !state.token || !settingsProject || !access(settingsProject).delete;
     $("settings-reload").disabled = settingsPending;
   }
   function openSettings(id) {
     const project = state.projects.find(item => item.id === id);
-    if (!project || !state.token) return;
+    if (!project || !state.token || !access(project).manage) return;
     fillSettings(project);
     feedback("settings-feedback", "");
     $("settings-dialog").showModal();
@@ -757,7 +1075,7 @@
     if (settingsPending || !settingsProject || !state.token || !validate(event.currentTarget)) return;
     if (!settingsDirty()) { closeSettings(true); return; }
     const values = readSettings(), target = settingsProject;
-    if (values.plannedMembers.length > 100 || values.plannedMembers.some(member => member.length > 200)) {
+    if (list(values.plannedMembers).length > 100 || list(values.plannedMembers).some(member => member.length > 200)) {
       feedback("settings-feedback", "最多 100 位拟共享人员，每项不超过 200 个字符。", "error");
       return;
     }
@@ -809,7 +1127,7 @@
   }
   function openDeleteProject(id) {
     const project = state.projects.find(item => item.id === id);
-    if (!project || !state.token) return;
+    if (!project || !state.token || !access(project).delete) return;
     fillDelete(project);
     feedback("delete-project-feedback", "");
     $("delete-project-dialog").showModal();
@@ -943,6 +1261,16 @@
     for (const scope of Object.keys(ruleScopes)) {
       const draft = rules.drafts.get(ruleKey(scope)), editable = scope === "project" ? data.permissions.editProject : data.permissions.editLocal;
       const editor = $(`rules-${scope}-text`), access = $(`rules-${scope}-access`), stateLine = $(`rules-${scope}-state`);
+      const unavailable = scope === "local" && data.local.available === false, card = editor.closest(".rules-card");
+      card.classList.toggle("unavailable", unavailable);
+      for (const part of card.querySelectorAll(".rules-editor, .rules-details, .rules-card-actions")) part.hidden = unavailable;
+      if (unavailable) {
+        access.className = "badge";
+        setText(access.id, "需连接本地设备");
+        stateLine.className = "rules-state";
+        setText(stateLine.id, "本地规则保存在项目所在设备的 AGENTS.md 中，在线版暂不能直接查看或编辑。");
+        continue;
+      }
       if (editor.value !== draft.text) editor.value = draft.text;
       editor.readOnly = !editable || busy;
       access.className = `badge${editable ? " editable" : ""}`;
@@ -960,7 +1288,8 @@
     setText("rules-local-source", data.local.source, true);
     setText("rules-local-revision", message("版本 {v}", {v: shortRevision(data.local.revision)}));
     if ($("rules-local-managed").textContent !== data.local.managedText) $("rules-local-managed").textContent = data.local.managedText || "";
-    $("rules-local-managed").closest("details").hidden = !data.local.managedText;
+    $("rules-local-managed").closest("details").hidden = !data.local.managedText || data.local.available === false;
+    $("rules-grant-form").querySelector('input[value="local"]').disabled = data.local.available === false;
     paintGrants(data, busy);
   }
   function paintGrants(data, busy) {
@@ -1082,6 +1411,436 @@
     void rulesRequest("revoke", "/grants", {grantId: button.dataset.rulesRevoke, revoke: true}, "授权已撤销。");
   });
 
+  // Online edition: chufa.wang account menu, sign-out and project members. Local pages never show these.
+  const roleNames = {owner: "所有者", admin: "管理", editor: "开发", viewer: "查看"};
+  const members = {project: "", data: null, pending: false};
+  const sameSitePath = value => typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "";
+  // Signed in centrally but not allowed here: explain why instead of asking to sign in again.
+  const accessNotices = {
+    APP_ACCESS_REQUIRED: {title: "暂无 Agent 协调台使用权限", text: "你已登录 chufa.wang，但这个账号还没有开通 Agent 协调台。请联系管理员在用户管理中为你开通，或切换账号。", action: "切换账号"},
+    PASSWORD_CHANGE_REQUIRED: {title: "需要先修改密码", text: "这个账号还在使用临时密码。请先在 chufa.wang 账户页修改密码，然后回到这里刷新。", action: "前往修改密码", href: "/account/"},
+    ACCOUNT_DISABLED: {title: "账号已停用", text: "这个 chufa.wang 账号已停用，无法使用 Agent 协调台。请联系管理员。", action: "切换账号"}
+  };
+  // Member invite/role errors carry stable codes from the server; each gets its own message.
+  const memberErrors = {
+    USER_NOT_FOUND: "找不到这个账号。请输入准确的登录用户名（昵称可能重名）。",
+    APP_ACCESS_REQUIRED: "这个账号还没有开通 Agent 协调台使用权限，请先在 chufa.wang 用户管理中为其开通 agents 服务。",
+    ACCOUNT_DISABLED: "这个账号已停用，无法加入项目。",
+    PASSWORD_CHANGE_REQUIRED: "这个账号需要本人先登录 chufa.wang 修改临时密码，之后才能加入项目。",
+    PROJECT_PERMISSION_REQUIRED: "你在此项目中的角色不能管理成员。",
+    MEMBER_EXISTS: "这个用户已经是项目成员。",
+    IDENTITY_UNAVAILABLE: "账户服务暂时不可用，请稍后重试。"
+  };
+  function applySession(session) {
+    state.account = {
+      checked: true, authenticated: session?.authenticated === true, user: session?.authenticated === true ? session.user || null : null,
+      code: session?.authenticated === true || typeof session?.code !== "string" ? "" : session.code,
+      loginUrl: sameSitePath(session?.loginUrl) || defaultLoginUrl, logoutUrl: sameSitePath(session?.logoutUrl) || "/account/api/logout"
+    };
+  }
+  function renderAccount() {
+    if (!online) return;
+    const account = state.account, name = account.user?.username || "";
+    $("account-login").hidden = !account.checked || account.authenticated;
+    const notice = accessNotices[account.code];
+    $("account-login").href = account.loginUrl;
+    $("welcome-login").href = notice?.href || account.loginUrl;
+    setText("welcome-login-text", notice?.action || "使用 chufa.wang 账户登录");
+    $("account-menu-wrap").hidden = !account.authenticated;
+    for (const id of ["account-name", "account-menu-name"]) setText(id, name, true);
+    setText("account-avatar", name.slice(0, 1).toUpperCase(), true);
+    setText("account-menu-role", account.user?.role ? message("全站角色：{role}", {role: account.user.role}) : "");
+    $("account-logout").disabled = state.logoutPending;
+    setLabel($("account-logout"), state.logoutPending ? "退出中…" : "退出登录");
+    if (!account.authenticated) closeAccountMenu();
+  }
+  const accountMenu = $("account-menu"), accountItems = () => [...accountMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
+  function closeAccountMenu(restore = false) {
+    if (accountMenu.hidden) return;
+    accountMenu.hidden = true;
+    $("account-button").setAttribute("aria-expanded", "false");
+    if (restore) $("account-button").focus();
+  }
+  $("account-button").addEventListener("click", () => {
+    if (!accountMenu.hidden) { closeAccountMenu(); return; }
+    accountMenu.hidden = false;
+    $("account-button").setAttribute("aria-expanded", "true");
+    accountItems()[0]?.focus();
+  });
+  accountMenu.addEventListener("keydown", event => {
+    const items = accountItems(), index = items.indexOf(document.activeElement);
+    if (event.key === "Escape") { event.preventDefault(); closeAccountMenu(true); }
+    else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    } else if (event.key === "Tab") closeAccountMenu();
+  });
+  accountMenu.addEventListener("focusout", event => { if (!accountMenu.contains(event.relatedTarget) && event.relatedTarget !== $("account-button")) closeAccountMenu(); });
+  document.addEventListener("click", event => { if (!$("account-menu-wrap").contains(event.target)) closeAccountMenu(); });
+  // Sign-out is handled by the central account service; its cookie and Origin checks protect the request.
+  $("account-logout").addEventListener("click", async () => {
+    if (!online || state.logoutPending) return;
+    state.logoutPending = true;
+    renderAccount();
+    try {
+      const response = await fetch(state.account.logoutUrl, {method: "POST", headers: {Accept: "application/json", "Content-Type": "application/json"}, body: "{}", credentials: "same-origin", cache: "no-store"});
+      if (!response.ok) throw new ApiError(message("请求失败（{status}）", {status: response.status}), response.status);
+      for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+      for (const store of [state.snapshots, state.messageDrafts, state.noteDrafts, state.policyFeedback, rules.drafts]) store.clear();
+      state.account = {...state.account, authenticated: false, user: null};
+      requireOwnerSignIn();
+      announce("已退出登录。");
+      requestSync();
+    } catch (error) {
+      state.syncError = cleanError(error);
+      if (error instanceof TypeError) state.syncError = "无法连接本地服务，请检查服务是否已启动。";
+    } finally {
+      state.logoutPending = false;
+      render();
+    }
+  });
+
+  // Signing out (explicit 401 or authenticated:false) must not leave private data in open dialogs or caches.
+  function clearPrivateViews() {
+    closeProjectMenu();
+    closeAccountMenu();
+    for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+    Object.assign(devices, {data: null, pending: false});
+    Object.assign(dirs, {project: "", devices: null, pending: false});
+    dirs.drafts.clear();
+    Object.assign(members, {project: "", data: null, pending: false});
+    Object.assign(rules, {project: "", data: null, loadedAt: 0});
+    for (const store of [rules.drafts, rules.inflight, state.messageDrafts, state.noteDrafts, state.policyFeedback]) store.clear();
+    for (const id of ["devices-list", "dirs-groups", "members-list", "rules-grant-list"]) { $(id).replaceChildren(); delete $(id)._markup; }
+    for (const id of ["devices-code", "devices-name", "members-username", "settings-name", "settings-description", "settings-members", "settings-root", "rules-project-text", "rules-local-text", "rules-grant-reason", "message-text", "note-title", "note-text", "note-tags", "cancel-summary"]) $(id).value = "";
+    for (const id of ["dirs-context", "members-context", "settings-context", "delete-project-name", "delete-project-root", "cancel-target", "note-project-name", "rules-platform-source", "rules-local-source"]) setText(id, "", true);
+    for (const id of ["settings-repositories", "settings-pages"]) $(id).replaceChildren();
+    for (const id of ["rules-platform-text", "rules-local-managed"]) $(id).textContent = "";
+  }
+  function openMembers(id) {
+    const project = state.projects.find(item => item.id === id);
+    if (!online || !project || !state.token || !access(project).read) return;
+    members.project = id;
+    members.data = null;
+    setText("members-context", project.name, true);
+    feedback("members-feedback", "");
+    $("members-username").value = "";
+    paintMembers();
+    $("members-dialog").showModal();
+    void loadMembers();
+  }
+  async function loadMembers() {
+    const id = members.project;
+    if (!id) return;
+    try {
+      const result = await api(`/api/projects/${encodeURIComponent(id)}/members`);
+      if (members.project === id) members.data = {members: list(result.members), revision: result.revision};
+    } catch (error) {
+      if (members.project === id) { members.data = null; setText("members-empty", cleanError(error)); feedback("members-feedback", "成员暂不可用", "error"); }
+    } finally { paintMembers(); }
+  }
+  function paintMembers() {
+    const project = state.projects.find(item => item.id === members.project), canManage = !!project && access(project).manageMembers;
+    const rows = members.data ? [...members.data.members].sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner") || String(a.username).localeCompare(String(b.username))) : [];
+    reconcile($("members-list"), rows.map(member => ({...member, id: member.userId})), () => element("li", "member-row"), (node, member) => {
+      const owner = member.role === "owner", editable = canManage && !owner && !members.pending;
+      const options = ["admin", "editor", "viewer"].map(role => `<option value="${role}"${member.role === role ? " selected" : ""}>${escape(t(roleNames[role]))}</option>`).join("");
+      markup(node, `<span class="account-avatar" aria-hidden="true">${escape(String(member.username || "?").slice(0, 1).toUpperCase())}</span><strong translate="no">${escape(member.username)}</strong>${owner || !canManage ? `<span class="badge${owner ? " owner" : ""}">${escape(t(roleNames[member.role] || member.role))}</span>` : `<select data-member-role="${escape(member.userId)}" aria-label="${escape(t("{user} 的角色", {user: member.username}))}"${editable ? "" : " disabled"}>${options}</select><button type="button" class="secondary-button compact" data-member-remove="${escape(member.userId)}" data-username="${escape(member.username)}"${editable ? "" : " disabled"}><span>${escape(t("移除"))}</span></button>`}`);
+    });
+    $("members-empty").hidden = rows.length > 0;
+    if (!members.data && !$("members-feedback").classList.contains("error")) setText("members-empty", "正在加载成员…");
+    $("members-add-fields").hidden = !canManage;
+    $("members-add-fields").disabled = members.pending || !members.data;
+  }
+  async function membersRequest(path, method, body, success) {
+    const id = members.project;
+    if (!id || members.pending || !members.data) return false;
+    members.pending = true;
+    feedback("members-feedback", "正在提交…");
+    paintMembers();
+    try {
+      const result = await api(`/api/projects/${encodeURIComponent(id)}/members${path}`, {method, body: {...body, baseRevision: members.data.revision}});
+      if (members.project === id) { members.data = {members: list(result.members), revision: result.revision}; feedback("members-feedback", success, "success"); announce(success); }
+      requestSync();
+      return true;
+    } catch (error) {
+      if (members.project !== id) return false;
+      // Only a stale membership revision reloads; "already a member" and eligibility errors keep the form.
+      if (error.status === 409 && (error.code === "MEMBERSHIP_CONFLICT" || !error.code)) { await loadMembers(); feedback("members-feedback", "成员列表已被其他操作更新，已重新载入。", "error"); }
+      else feedback("members-feedback", memberErrors[error.code] || cleanError(error), "error");
+      return false;
+    } finally {
+      members.pending = false;
+      paintMembers();
+    }
+  }
+  $("members-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = $("members-username").value.trim();
+    if (!username) { feedback("members-feedback", "请输入用户名。", "error"); $("members-username").focus(); return; }
+    if (await membersRequest("", "POST", {username, role: $("members-role").value}, "成员已添加。")) $("members-username").value = "";
+    $("members-username").focus();
+  });
+  $("members-list").addEventListener("change", event => {
+    const select = event.target.closest("[data-member-role]");
+    if (select) void membersRequest(`/${encodeURIComponent(select.dataset.memberRole)}`, "PATCH", {role: select.value}, "角色已更新。");
+  });
+  $("members-list").addEventListener("click", event => {
+    const button = event.target.closest("[data-member-remove]");
+    if (!button || button.disabled || !confirm(t("移除 {user}？其关联的 Agent 会话会立即停止。", {user: button.dataset.username}))) return;
+    void membersRequest(`/${encodeURIComponent(button.dataset.memberRemove)}/remove`, "POST", {}, "成员已移除。").then(() => $("members-username").focus());
+  });
+  $("members-dialog").addEventListener("cancel", event => { if (members.pending) event.preventDefault(); });
+  $("members-dialog").addEventListener("close", () => { members.project = ""; members.data = null; });
+  if (online) for (const id of ["new-project-root", "settings-root"]) $(id).required = false;
+
+
+  // My computers: list, rename and revoke the signed-in user's paired computers, and approve a pairing code.
+  // A ?pair= link only pre-fills the code; approval always needs an explicit click.
+  const devices = {data: null, pending: false};
+  const pairKey = "agent-coordinator.pair";
+  function takePairCode() {
+    if (!online) return "";
+    const params = new URLSearchParams(location.search), code = params.get("pair") || "";
+    if (code) {
+      params.delete("pair");
+      history.replaceState(history.state, "", location.pathname + (params.toString() ? `?${params}` : "") + location.hash);
+      try { sessionStorage.setItem(pairKey, code); } catch {}
+      return code;
+    }
+    try { return sessionStorage.getItem(pairKey) || ""; } catch { return ""; }
+  }
+  let pendingPairCode = takePairCode();
+  function openDevices(code = "") {
+    if (!online || !state.token) return;
+    closeAccountMenu();
+    // A new computer must trust this HTTPS base explicitly before the CLI will pair with it.
+    const remote = location.origin + basePath;
+    setText("devices-command", `$env:AGENT_COORD_REMOTE_BASES = "${remote}"\nnode cli.mjs login --base ${remote} --device-name "<电脑昵称>"`, true);
+    if (code) { $("devices-code").value = code; feedback("devices-pair-feedback", "确认配对前请核对：配对码应与你本人电脑上命令显示的一致。"); }
+    else feedback("devices-pair-feedback", "");
+    feedback("devices-feedback", "");
+    devices.data = null;
+    paintDevices();
+    if (!$("devices-dialog").open) $("devices-dialog").showModal();
+    (code ? $("devices-approve") : $("devices-code")).focus();
+    void loadDevices();
+  }
+  function offerPendingPair() {
+    if (!pendingPairCode || !state.token || !state.account.authenticated) return;
+    const code = pendingPairCode;
+    pendingPairCode = "";
+    try { sessionStorage.removeItem(pairKey); } catch {}
+    openDevices(code);
+  }
+  async function loadDevices() {
+    try { const result = await api("/api/devices"); if (state.token) devices.data = list(result.devices).filter(device => !device.revokedAt); }
+    catch (error) { feedback("devices-feedback", cleanError(error), "error"); }
+    finally { paintDevices(); }
+  }
+  function paintDevices() {
+    const rows = [...list(devices.data)].sort((a, b) => Number(!!a.revokedAt) - Number(!!b.revokedAt) || (stamp(b.lastSeenAt) ?? 0) - (stamp(a.lastSeenAt) ?? 0));
+    reconcile($("devices-list"), rows, () => element("li", "member-row device-row"), (node, device) => {
+      const revoked = !!device.revokedAt, busy = devices.pending;
+      node.classList.toggle("inactive", revoked);
+      markup(node, `<span class="account-avatar" aria-hidden="true">${icon("monitor")}</span><div class="device-main"><input data-device-name="${escape(device.id)}" value="${escape(device.name)}" maxlength="100" aria-label="${escape(t("{name} 的名称", {name: device.name}))}"${revoked || busy ? " disabled" : ""}><small>${escape(t("配对于 {time}", {time: date(device.createdAt)}))} · ${escape(t("最近在线 {time}", {time: relative(device.lastSeenAt)}))}</small></div>${revoked ? `<span class="badge">${escape(t("已撤销"))}</span>` : `<div class="device-actions"><button type="button" class="secondary-button compact" data-device-save="${escape(device.id)}" disabled><span>${escape(t("保存名称"))}</span></button><button type="button" class="secondary-button compact danger-text" data-device-revoke="${escape(device.id)}" data-name="${escape(device.name)}"${busy ? " disabled" : ""}><span>${escape(t("撤销"))}</span></button></div>`}`);
+    });
+    $("devices-empty").hidden = rows.length > 0;
+    setText("devices-empty", devices.data ? "暂无已配对的电脑" : "正在加载电脑…");
+    $("devices-approve").disabled = devices.pending;
+  }
+  async function devicesRequest(path, body, success, target) {
+    if (devices.pending) return false;
+    devices.pending = true;
+    feedback(target, "正在提交…");
+    paintDevices();
+    try {
+      await api(`/api/devices${path}`, {method: path.endsWith("/pair/approve") || path.endsWith("/revoke") ? "POST" : "PATCH", body});
+      feedback(target, success, "success");
+      announce(success);
+      return true;
+    } catch (error) { feedback(target, cleanError(error), "error"); return false; }
+    finally { devices.pending = false; await loadDevices(); }
+  }
+  $("devices-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const userCode = $("devices-code").value.trim(), name = $("devices-name").value.trim();
+    if (!userCode) { feedback("devices-pair-feedback", "请输入配对码。", "error"); $("devices-code").focus(); return; }
+    if (await devicesRequest("/pair/approve", name ? {userCode, name} : {userCode}, "已确认配对，命令行会在几秒内完成。", "devices-pair-feedback")) {
+      $("devices-code").value = "";
+      $("devices-name").value = "";
+      // The computer appears once its command line collects the credential (it polls every few seconds).
+      for (const delay of [4000, 9000]) setTimeout(() => { if ($("devices-dialog").open) void loadDevices(); }, delay);
+    }
+  });
+  $("devices-list").addEventListener("input", event => {
+    const input = event.target.closest("[data-device-name]");
+    const device = input && list(devices.data).find(item => item.id === input.dataset.deviceName);
+    const save = device && $("devices-list").querySelector(`[data-device-save="${CSS.escape(device.id)}"]`);
+    if (save) save.disabled = devices.pending || !input.value.trim() || input.value.trim() === device.name;
+  });
+  $("devices-list").addEventListener("click", event => {
+    const save = event.target.closest("[data-device-save]"), revoke = event.target.closest("[data-device-revoke]");
+    if (save && !save.disabled) {
+      const id = save.dataset.deviceSave, name = $("devices-list").querySelector(`[data-device-name="${CSS.escape(id)}"]`).value.trim();
+      void devicesRequest(`/${encodeURIComponent(id)}`, {name}, "名称已保存。", "devices-feedback");
+    } else if (revoke && !revoke.disabled && confirm(t("撤销 {name}？这台电脑上的 Agent 会话会立即停止。", {name: revoke.dataset.name}))) {
+      void devicesRequest(`/${encodeURIComponent(revoke.dataset.deviceRevoke)}/revoke`, {}, "电脑已撤销。", "devices-feedback");
+    }
+  });
+  $("devices-dialog").addEventListener("cancel", event => { if (devices.pending) event.preventDefault(); });
+
+  // Shared repository and page-address lists in project settings (add/remove rows; new rows get server IDs).
+  function listRow(container, entry = {}) {
+    const row = element("li", "list-row"), label = t(container.id === "settings-repositories" ? "代码库" : "页面域名或 IP");
+    if (entry.id) row.dataset.id = entry.id;
+    markup(row, `<input data-field="value" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="${escape(container.dataset.placeholder || "")}" aria-label="${escape(label)}"><input data-field="note" maxlength="2000" autocomplete="off" placeholder="${escape(t("备注（可选）"))}" aria-label="${escape(t("备注（可选）"))}"><button type="button" class="icon-button" data-list-remove aria-label="${escape(t("删除此条"))}" title="${escape(t("删除此条"))}">${icon("x")}</button>`);
+    row.querySelector('[data-field="value"]').value = entry.value || "";
+    row.querySelector('[data-field="note"]').value = entry.note || "";
+    container.append(row);
+    return row;
+  }
+  function fillList(id, entries) { $(id).replaceChildren(); for (const entry of entries) listRow($(id), entry); }
+  function readList(id) {
+    return [...$(id).children].map(row => {
+      const value = row.querySelector('[data-field="value"]').value.trim(), note = row.querySelector('[data-field="note"]').value.trim();
+      return row.dataset.id ? {id: row.dataset.id, value, note} : {value, note};
+    }).filter(row => row.value);
+  }
+  const legacyList = (rows, scalar, id) => Array.isArray(rows) ? rows : scalar ? [{id, value: scalar, note: ""}] : [];
+  $("settings-form").addEventListener("click", event => {
+    const add = event.target.closest("[data-list-add]"), remove = event.target.closest("[data-list-remove]");
+    if (add && !add.disabled) { listRow($(add.dataset.listAdd)).querySelector("input").focus(); updateSettingsState(); }
+    else if (remove && !remove.disabled) { const list = remove.closest(".list-rows"); remove.closest(".list-row").remove(); list.closest(".list-editor").querySelector("[data-list-add]").focus(); updateSettingsState(); }
+  });
+
+  // Per-computer local folders. You edit folders of your own paired computers (develop permission);
+  // other members' computers are read-only, and imported folders can be assigned to one of your computers.
+  const dirs = {project: "", devices: null, drafts: new Map(), pending: false};
+  const dirsProject = () => state.projects.find(project => project.id === dirs.project);
+  const storedRows = (project, deviceId) => list(project?.localDirectories).filter(row => row.deviceId === deviceId).map(row => ({id: row.id, path: row.path, note: row.note || ""}));
+  function draftFor(deviceId) {
+    if (!dirs.drafts.has(deviceId)) dirs.drafts.set(deviceId, storedRows(dirsProject(), deviceId));
+    return dirs.drafts.get(deviceId);
+  }
+  async function openDirs(id) {
+    const project = state.projects.find(item => item.id === id);
+    if (!online || !project || !state.token || !access(project).read) return;
+    Object.assign(dirs, {project: id, devices: null, pending: false});
+    dirs.drafts.clear();
+    setText("dirs-context", project.name, true);
+    feedback("dirs-feedback", "");
+    paintDirs();
+    $("dirs-dialog").showModal();
+    try { const result = await api("/api/devices"); if (dirs.project === id) dirs.devices = list(result.devices).filter(device => !device.revokedAt); }
+    catch (error) { if (dirs.project === id) { dirs.devices = []; feedback("dirs-feedback", cleanError(error), "error"); } }
+    finally { if (dirs.project === id) paintDirs(); }
+  }
+  function paintDirs() {
+    const project = dirsProject();
+    if (!project) return;
+    const canEdit = access(project).edit && !dirs.pending, mine = list(dirs.devices), mineIds = new Set(mine.map(device => device.id));
+    const all = list(project.localDirectories), groups = [];
+    const canDrop = access(project).manage && !dirs.pending;
+    const dropButton = row => canDrop ? `<button type="button" class="icon-button" data-dirs-drop="${escape(row.id)}" data-path="${escape(row.path)}" aria-label="${escape(t("移除目录记录"))}" title="${escape(t("移除目录记录"))}">${icon("trash-2")}</button>` : "";
+    const readonlyRows = rows => `<ul class="list-rows readonly">${rows.map(row => `<li class="list-row"><span class="dirs-path" translate="no">${escape(row.path)}</span>${dropButton(row)}${row.note ? `<span class="dirs-note">${escape(row.note)}</span>` : ""}</li>`).join("")}</ul>`;
+    for (const device of mine) {
+      const rows = dirs.drafts.get(device.id) || storedRows(project, device.id), dirty = dirs.drafts.has(device.id), key = escape(device.id);
+      const editor = rows.map((row, index) => `<li class="list-row"><input data-dirs-field="path" data-device="${key}" data-index="${index}" value="${escape(row.path)}" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="C:/workspace/project" aria-label="${escape(t("目录路径"))}"${canEdit ? "" : " readonly"}><input data-dirs-field="note" data-device="${key}" data-index="${index}" value="${escape(row.note)}" maxlength="2000" autocomplete="off" placeholder="${escape(t("备注（可选）"))}" aria-label="${escape(t("备注（可选）"))}"${canEdit ? "" : " readonly"}>${canEdit ? `<button type="button" class="icon-button" data-dirs-remove="${index}" data-device="${key}" aria-label="${escape(t("删除此条"))}" title="${escape(t("删除此条"))}">${icon("x")}</button>` : ""}</li>`).join("");
+      groups.push(`<section class="dirs-group mine"><header><h3>${icon("monitor")}<span translate="no">${escape(t("我的电脑 · {name}", {name: device.name}))}</span></h3>${canEdit ? `<button type="button" class="secondary-button compact" data-dirs-add="${key}">${icon("plus")}<span>${escape(t("添加目录"))}</span></button>` : ""}</header>${rows.length ? `<ul class="list-rows">${editor}</ul>` : `<p class="subtle-empty">${escape(t("此电脑尚未设置目录"))}</p>`}${canEdit ? `<div class="rules-card-actions"><button type="button" class="primary-button compact" data-dirs-save="${key}"${dirty ? "" : " disabled"}>${icon("save")}<span>${escape(t("保存此电脑的目录"))}</span></button></div>` : ""}</section>`);
+    }
+    const imported = all.filter(row => row.deviceId === "unassigned");
+    if (imported.length) groups.push(`<section class="dirs-group imported"><header><h3>${icon("folder-input")}<span>${escape(t("导入的目录（未归属电脑）"))}</span></h3></header><ul class="list-rows readonly">${imported.map(row => `<li class="list-row"><span class="dirs-path" translate="no">${escape(row.path)}</span>${dropButton(row)}${row.note ? `<span class="dirs-note">${escape(row.note)}</span>` : ""}${canEdit && mine.length ? `<span class="dirs-assign"><select data-dirs-target="${escape(row.id)}" aria-label="${escape(t("认领到"))}">${mine.map(device => `<option value="${escape(device.id)}">${escape(device.name)}</option>`).join("")}</select><button type="button" class="secondary-button compact" data-dirs-claim="${escape(row.id)}"><span>${escape(t("认领"))}</span></button></span>` : ""}</li>`).join("")}</ul></section>`);
+    const others = new Map();
+    for (const row of all) if (row.deviceId !== "unassigned" && !mineIds.has(row.deviceId)) {
+      if (!others.has(row.deviceId)) others.set(row.deviceId, {name: row.deviceName || row.deviceId, rows: []});
+      others.get(row.deviceId).rows.push(row);
+    }
+    for (const group of others.values()) groups.push(`<section class="dirs-group other"><header><h3>${icon("monitor")}<span translate="no">${escape(group.name)}</span></h3></header>${readonlyRows(group.rows)}</section>`);
+    if (!access(project).edit) groups.unshift(`<p class="settings-help">${escape(t("只读：需要开发权限。"))}</p>`);
+    markup($("dirs-groups"), groups.join("") || `<p class="subtle-empty">${escape(t("暂无本地目录"))}</p>`);
+    $("dirs-no-devices").hidden = dirs.devices === null || mine.length > 0 || !access(project).edit;
+  }
+  async function saveDirs(deviceId, entries, success) {
+    const id = dirs.project, project = dirsProject();
+    if (!project || dirs.pending) return;
+    dirs.pending = true;
+    feedback("dirs-feedback", "正在提交…");
+    paintDirs();
+    try {
+      const body = {deviceId, entries: entries.filter(row => row.path.trim()).map(row => ({...(row.id ? {id: row.id} : {}), path: row.path.trim(), note: (row.note || "").trim()})), baseRevision: project.settingsRevision || 0};
+      const {project: updated} = await api(`/api/projects/${encodeURIComponent(id)}/local-directories`, {method: "PATCH", body});
+      if (updated?.id) state.projects = state.projects.map(item => item.id === updated.id ? updated : item);
+      dirs.drafts.delete(deviceId);
+      feedback("dirs-feedback", success, "success");
+      announce(success);
+      requestSync();
+    } catch (error) {
+      if (error.status === 409) { try { await latestProject(id); } catch {} feedback("dirs-feedback", "项目已被其他操作更新，草稿已保留，请核对后再保存。", "error"); }
+      else feedback("dirs-feedback", cleanError(error), "error");
+    } finally {
+      dirs.pending = false;
+      paintDirs();
+    }
+  }
+  $("dirs-groups").addEventListener("input", event => {
+    const field = event.target.closest("[data-dirs-field]");
+    if (!field || field.readOnly) return;
+    draftFor(field.dataset.device)[Number(field.dataset.index)][field.dataset.dirsField] = field.value;
+    const save = $("dirs-groups").querySelector(`[data-dirs-save="${CSS.escape(field.dataset.device)}"]`);
+    if (save) save.disabled = dirs.pending;
+  });
+  $("dirs-groups").addEventListener("click", event => {
+    const add = event.target.closest("[data-dirs-add]"), remove = event.target.closest("[data-dirs-remove]"), save = event.target.closest("[data-dirs-save]"), claim = event.target.closest("[data-dirs-claim]");
+    if (add) {
+      draftFor(add.dataset.dirsAdd).push({path: "", note: ""});
+      paintDirs();
+      [...$("dirs-groups").querySelectorAll(`[data-dirs-field="path"][data-device="${CSS.escape(add.dataset.dirsAdd)}"]`)].at(-1)?.focus();
+    } else if (remove) {
+      draftFor(remove.dataset.device).splice(Number(remove.dataset.dirsRemove), 1);
+      paintDirs();
+      $("dirs-groups").querySelector(`[data-dirs-add="${CSS.escape(remove.dataset.device)}"]`)?.focus();
+    } else if (save && !save.disabled) void saveDirs(save.dataset.dirsSave, draftFor(save.dataset.dirsSave), "本地目录已保存。");
+    else if (event.target.closest("[data-dirs-drop]")) {
+      const drop = event.target.closest("[data-dirs-drop]");
+      if (confirm(t("移除目录记录“{path}”？只删除记录，不会删除磁盘上的文件。", {path: drop.dataset.path}))) void dropDirectory(drop.dataset.dirsDrop);
+    } else if (claim) {
+      const row = list(dirsProject()?.localDirectories).find(item => item.id === claim.dataset.dirsClaim), deviceId = $("dirs-groups").querySelector(`[data-dirs-target="${CSS.escape(claim.dataset.dirsClaim)}"]`).value;
+      const device = list(dirs.devices).find(item => item.id === deviceId);
+      // Sending the imported entry's own id moves it to this computer (server-side).
+      if (row && device) void saveDirs(deviceId, [...(dirs.drafts.get(deviceId) || storedRows(dirsProject(), deviceId)), {id: row.id, path: row.path, note: row.note || ""}], t("目录已认领到 {name}。", {name: device.name}));
+    }
+  });
+  // Remove a stale record (e.g. from a revoked computer). Managers only; the record is metadata, no files are deleted.
+  async function dropDirectory(entryId) {
+    const id = dirs.project, project = dirsProject();
+    if (!project || dirs.pending || !access(project).manage) return;
+    dirs.pending = true;
+    feedback("dirs-feedback", "正在提交…");
+    paintDirs();
+    try {
+      const localDirectories = list(project.localDirectories).filter(row => row.id !== entryId).map(({id, deviceId, deviceName, path, note}) => ({id, deviceId, deviceName, path, note: note || ""}));
+      const {project: updated} = await api(`/api/projects/${encodeURIComponent(id)}`, {method: "PATCH", body: {baseRevision: project.settingsRevision || 0, localDirectories}});
+      if (updated?.id) state.projects = state.projects.map(item => item.id === updated.id ? updated : item);
+      feedback("dirs-feedback", "目录记录已移除。", "success");
+      announce("目录记录已移除。");
+      requestSync();
+    } catch (error) {
+      if (error.status === 409) { try { await latestProject(id); } catch {} feedback("dirs-feedback", "项目已被其他操作更新，草稿已保留，请核对后再保存。", "error"); }
+      else feedback("dirs-feedback", cleanError(error), "error");
+    } finally {
+      dirs.pending = false;
+      paintDirs();
+    }
+  }
+  function closeDirs() {
+    if (dirs.pending) return;
+    if (dirs.drafts.size && !confirm(t("放弃未保存的设置修改？"))) return;
+    $("dirs-dialog").close();
+  }
+  $("dirs-dialog").addEventListener("cancel", event => { event.preventDefault(); closeDirs(); });
+  $("dirs-dialog").addEventListener("close", () => { dirs.project = ""; dirs.drafts.clear(); });
+
   function openNote() {
     if (!state.selectedId || !snapshot()) return;
     state.noteProjectId = state.selectedId;
@@ -1107,7 +1866,7 @@
   $("project-form").addEventListener("submit", async event => {
     event.preventDefault();
     if (state.projectPending || !state.token || !validate(event.currentTarget)) return;
-    const body = {name: $("new-project-name").value.trim(), root: $("new-project-root").value.trim(), leaseMs: Number($("new-project-lease").value) * 1000, idleMs: Number($("new-project-idle").value) * 60000, installPolicy: $("new-project-policy").checked};
+    const body = {name: $("new-project-name").value.trim(), root: $("new-project-root").value.trim(), leaseMs: Number($("new-project-lease").value) * 1000, idleMs: Number($("new-project-idle").value) * 60000, installPolicy: !online && $("new-project-policy").checked};
     const description = $("new-project-description").value.trim();
     if (description) body.description = description;
     state.projectPending = true;
@@ -1134,7 +1893,7 @@
     event.preventDefault();
     if (state.messagePending || !state.token || !snapshot() || !validate(event.currentTarget)) return;
     const projectId = state.selectedId;
-    const body = {projectId, toAgentId: $("message-recipient").value.trim(), text: $("message-text").value.trim(), kind: event.currentTarget.elements.kind.value};
+    const body = {projectId, toAgentId: $("message-recipient").value.trim(), text: $("message-text").value.trim(), kind: $("message-schedule").checked ? "schedule" : "message"};
     saveMessageDraft();
     state.messagePending = true;
     setPending("message-form", "message-fields", "send-button", true, "发送中…", "message-feedback");
@@ -1246,6 +2005,20 @@
       case "refresh": requestSync(); break;
       case "install-policy": void installPolicy(); break;
       case "edit-project": openSettings(state.selectedId); break;
+      case "open-members": openMembers(state.selectedId); break;
+      case "open-devices": openDevices(); break;
+      case "open-dirs": void openDirs(state.selectedId); break;
+      case "close-dirs": closeDirs(); break;
+      case "toggle-recipients": toggleRecipients(); break;
+      case "pick-recipient": pickRecipient(button.dataset.recipient); break;
+      case "emoji-insert": openEmoji(button); break;
+      case "emoji-react": openEmoji(button, button.dataset.messageId); break;
+      case "pick-emoji": pickEmoji(button.dataset.emoji); break;
+      case "react": void react(button.dataset.messageId, button.dataset.emoji); break;
+      case "more-messages": { const log = $("message-list"), height = log.scrollHeight; chat.limit += 80; renderMessages(); log.scrollTop += log.scrollHeight - height; break; }
+      case "refuse-request": void answerProjectRequest(false); break;
+      case "close-devices": closeDialog("devices-dialog", devices.pending); break;
+      case "close-members": closeDialog("members-dialog", members.pending); break;
       case "close-settings": closeSettings(); break;
       case "close-delete-project": closeDialog("delete-project-dialog", deletePending); break;
       case "open-project": openProject(); break;
@@ -1279,6 +2052,9 @@
       else if (id === "note-dialog") saveNoteDraft();
     });
   }
+  $("request-form").addEventListener("submit", event => { event.preventDefault(); void answerProjectRequest(true); });
+  // Closing with Escape would hide an unanswered request; it needs an explicit choice.
+  $("request-dialog").addEventListener("cancel", event => event.preventDefault());
   const searches = {"project-search": renderProjects, "agent-search": renderAgents, "note-search": renderNotes, "message-search": renderMessages, "event-search": renderEvents};
   for (const [id, renderSearch] of Object.entries(searches)) $(id).addEventListener("input", () => { renderSearch(); renderConnection(); });
   $("show-history").addEventListener("change", () => { renderAgents(); renderConnection(); });
@@ -1286,7 +2062,11 @@
   document.addEventListener("input", event => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) event.target.setCustomValidity("");
   });
-  $("message-form").addEventListener("input", saveMessageDraft);
+  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else saveMessageDraft(); });
+  $("message-text").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); $("message-form").requestSubmit(); } });
+  $("recipient-search").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("recipient-options").querySelector("button")?.click(); } });
+  document.addEventListener("keydown", event => { if (event.key !== "Escape") return; if (!$("emoji-panel").hidden) closeEmoji(true); else if (!$("recipient-panel").hidden) { toggleRecipients(false); $("recipient-button").focus(); } });
+  document.addEventListener("pointerdown", event => { if (!$("emoji-panel").hidden && !event.target.closest("#emoji-panel, [data-action^=emoji]")) closeEmoji(); if (!$("recipient-panel").hidden && !event.target.closest("#recipient-panel, #recipient-button")) toggleRecipients(false); });
   $("note-form").addEventListener("input", saveNoteDraft);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) requestSync(); });
   window.addEventListener("pagehide", () => clearTimeout(state.timer));
@@ -1304,8 +2084,7 @@
   });
 
   $("message-text").maxLength = 8000;
-  $("message-recipient").maxLength = 120;
-  $("message-recipient").pattern = "(?:\\*|[\\w.:\\-]+)";
+  installGlyphs();
   $("cancel-summary").maxLength = 8000;
   window.lucide?.createIcons();
   applyLanguage();

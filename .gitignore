@@ -11,3 +11,4 @@ playwright-report/
 *.key
 *.pfx
 .agent-coordinator.json
+*.registration.json

@@ -1,0 +1,766 @@
+<!-- Main window: sidebar (projects with status lights), workspace header, overview cards, tabs and the message pane.
+     Layout and spacing follow public/index.html + styles.css. -->
+<Window x:Class="AgentDesk.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AgentDesk.Controls"
+        xmlns:l="clr-namespace:AgentDesk.Core"
+        xmlns:a="clr-namespace:AgentDesk"
+        Title="Agent 协调台" Width="1320" Height="880" MinWidth="960" MinHeight="600"
+        Background="{DynamicResource B.Bg}" Foreground="{DynamicResource B.Text}"
+        FontFamily="{StaticResource Sans}" FontSize="14" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Visible"/>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource B.Text2}"/>
+      <Setter Property="Margin" Value="0,15,0,7"/>
+    </Style>
+    <Style x:Key="Muted" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource B.Muted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="TableHead" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource B.Muted}"/>
+      <Setter Property="Margin" Value="14,11"/>
+    </Style>
+    <!-- Project list entry (.project-button): selected entries get the orange soft fill, edge bar and glow. -->
+    <Style x:Key="ProjectButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource B.Text2}"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="glow" CornerRadius="{StaticResource RadiusSm}" Background="{DynamicResource B.OrangeSoft}" Visibility="Hidden">
+                <Border.Effect><DropShadowEffect Color="{DynamicResource C.Orange}" BlurRadius="16" ShadowDepth="0" Opacity=".12"/></Border.Effect>
+              </Border>
+              <Border x:Name="face" CornerRadius="{StaticResource RadiusSm}" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="12,10,10,10">
+                <ContentPresenter/>
+              </Border>
+              <Border x:Name="bar" Width="3" HorizontalAlignment="Left" Margin="-1,10" CornerRadius="0,3,3,0" Background="{DynamicResource B.Orange}" Visibility="Hidden">
+                <Border.Effect><DropShadowEffect Color="{DynamicResource C.Orange}" BlurRadius="10" ShadowDepth="0" Opacity="1"/></Border.Effect>
+              </Border>
+              <Border x:Name="focus" BorderBrush="{DynamicResource B.Blue}" BorderThickness="2" CornerRadius="9" Margin="-2" Visibility="Collapsed"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="Background" Value="{DynamicResource B.Hover}"/><Setter Property="Foreground" Value="{DynamicResource B.Text}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="focus" Property="Visibility" Value="Visible"/></Trigger>
+              <DataTrigger Binding="{Binding Selected}" Value="True">
+                <Setter TargetName="face" Property="Background" Value="Transparent"/>
+                <Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource B.Orange.45}"/>
+                <Setter TargetName="glow" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+              </DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Overview card top edge: a thin line that fades out at both ends and glows in the card's tone. -->
+    <Style x:Key="StatCard" TargetType="ContentControl" BasedOn="{StaticResource Card}">
+      <Setter Property="Padding" Value="18,16"/>
+      <Setter Property="Margin" Value="0,0,12,0"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid x:Name="Shell">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="SidebarColumn" Width="248"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- Sidebar -->
+      <Border Background="{DynamicResource B.Sidebar}" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,1,0">
+        <Grid Margin="14,22,14,0" TextElement.Foreground="{DynamicResource B.Text2}">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Padding="6,0,6,18">
+            <StackPanel Orientation="Horizontal">
+              <Grid Width="36" Height="36">
+                <Border CornerRadius="10" Background="{DynamicResource B.Surface}">
+                  <Border.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="18" ShadowDepth="0" Opacity=".22"/></Border.Effect>
+                </Border>
+                <Border CornerRadius="10" Background="{DynamicResource B.Surface}" BorderThickness="1">
+                  <Border.BorderBrush>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                      <GradientStop Color="{DynamicResource C.Orange}" Offset="0"/>
+                      <GradientStop Color="{DynamicResource C.Blue}" Offset=".55"/>
+                      <GradientStop Color="{DynamicResource C.Mint}" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Border.BorderBrush>
+                  <c:Icon Kind="network" Size="20" Foreground="{DynamicResource B.Mint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+              </Grid>
+              <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{l:T 'Agent 协调台'}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}"/>
+                <TextBlock Text="{l:T '在线工作区'}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,1,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <DockPanel Grid.Row="1" Margin="8,16,0,0" LastChildFill="False">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="{l:T '项目'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center"/>
+              <Border Style="{StaticResource Count}" Margin="8,0,0,0"><TextBlock x:Name="ProjectCount" Style="{StaticResource CountText}" Text="0"/></Border>
+            </StackPanel>
+            <Button x:Name="NewProjectButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="{l:T '新增项目'}" Click="OnNewProject"><c:Icon Kind="plus"/></Button>
+          </DockPanel>
+          <Grid Grid.Row="2" Margin="0,10,0,0">
+            <TextBox x:Name="ProjectSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索项目'}" TextChanged="OnSearchChanged"/>
+            <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+          </Grid>
+          <ScrollViewer Grid.Row="3" Margin="-4,6,-4,0" Padding="4,4,4,10" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="ProjectList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource ProjectButton}" Margin="0,0,0,4" Tag="{Binding Id}" ToolTip="{Binding Tip}" Click="OnProjectClick" ContextMenuOpening="OnProjectMenu">
+                    <Button.ContextMenu><ContextMenu/></Button.ContextMenu>
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                      <c:Icon x:Name="folder" Kind="folder" Size="16" Foreground="{DynamicResource B.Faint}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Subtitle}" FontSize="10" FontFamily="{StaticResource Mono}" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                        <c:SignalLight Tone="{Binding Signal}" Margin="0,8,0,0"/>
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="folder" Property="Foreground" Value="{DynamicResource B.Orange}"/></DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="ProjectEmpty" Grid.Row="4" Style="{StaticResource Muted}" Margin="8,10"/>
+          <Button x:Name="UpdateBadge" Grid.Row="4" Style="{StaticResource SecondaryButton}" Margin="0,0,0,10" Padding="10,6" MinHeight="30" Visibility="Collapsed" Click="OnOpenAppSettings" HorizontalAlignment="Stretch">
+            <StackPanel Orientation="Horizontal"><c:Icon Kind="download" Size="14" Foreground="{DynamicResource B.Mint}"/><TextBlock x:Name="UpdateBadgeText" Margin="7,0,0,0" FontSize="11"/></StackPanel>
+          </Button>
+          <Border Grid.Row="5" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0" Margin="-14,0" Padding="18,13">
+            <StackPanel>
+            <Button x:Name="BridgeButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,8" ToolTip="{l:T '本地服务'}" Click="OnOpenBridge">
+              <StackPanel Orientation="Horizontal"><c:StatusDot x:Name="BridgeDot"/><TextBlock x:Name="BridgeText" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></StackPanel>
+            </Button>
+            <DockPanel>
+              <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="{l:T '刷新数据'}" Click="OnRefresh"><c:Icon x:Name="RefreshIcon" Kind="refresh-cw" RenderTransformOrigin=".5,.5"><c:Icon.RenderTransform><RotateTransform/></c:Icon.RenderTransform></c:Icon></Button>
+              <Button x:Name="AppSettingsButton" Style="{StaticResource IconButton}" Width="Auto" Margin="-8,0,10,0" ToolTip="{l:T '设置'}" AutomationProperties.Name="{l:T '设置'}" Click="OnOpenAppSettings">
+                <StackPanel Orientation="Horizontal" Margin="7,0"><c:Icon Kind="settings" Size="16"/><TextBlock Text="{l:T '设置'}" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+              </Button>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <c:StatusDot x:Name="ConnectionDot"/>
+                <TextBlock x:Name="ConnectionText" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+            </DockPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- Workspace -->
+      <Grid Grid.Column="1" ClipToBounds="True" Background="{DynamicResource B.Bg}">
+        <Rectangle IsHitTestVisible="False" Height="340" VerticalAlignment="Top">
+          <Rectangle.Fill>
+            <RadialGradientBrush Center=".82,-.3" GradientOrigin=".82,-.3" RadiusX=".6" RadiusY="1.2" Opacity=".07">
+              <GradientStop Color="{DynamicResource C.Blue}" Offset="0"/><GradientStop Color="Transparent" Offset="1"/>
+            </RadialGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle x:Name="AmbientWarm" IsHitTestVisible="False" Height="300" VerticalAlignment="Top">
+          <Rectangle.Fill>
+            <RadialGradientBrush Center=".08,-.3" GradientOrigin=".08,-.3" RadiusX=".5" RadiusY="1.2" Opacity=".05">
+              <GradientStop Color="{DynamicResource C.Orange}" Offset="0"/><GradientStop Color="Transparent" Offset="1"/>
+            </RadialGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+        <ScrollViewer x:Name="MainScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="32,28,32,48">
+            <!-- Header: actions sit beside the title and wrap below it when there is no room (flex-wrap). -->
+            <Grid x:Name="Header" Margin="0,0,0,22" SizeChanged="OnHeaderSize">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <StackPanel Margin="0,0,24,0">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                  <Border Width="14" Height="2" CornerRadius="2" Background="{DynamicResource B.Orange}" VerticalAlignment="Center">
+                    <Border.Effect><DropShadowEffect Color="{DynamicResource C.Orange}" BlurRadius="8" ShadowDepth="0" Opacity="1"/></Border.Effect>
+                  </Border>
+                  <TextBlock Text="{l:T '项目工作区'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource B.Orange}" Margin="7,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="ProjectTitle" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ProjectRoot" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ProjectDescription" FontSize="12" Foreground="{DynamicResource B.Text2}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+              <WrapPanel x:Name="HeaderActions" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <StackPanel Margin="0,2,16,10" VerticalAlignment="Center" TextBlock.FontSize="11">
+                  <TextBlock x:Name="LastSync" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Right"/>
+                  <TextBlock x:Name="ProjectSettingsText" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Right" Margin="0,4,0,0"/>
+                  <TextBlock x:Name="ProjectAccess" Foreground="{DynamicResource B.Text2}" HorizontalAlignment="Right" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="SettingsButton" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Margin="0,0,8,10" Click="OnOpenSettings">
+                  <StackPanel Orientation="Horizontal"><c:Icon Kind="settings" Size="15" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{l:T '项目设置'}" Margin="7,0,0,0"/></StackPanel>
+                </Button>
+                <Button x:Name="DirsButton" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Margin="0,0,8,10" Click="OnOpenDirs">
+                  <StackPanel Orientation="Horizontal"><c:Icon Kind="folder-tree" Size="15" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{l:T '本地目录'}" Margin="7,0,0,0"/></StackPanel>
+                </Button>
+                <Button x:Name="MembersButton" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Margin="0,0,10,10" Click="OnOpenMembers">
+                  <StackPanel Orientation="Horizontal"><c:Icon Kind="users-round" Size="15" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{l:T '成员'}" Margin="7,0,0,0"/></StackPanel>
+                </Button>
+                <Button x:Name="AccountButton" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Padding="5,4,10,4" Margin="0,0,10,10" MaxWidth="220" Click="OnAccountMenu">
+                  <StackPanel Orientation="Horizontal">
+                    <Grid Width="26" Height="26">
+                      <Ellipse Fill="{DynamicResource B.Surface2}">
+                        <Ellipse.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="10" ShadowDepth="0" Opacity=".25"/></Ellipse.Effect>
+                      </Ellipse>
+                      <Ellipse StrokeThickness="1">
+                        <Ellipse.Stroke>
+                          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="{DynamicResource C.Orange}" Offset="0"/><GradientStop Color="{DynamicResource C.Blue}" Offset=".55"/><GradientStop Color="{DynamicResource C.Mint}" Offset="1"/>
+                          </LinearGradientBrush>
+                        </Ellipse.Stroke>
+                      </Ellipse>
+                      <TextBlock x:Name="AccountAvatar" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource B.Text}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock x:Name="AccountName" Foreground="{DynamicResource B.Text}" Margin="8,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <c:Icon Kind="chevron-down" Size="14" Foreground="{DynamicResource B.Muted}"/>
+                  </StackPanel>
+                  <Button.ContextMenu>
+                    <ContextMenu x:Name="AccountMenu" Placement="Bottom">
+                      <MenuItem x:Name="AccountMenuHeader" IsEnabled="False" Tag=""/>
+                      <MenuItem Header="{l:T '我的电脑'}" Tag="monitor-smartphone" Click="OnOpenDevices"/>
+                      <MenuItem Header="{l:T '本地服务'}" Tag="network" Click="OnOpenBridge"/>
+                      <MenuItem Header="{l:T '账户设置'}" Tag="user-cog" Click="OnAccountSettings"/>
+                      <MenuItem Header="{l:T '设置'}" Tag="settings" Click="OnOpenAppSettings"/>
+                      <MenuItem x:Name="AccountSignOut" Header="{l:T '退出登录'}" Tag="log-out" Click="OnSignOut"/>
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+                <Grid Margin="0,0,10,10" MinWidth="110" Height="36" VerticalAlignment="Center">
+                  <ComboBox x:Name="ThemeSelect" Style="{StaticResource Select}" Padding="33,0,8,0" Background="{DynamicResource B.Surface}" SelectionChanged="OnThemeChanged">
+                    <ComboBoxItem Tag="dark" Content="{l:T '深色'}"/><ComboBoxItem Tag="light" Content="{l:T '浅色'}"/><ComboBoxItem Tag="system" Content="{l:T '跟随系统'}"/>
+                  </ComboBox>
+                  <c:Icon Kind="sun-moon" Size="15" Foreground="{DynamicResource B.Orange}" HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                </Grid>
+                <Grid Margin="0,0,0,10" MinWidth="110" Height="36" VerticalAlignment="Center">
+                  <ComboBox x:Name="LanguageSelect" Style="{StaticResource Select}" Padding="33,0,8,0" Background="{DynamicResource B.Surface}" SelectionChanged="OnLanguageChanged">
+                    <ComboBoxItem Tag="zh" Content="中文"/><ComboBoxItem Tag="ja" Content="日本語"/><ComboBoxItem Tag="en" Content="English"/>
+                  </ComboBox>
+                  <c:Icon Kind="languages" Size="15" Foreground="{DynamicResource B.Text2}" HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                </Grid>
+              </WrapPanel>
+            </Grid>
+
+            <!-- Connection error -->
+            <Border x:Name="SyncError" CornerRadius="{StaticResource Radius}" Background="{DynamicResource B.DangerSoft}" BorderBrush="{DynamicResource B.Danger.40}" BorderThickness="1" Padding="14,10" Margin="0,0,0,18" Visibility="Collapsed">
+              <DockPanel>
+                <c:Icon Kind="wifi-off" Foreground="{DynamicResource B.Danger}" Margin="0,0,10,0"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Foreground="{DynamicResource B.Danger}" ToolTip="{l:T '重新连接'}" Click="OnRefresh"><c:Icon Kind="refresh-cw"/></Button>
+                <TextBlock x:Name="SyncErrorText" FontSize="12" Foreground="{DynamicResource B.Danger}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+
+            <!-- Empty / signed-out state -->
+            <Grid x:Name="Welcome" MinHeight="320">
+              <Rectangle RadiusX="10" RadiusY="10" Fill="{DynamicResource B.Surface}" Stroke="{DynamicResource B.LineStrong}" StrokeDashArray="4 3" StrokeThickness="1"/>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,32">
+                <c:Icon Kind="folder-open" Size="38" Foreground="{DynamicResource B.Blue}" HorizontalAlignment="Center" Margin="0,0,0,16">
+                  <c:Icon.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="10" ShadowDepth="0" Opacity=".45"/></c:Icon.Effect>
+                </c:Icon>
+                <TextBlock x:Name="WelcomeTitle" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"/>
+                <TextBlock x:Name="WelcomeText" FontSize="13" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" MaxWidth="560"/>
+                <Button x:Name="WelcomeNewProject" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,19,0,0" Click="OnNewProject">
+                  <StackPanel Orientation="Horizontal"><c:Icon Kind="plus" Size="15"/><TextBlock Text="{l:T '新增项目'}" Margin="7,0,0,0"/></StackPanel>
+                </Button>
+                <Button x:Name="WelcomeLogin" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,19,0,0" Click="OnSignIn" Visibility="Collapsed">
+                  <StackPanel Orientation="Horizontal"><c:Icon Kind="log-in" Size="15"/><TextBlock x:Name="WelcomeLoginText" Margin="7,0,0,0"/></StackPanel>
+                </Button>
+                <!-- Same request as the chufa.wang account page: sent over HTTPS, verified by the server. -->
+                <StackPanel x:Name="SignInForm" Width="340" Margin="0,12,0,0" Visibility="Collapsed">
+                  <TextBlock Style="{StaticResource Label}" Text="{l:T '账号或邮箱'}"/>
+                  <TextBox x:Name="LoginIdentifier" Style="{StaticResource Field}" MaxLength="320" KeyDown="OnLoginKey"/>
+                  <TextBlock Style="{StaticResource Label}" Text="{l:T '密码'}"/>
+                  <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordField}" KeyDown="OnLoginKey"/>
+                  <TextBlock x:Name="LoginFeedback" FontSize="12" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" Margin="0,10,0,0" MinHeight="18"/>
+                  <Button x:Name="LoginButton" Style="{StaticResource PrimaryButton}" Margin="0,6,0,0" Click="OnLogin">
+                    <StackPanel Orientation="Horizontal"><c:Icon Kind="log-in" Size="15"/><TextBlock x:Name="LoginButtonText" Text="{l:T '登录'}" Margin="7,0,0,0"/></StackPanel>
+                  </Button>
+                  <Button x:Name="LoginAccountLink" Style="{StaticResource LinkButton}" HorizontalAlignment="Center" Margin="0,14,0,0" FontSize="12" Content="{l:T '注册或管理账号（在浏览器中打开）'}" Click="OnAccountSettings"/>
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+
+            <!-- Project workspace -->
+            <StackPanel x:Name="Workspace" Visibility="Collapsed">
+              <Grid Margin="0,0,-12,24">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <ContentControl Style="{StaticResource StatCard}" Grid.Column="0" Tag="{StaticResource Radius}">
+                  <Grid>
+                    <Border Height="1" VerticalAlignment="Top" Margin="-4,-16,-4,0" Opacity=".85">
+                      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="Transparent" Offset="0"/><GradientStop Color="{DynamicResource C.Mint}" Offset=".5"/><GradientStop Color="Transparent" Offset="1"/></LinearGradientBrush></Border.Background>
+                      <Border.Effect><DropShadowEffect Color="{DynamicResource C.Mint}" BlurRadius="12" ShadowDepth="0" Opacity="1"/></Border.Effect>
+                    </Border>
+                    <DockPanel>
+                      <TextBlock x:Name="StatWorking" DockPanel.Dock="Right" FontSize="24" FontWeight="SemiBold" Text="0"/>
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><c:StatusDot Tone="working"/><TextBlock Text="{l:T '工作中'}" FontSize="12" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0"/></StackPanel>
+                    </DockPanel>
+                  </Grid>
+                </ContentControl>
+                <ContentControl Style="{StaticResource StatCard}" Grid.Column="1">
+                  <Grid>
+                    <Border Height="1" VerticalAlignment="Top" Margin="-4,-16,-4,0" Opacity=".85">
+                      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="Transparent" Offset="0"/><GradientStop Color="{DynamicResource C.Warning}" Offset=".5"/><GradientStop Color="Transparent" Offset="1"/></LinearGradientBrush></Border.Background>
+                      <Border.Effect><DropShadowEffect Color="{DynamicResource C.Warning}" BlurRadius="12" ShadowDepth="0" Opacity="1"/></Border.Effect>
+                    </Border>
+                    <DockPanel>
+                      <TextBlock x:Name="StatWaiting" DockPanel.Dock="Right" FontSize="24" FontWeight="SemiBold" Text="0"/>
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><c:StatusDot Tone="waiting"/><TextBlock Text="{l:T '等待中'}" FontSize="12" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0"/></StackPanel>
+                    </DockPanel>
+                  </Grid>
+                </ContentControl>
+                <ContentControl Style="{StaticResource StatCard}" Grid.Column="2">
+                  <Grid>
+                    <Border Height="1" VerticalAlignment="Top" Margin="-4,-16,-4,0" Opacity=".85">
+                      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="Transparent" Offset="0"/><GradientStop Color="{DynamicResource C.Danger}" Offset=".5"/><GradientStop Color="Transparent" Offset="1"/></LinearGradientBrush></Border.Background>
+                      <Border.Effect><DropShadowEffect Color="{DynamicResource C.Danger}" BlurRadius="12" ShadowDepth="0" Opacity="1"/></Border.Effect>
+                    </Border>
+                    <DockPanel>
+                      <TextBlock x:Name="StatConflicts" DockPanel.Dock="Right" FontSize="24" FontWeight="SemiBold" Text="0" ToolTip="{l:T '存在文件冲突的活动会话数'}"/>
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><c:Icon Kind="file-warning" Size="15" Foreground="{DynamicResource B.Danger}"/><TextBlock Text="{l:T '文件冲突'}" FontSize="12" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0"/></StackPanel>
+                    </DockPanel>
+                  </Grid>
+                </ContentControl>
+                <ContentControl Style="{StaticResource StatCard}" Grid.Column="3">
+                  <Grid>
+                    <Border Height="1" VerticalAlignment="Top" Margin="-4,-16,-4,0" Opacity=".85">
+                      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="Transparent" Offset="0"/><GradientStop Color="{DynamicResource C.Blue}" Offset=".5"/><GradientStop Color="Transparent" Offset="1"/></LinearGradientBrush></Border.Background>
+                      <Border.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="12" ShadowDepth="0" Opacity="1"/></Border.Effect>
+                    </Border>
+                    <DockPanel>
+                      <TextBlock x:Name="StatTotal" DockPanel.Dock="Right" FontSize="24" FontWeight="SemiBold" Text="0"/>
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><c:Icon Kind="history" Size="15" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{l:T '全部会话'}" FontSize="12" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0"/></StackPanel>
+                    </DockPanel>
+                  </Grid>
+                </ContentControl>
+              </Grid>
+
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="PaneGap" Width="24"/><ColumnDefinition x:Name="PaneColumn" Width="300"/></Grid.ColumnDefinitions>
+                <StackPanel>
+                  <!-- Tabs -->
+                  <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1">
+                    <StackPanel Orientation="Horizontal" x:Name="Tabs">
+                      <RadioButton Style="{StaticResource Tab}" Tag="agents" IsChecked="True" Checked="OnTab">
+                        <StackPanel Orientation="Horizontal"><c:Icon x:Name="TabIconAgents" Kind="users" Size="16"/><TextBlock Text="{l:T '会话'}" Margin="7,0,7,0"/><Border Style="{StaticResource Count}" x:Name="AgentsCountPill"><TextBlock x:Name="AgentsCount" Style="{StaticResource CountText}" Text="0"/></Border></StackPanel>
+                      </RadioButton>
+                      <RadioButton Style="{StaticResource Tab}" Tag="board" Checked="OnTab">
+                        <StackPanel Orientation="Horizontal"><c:Icon Kind="pin" Size="16"/><TextBlock Text="{l:T '公告板'}" Margin="7,0,7,0"/><Border Style="{StaticResource Count}"><TextBlock x:Name="NotesCount" Style="{StaticResource CountText}" Text="0"/></Border></StackPanel>
+                      </RadioButton>
+                      <RadioButton Style="{StaticResource Tab}" Tag="roadmap" Checked="OnTab">
+                        <StackPanel Orientation="Horizontal"><c:Icon Kind="map" Size="16"/><TextBlock Text="{l:T '路线图'}" Margin="7,0,0,0"/></StackPanel>
+                      </RadioButton>
+                      <RadioButton Style="{StaticResource Tab}" Tag="rules" Checked="OnTab">
+                        <StackPanel Orientation="Horizontal"><c:Icon Kind="scroll-text" Size="16"/><TextBlock Text="{l:T '项目规则'}" Margin="7,0,0,0"/></StackPanel>
+                      </RadioButton>
+                      <RadioButton Style="{StaticResource Tab}" Tag="messages" Checked="OnTab">
+                        <StackPanel Orientation="Horizontal"><c:Icon Kind="messages-square" Size="16"/><TextBlock Text="{l:T '消息'}" Margin="7,0,7,0"/><Border Style="{StaticResource Count}"><TextBlock x:Name="MessagesCount" Style="{StaticResource CountText}" Text="0"/></Border></StackPanel>
+                      </RadioButton>
+                      <RadioButton Style="{StaticResource Tab}" Tag="events" Checked="OnTab">
+                        <StackPanel Orientation="Horizontal"><c:Icon Kind="activity" Size="16"/><TextBlock Text="{l:T '活动'}" Margin="7,0,0,0"/></StackPanel>
+                      </RadioButton>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Sessions -->
+                  <StackPanel x:Name="PanelAgents">
+                    <DockPanel Margin="0,16" MinHeight="36">
+                      <CheckBox x:Name="ShowHistory" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{l:T '包含历史'}" VerticalAlignment="Center" Click="OnFilterChanged"/>
+                      <Grid Width="300" HorizontalAlignment="Left">
+                        <TextBox x:Name="AgentSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索 Agent、任务或文件'}" TextChanged="OnSearchChanged"/>
+                        <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                      </Grid>
+                    </DockPanel>
+                    <ContentControl x:Name="AgentTable" Style="{StaticResource Card}">
+                      <StackPanel>
+                        <Border Background="{DynamicResource B.Surface2}" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0">
+                          <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="30*"/><ColumnDefinition Width="15*"/><ColumnDefinition Width="16*"/><ColumnDefinition Width="12*"/><ColumnDefinition Width="21*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource TableHead}" Text="{l:T 'Agent / 任务'}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource TableHead}" Text="{l:T '状态'}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource TableHead}" Text="{l:T '进度'}"/>
+                            <TextBlock Grid.Column="3" Style="{StaticResource TableHead}" Text="{l:T '文件'}"/>
+                            <TextBlock Grid.Column="4" Style="{StaticResource TableHead}" Text="{l:T '心跳 / 租约'}"/>
+                          </Grid>
+                        </Border>
+                        <ItemsControl x:Name="AgentRows">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border x:Name="row" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Background="Transparent">
+                                <Grid>
+                                  <Border x:Name="edge" Width="3" HorizontalAlignment="Left" Background="{DynamicResource B.Orange}" Visibility="Hidden"/>
+                                  <Grid TextElement.FontSize="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30*"/><ColumnDefinition Width="15*"/><ColumnDefinition Width="16*"/><ColumnDefinition Width="12*"/><ColumnDefinition Width="21*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="14">
+                                      <Button Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left">
+                                        <Button.Template>
+                                          <ControlTemplate TargetType="Button">
+                                            <DockPanel Background="Transparent" ToolTip="{Binding AgentId}"><c:AgentAvatar Who="{Binding Who}" Size="24" Margin="0,0,8,0"/><TextBlock x:Name="name" Text="{Binding Who.Name}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextWrapping="Wrap"/></DockPanel>
+                                            <ControlTemplate.Triggers>
+                                              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="name" Property="Foreground" Value="{DynamicResource B.Orange}"/><Setter TargetName="name" Property="TextDecorations" Value="Underline"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                          </ControlTemplate>
+                                        </Button.Template>
+                                      </Button>
+                                      <TextBlock Text="{Binding Task}" ToolTip="{Binding Task}" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                                      <StackPanel x:Name="origin" Orientation="Horizontal" Margin="0,4,0,0">
+                                        <c:Icon Kind="monitor" Size="12" Foreground="{DynamicResource B.Blue}"/>
+                                        <TextBlock Text="{Binding Origin}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="5,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                      </StackPanel>
+                                    </StackPanel>
+                                    <c:Badge Grid.Column="1" Margin="14,14,4,14" VerticalAlignment="Top" Tone="{Binding Status}" Text="{Binding StatusName}"/>
+                                    <TextBlock Grid.Column="2" Margin="14" Text="{Binding Progress}" ToolTip="{Binding Progress}" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                                    <StackPanel Grid.Column="3" Margin="14">
+                                      <StackPanel Orientation="Horizontal"><c:Icon Kind="files" Size="13" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{Binding Files}" Foreground="{DynamicResource B.Text2}" Margin="5,0,0,0"/></StackPanel>
+                                      <TextBlock Text="{Binding Claims}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0"/>
+                                      <Button x:Name="conflicts" Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left" Margin="0,5,0,0">
+                                        <Button.Template><ControlTemplate TargetType="Button"><TextBlock Text="{Binding Conflicts}" FontSize="11" Foreground="{DynamicResource B.Danger}"/></ControlTemplate></Button.Template>
+                                      </Button>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4" Margin="14">
+                                      <TextBlock Text="{Binding Heartbeat}" ToolTip="{Binding HeartbeatTip}" Foreground="{DynamicResource B.Text2}"/>
+                                      <TextBlock x:Name="lease" Text="{Binding Lease}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="cancel" Grid.Column="5" Style="{StaticResource DangerIconButton}" VerticalAlignment="Top" Margin="0,10,0,0" Tag="{Binding Id}" ToolTip="{Binding CancelTip}" Click="OnCancelSession"><c:Icon Kind="square" Size="14"/></Button>
+                                  </Grid>
+                                </Grid>
+                              </Border>
+                              <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Origin}" Value=""><Setter TargetName="origin" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Conflicts}" Value=""><Setter TargetName="conflicts" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Expired}" Value="True"><Setter TargetName="lease" Property="Foreground" Value="{DynamicResource B.Danger}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Active}" Value="False"><Setter TargetName="cancel" Property="Visibility" Value="Hidden"/></DataTrigger>
+                                <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource B.Hover}"/></Trigger>
+                                <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource B.OrangeSoft}"/><Setter TargetName="edge" Property="Visibility" Value="Visible"/></DataTrigger>
+                              </DataTemplate.Triggers>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="AgentEmpty" FontSize="12" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Center" Margin="20,36"/>
+                      </StackPanel>
+                    </ContentControl>
+                    <StackPanel x:Name="WorkspacePanel" Margin="0,20,0,0" Visibility="Collapsed">
+                      <TextBlock Text="{l:T '代码工作区'}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" Margin="0,0,0,10"/>
+                      <StackPanel x:Name="WorkspaceRows"/>
+                    </StackPanel>
+                    <ContentControl x:Name="SessionDetail" Style="{StaticResource Card}" Margin="0,20,0,0" Padding="22,20" Visibility="Collapsed"/>
+                  </StackPanel>
+
+                  <!-- Board -->
+                  <StackPanel x:Name="PanelBoard" Visibility="Collapsed">
+                    <DockPanel Margin="0,16" MinHeight="36">
+                      <Button x:Name="OpenNoteButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="12,7" Click="OnOpenNote">
+                        <StackPanel Orientation="Horizontal"><c:Icon Kind="plus" Size="15"/><TextBlock Text="{l:T '发布公告'}" Margin="7,0,0,0"/></StackPanel>
+                      </Button>
+                      <Grid Width="300" HorizontalAlignment="Left">
+                        <TextBox x:Name="NoteSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索公告、标签或作者'}" TextChanged="OnSearchChanged"/>
+                        <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                      </Grid>
+                    </DockPanel>
+                    <TextBlock Text="{l:T '按周归档 · 周一至周日（日本时间）'}" Style="{StaticResource Muted}" Margin="0,0,0,12"/>
+                    <ItemsControl x:Name="NoteWeeks">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <ContentControl Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <StackPanel>
+                              <Button Tag="{Binding Key}" Click="OnToggleWeek" Cursor="Hand" FocusVisualStyle="{x:Null}">
+                                <Button.Template>
+                                  <ControlTemplate TargetType="Button">
+                                    <Border x:Name="head" Background="Transparent" CornerRadius="10" Padding="16,14">
+                                      <DockPanel>
+                                        <c:Icon x:Name="chevron" Kind="chevron-right" Size="14" Foreground="{DynamicResource B.Muted}" Margin="0,0,9,0" RenderTransformOrigin=".5,.5"><c:Icon.RenderTransform><RotateTransform Angle="0"/></c:Icon.RenderTransform></c:Icon>
+                                        <c:Icon Kind="folder" Size="18" Foreground="{DynamicResource B.Orange}" Margin="0,0,9,0"/>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Count}"><TextBlock Text="{Binding Count}" Style="{StaticResource CountText}"/></Border>
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                      </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="head" Property="Background" Value="{DynamicResource B.Hover}"/></Trigger>
+                                      <DataTrigger Binding="{Binding Open}" Value="True"><Setter TargetName="chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter></DataTrigger>
+                                    </ControlTemplate.Triggers>
+                                  </ControlTemplate>
+                                </Button.Template>
+                              </Button>
+                              <ItemsControl ItemsSource="{Binding Notes}" Margin="14,0,14,4" Visibility="{Binding Open, Converter={StaticResource Visible}}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate>
+                                    <Grid Margin="0,0,0,10">
+                                      <Border Background="{DynamicResource B.Surface2}" BorderBrush="{DynamicResource B.Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusSm}" Padding="20,16,18,16">
+                                        <StackPanel>
+                                          <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                          <StackPanel Orientation="Horizontal" Margin="0,6,0,0" TextBlock.FontSize="11" TextBlock.Foreground="{DynamicResource B.Muted}">
+                                            <TextBlock Text="{Binding Author}"/><TextBlock Text="{Binding Time}" Margin="12,0,0,0"/>
+                                          </StackPanel>
+                                          <TextBlock Text="{Binding Text}" FontSize="13" LineHeight="21" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                          <ItemsControl ItemsSource="{Binding Tags}" Margin="0,12,0,0" Visibility="{Binding HasTags, Converter={StaticResource Visible}}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                              <DataTemplate>
+                                                <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource B.Mint.40}" Background="{DynamicResource B.MintSoft}" Padding="8,1" Margin="0,0,6,0">
+                                                  <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource B.Mint}"/>
+                                                </Border>
+                                              </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                          </ItemsControl>
+                                        </StackPanel>
+                                      </Border>
+                                      <Border Width="2" HorizontalAlignment="Left" Margin="-1,14" CornerRadius="2" Background="{DynamicResource B.Blue}">
+                                        <Border.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="8" ShadowDepth="0" Opacity="1"/></Border.Effect>
+                                      </Border>
+                                    </Grid>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </ContentControl>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="NoteEmpty" FontSize="12" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Center" Margin="20,36"/>
+                  </StackPanel>
+
+                  <!-- Roadmap and rules are filled from code (Panels/*.cs). -->
+                  <ContentControl x:Name="PanelRoadmap" Visibility="Collapsed"/>
+                  <ContentControl x:Name="PanelRules" Visibility="Collapsed"/>
+
+                  <!-- Messages -->
+                  <StackPanel x:Name="PanelMessages" Visibility="Collapsed">
+                    <DockPanel Margin="0,16" MinHeight="36">
+                      <ComboBox x:Name="MessageFilter" DockPanel.Dock="Right" Style="{StaticResource Select}" Width="120" SelectionChanged="OnFilterChanged" SelectedIndex="0">
+                        <ComboBoxItem Tag="all" Content="{l:T '全部类型'}"/><ComboBoxItem Tag="message" Content="{l:T '消息'}"/><ComboBoxItem Tag="schedule" Content="{l:T '调度'}"/>
+                      </ComboBox>
+                      <Grid Width="300" HorizontalAlignment="Left">
+                        <TextBox x:Name="MessageSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索消息或 Agent ID'}" TextChanged="OnSearchChanged"/>
+                        <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                      </Grid>
+                    </DockPanel>
+                    <Border x:Name="ChatCard" Style="{StaticResource FlatCard}" Height="520">
+                      <DockPanel>
+                        <Border x:Name="ChatCompose" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0" Padding="14,10,14,12"/>
+                        <Grid>
+                          <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,0,18,14" PreviewMouseWheel="OnChatWheel" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{l:T '消息'}">
+                            <ItemsControl x:Name="MessageList" Focusable="False">
+                              <ItemsControl.Resources>
+                                <DataTemplate DataType="{x:Type a:ChatDay}">
+                                  <Border Background="{DynamicResource B.Surface3}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Center" Margin="0,14,0,0"><TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource B.Muted}"/></Border>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type a:ChatMore}">
+                                  <Button Style="{StaticResource LinkButton}" FontSize="12" HorizontalAlignment="Center" Margin="0,14,0,0" Content="{Binding Label}" Click="OnMoreMessages"/>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type a:MessageItem}">
+                                  <Grid x:Name="row" Margin="0,14,0,0" Background="Transparent">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
+                                    <c:AgentAvatar x:Name="avatar" Who="{Binding From}" Size="36" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                    <StackPanel x:Name="main" Grid.Column="1" HorizontalAlignment="Left" MaxWidth="720">
+                                      <StackPanel x:Name="head" Orientation="Horizontal" Margin="0,0,0,4">
+                                        <TextBlock Text="{Binding From.Name}" ToolTip="{Binding From.Id}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
+                                        <TextBlock Text="{Binding Time}" ToolTip="{Binding TimeTip}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0" VerticalAlignment="Bottom"/>
+                                      </StackPanel>
+                                      <Border x:Name="bubble" Background="{DynamicResource B.Surface3}" CornerRadius="4,14,14,14" Padding="13,8,13,9" HorizontalAlignment="Left">
+                                        <StackPanel>
+                                          <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="mention" Text="{Binding To.Mention}" ToolTip="{Binding To.Id}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center"/>
+                                            <c:Badge x:Name="schedule" Text="{l:T '调度'}" Margin="8,0,0,0" Visibility="Collapsed"/>
+                                          </StackPanel>
+                                          <c:EmojiText Source="{Binding Text}" FontSize="13" LineHeight="21" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                      </Border>
+                                      <WrapPanel x:Name="foot" Margin="0,5,0,0" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal" MinHeight="24" Margin="0,0,10,0">
+                                          <TextBlock Text="{Binding Delivery}" FontSize="11" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center"/>
+                                          <ItemsControl ItemsSource="{Binding Readers}" Focusable="False" VerticalAlignment="Center">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel MaxWidth="420"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate><DataTemplate><c:AgentAvatar Who="{Binding}" Size="18" Margin="0,1,3,1"/></DataTemplate></ItemsControl.ItemTemplate>
+                                          </ItemsControl>
+                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{Binding Reactions}" Focusable="False">
+                                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                          <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                              <Button x:Name="pill" Style="{StaticResource Pill}" Margin="0,0,4,0" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}" IsEnabled="{Binding Enabled}" Click="OnReaction">
+                                                <StackPanel Orientation="Horizontal"><Image Source="{Binding Image}" Height="15" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock Text="{Binding Fallback}"/><TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                                              </Button>
+                                              <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Mine}" Value="True"><Setter TargetName="pill" Property="Background" Value="{DynamicResource B.BlueSoft}"/><Setter TargetName="pill" Property="BorderBrush" Value="{DynamicResource B.Blue}"/></DataTrigger>
+                                              </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                          </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button x:Name="react" Style="{StaticResource Pill}" Padding="6,0" Opacity=".55" Tag="{Binding Id}" ToolTip="{l:T '贴表情'}" AutomationProperties.Name="{l:T '贴表情'}" Click="OnReactEmoji" Visibility="{Binding CanReact, Converter={StaticResource Visible}}"><c:Icon Kind="smile-plus" Size="14"/></Button>
+                                      </WrapPanel>
+                                    </StackPanel>
+                                  </Grid>
+                                  <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Schedule}" Value="True"><Setter TargetName="schedule" Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding To.All}" Value="True"><Setter TargetName="mention" Property="Foreground" Value="{DynamicResource B.Orange}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Grouped}" Value="True"><Setter TargetName="avatar" Property="Visibility" Value="Collapsed"/><Setter TargetName="head" Property="Visibility" Value="Collapsed"/><Setter TargetName="row" Property="Margin" Value="0,5,0,0"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Mine}" Value="True">
+                                      <Setter TargetName="avatar" Property="Grid.Column" Value="2"/><Setter TargetName="avatar" Property="HorizontalAlignment" Value="Right"/>
+                                      <Setter TargetName="main" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="head" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="foot" Property="HorizontalAlignment" Value="Right"/>
+                                      <Setter TargetName="bubble" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="bubble" Property="CornerRadius" Value="14,4,14,14"/><Setter TargetName="bubble" Property="Background" Value="{DynamicResource B.Blue.16}"/>
+                                    </DataTrigger>
+                                    <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="react" Property="Opacity" Value="1"/></Trigger>
+                                  </DataTemplate.Triggers>
+                                </DataTemplate>
+                              </ItemsControl.Resources>
+                            </ItemsControl>
+                          </ScrollViewer>
+                          <TextBlock x:Name="MessageEmpty" FontSize="12" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DockPanel>
+                    </Border>
+                  </StackPanel>
+
+                  <!-- Activity -->
+                  <StackPanel x:Name="PanelEvents" Visibility="Collapsed">
+                    <DockPanel Margin="0,16" MinHeight="36">
+                      <TextBlock Text="{l:T '活动记录'}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                      <Grid Width="300" HorizontalAlignment="Right">
+                        <TextBox x:Name="EventSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索事件'}" TextChanged="OnSearchChanged"/>
+                        <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                      </Grid>
+                    </DockPanel>
+                    <Border x:Name="EventCard" Style="{StaticResource FlatCard}" Padding="16,4">
+                      <ItemsControl x:Name="EventList">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid Margin="0,12">
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                              <Grid Width="28" Height="28" VerticalAlignment="Top">
+                                <Ellipse Fill="{DynamicResource B.BlueSoft}" Stroke="{DynamicResource B.Blue.35}"/>
+                                <c:Icon Kind="{Binding Icon}" Size="14" Foreground="{DynamicResource B.Blue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                              </Grid>
+                              <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <TextBlock Text="{Binding Time}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,2,0,0"/>
+                                <Expander Margin="0,8,0,0" Foreground="{DynamicResource B.Blue}" FontSize="12" Header="{l:T '事件详情'}">
+                                  <TextBox Text="{Binding Details, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource Area}" FontFamily="{StaticResource Mono}" FontSize="11" MinHeight="0" Margin="0,8,0,0"/>
+                                </Expander>
+                              </StackPanel>
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                    <TextBlock x:Name="EventEmpty" FontSize="12" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Center" Margin="20,36"/>
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- Message pane -->
+                <ContentControl x:Name="SidePane" Grid.Column="2" Style="{StaticResource Card}" Padding="18" VerticalAlignment="Top">
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                      <c:Icon Kind="send" Size="16" Foreground="{DynamicResource B.Blue}"/>
+                      <TextBlock Text="{l:T '发送消息'}" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <Border x:Name="SideCompose">
+                      <StackPanel x:Name="Composer">
+                        <StackPanel x:Name="MessageFields">
+                          <DockPanel>
+                            <ToggleButton x:Name="KindSchedule" DockPanel.Dock="Right" Style="{StaticResource Pill}" MinHeight="28" Padding="10,0" ToolTip="{l:T '标为调度'}">
+                              <StackPanel Orientation="Horizontal"><c:Icon Kind="list-checks" Size="13"/><TextBlock Text="{l:T '调度'}" Margin="6,0,0,0"/></StackPanel>
+                            </ToggleButton>
+                            <Button x:Name="RecipientButton" Style="{StaticResource Pill}" MinHeight="32" Padding="4,3,10,3" HorizontalAlignment="Left" Margin="0,0,8,0" Click="OnRecipientButton">
+                              <DockPanel><c:AgentAvatar x:Name="RecipientAvatar" Size="24"/><c:Icon DockPanel.Dock="Right" Kind="chevron-down" Size="14" Foreground="{DynamicResource B.Muted}" Margin="7,0,0,0"/><TextBlock x:Name="RecipientName" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="7,0,0,0"/></DockPanel>
+                            </Button>
+                          </DockPanel>
+                          <Popup x:Name="RecipientPopup" PlacementTarget="{Binding ElementName=RecipientButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Width="320" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="8">
+                              <StackPanel>
+                                <TextBox x:Name="RecipientSearch" Style="{StaticResource Field}" FontSize="12" MaxLength="120" c:Field.Placeholder="{l:T '搜索或输入 Agent ID'}" AutomationProperties.Name="{l:T '搜索或输入 Agent ID'}" TextChanged="OnRecipientSearch" PreviewKeyDown="OnRecipientKey"/>
+                                <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                                  <ItemsControl x:Name="RecipientOptions" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate>
+                                        <Button x:Name="option" Style="{StaticResource OptionRow}" Tag="{Binding Id}" AutomationProperties.Name="{Binding Who.Name}" Click="OnPickRecipient">
+                                          <DockPanel>
+                                            <c:AgentAvatar Who="{Binding Who}" Size="26" Margin="0,0,9,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Online}" FontSize="11" Foreground="{DynamicResource B.Mint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Who.Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}"/><TextBlock x:Name="full" Text="{Binding Who.Detail}" FontSize="10" FontFamily="{StaticResource Mono}" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis"/></StackPanel>
+                                          </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                          <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="option" Property="Background" Value="{DynamicResource B.Surface3}"/></DataTrigger>
+                                          <DataTrigger Binding="{Binding Who.Detail}" Value=""><Setter TargetName="full" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </ScrollViewer>
+                              </StackPanel>
+                            </Border>
+                          </Popup>
+                          <Popup x:Name="EmojiPopup" Placement="Top" VerticalOffset="-6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="8">
+                              <ScrollViewer MaxHeight="254" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="EmojiGrid" Width="340"/></ScrollViewer>
+                            </Border>
+                          </Popup>
+                          <TextBox x:Name="MessageText" Style="{StaticResource Area}" Margin="0,8,0,0" MinHeight="110" MaxLength="8000" c:Field.Placeholder="{l:T '输入消息…'}" AutomationProperties.Name="{l:T '内容'}" PreviewKeyDown="OnMessageKey"/>
+                          <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Center" Click="OnSendMessage">
+                              <StackPanel Orientation="Horizontal"><c:Icon Kind="send" Size="15"/><TextBlock x:Name="SendLabel" Text="{l:T '发送'}" Margin="7,0,0,0"/></StackPanel>
+                            </Button>
+                            <Button x:Name="EmojiButton" Style="{StaticResource IconButton}" ToolTip="{l:T '插入表情'}" AutomationProperties.Name="{l:T '插入表情'}" Click="OnInsertEmoji"><c:Icon Kind="smile" Size="18"/></Button>
+                            <TextBlock Text="{l:T 'Enter 发送，Shift+Enter 换行'}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="6,0,8,0"/>
+                          </DockPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="MessageFeedback" FontSize="12" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                      </StackPanel>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,18,0,10">
+                      <DockPanel>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Count}"><TextBlock x:Name="RecentCount" Style="{StaticResource CountText}" Text="0"/></Border>
+                        <TextBlock Text="{l:T '最近消息'}" FontSize="14" FontWeight="SemiBold"/>
+                      </DockPanel>
+                    </Border>
+                    <ItemsControl x:Name="RecentMessages">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Padding="0,10,0,12">
+                            <DockPanel>
+                              <c:AgentAvatar Who="{Binding From}" Size="28" Margin="0,0,9,0" VerticalAlignment="Top"/>
+                              <StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding From.Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/><TextBlock Text="{Binding Ago}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="7,0,0,0" VerticalAlignment="Bottom"/></StackPanel>
+                                <TextBlock x:Name="to" Text="{Binding To.Mention}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" Margin="0,3,0,0"/>
+                                <c:EmojiText Source="{Binding Text}" FontSize="12" MaxHeight="52" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                              </StackPanel>
+                            </DockPanel>
+                          </Border>
+                          <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding To.All}" Value="True"><Setter TargetName="to" Property="Foreground" Value="{DynamicResource B.Orange}"/></DataTrigger>
+                          </DataTemplate.Triggers>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="RecentEmpty" Text="{l:T '暂无消息'}" FontSize="12" Foreground="{DynamicResource B.Muted}" Margin="0,8,0,0"/>
+                  </StackPanel>
+                </ContentControl>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+
+    <!-- Dialog layer (the web's <dialog> with a blurred backdrop). -->
+    <Grid x:Name="DialogLayer" Visibility="Collapsed">
+      <Rectangle Fill="{DynamicResource B.Backdrop}" MouseDown="OnBackdropClick"/>
+      <ContentControl x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,20"/>
+    </Grid>
+  </Grid>
+</Window>

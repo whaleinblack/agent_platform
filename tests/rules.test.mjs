@@ -96,7 +96,7 @@ test('rule authorizations cannot grant platform scope, target waiting agents or 
 test('backend build fingerprint changes when rule or storage modules change',async t=>{
  const {coreBuildId}=await import('../lib/build-id.mjs');const {readdir,copyFile}=await import('node:fs/promises');
  const dir=await mkdtemp(path.join(os.tmpdir(),'rules-build-'));t.after(()=>rm(dir,{recursive:true,force:true}));await mkdir(path.join(dir,'lib'));
- await copyFile(path.resolve('server.mjs'),path.join(dir,'server.mjs'));
+ for(const file of await readdir(path.resolve('.')))if(file.endsWith('.mjs'))await copyFile(path.resolve(file),path.join(dir,file));
  for(const file of await readdir(path.resolve('lib')))if(file.endsWith('.mjs'))await copyFile(path.resolve('lib',file),path.join(dir,'lib',file));
  const before=await coreBuildId(dir);await writeFile(path.join(dir,'lib/rules.mjs'),'// rule module changed');const afterRules=await coreBuildId(dir);assert.notEqual(before,afterRules);
  await writeFile(path.join(dir,'lib/storage.mjs'),'// storage module changed');assert.notEqual(afterRules,await coreBuildId(dir));

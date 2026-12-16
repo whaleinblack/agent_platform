@@ -30,7 +30,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
     await page.waitForFunction(() => document.getElementById('stat-waiting').textContent === '1');assert.equal(await page.locator('#stat-working').innerText(), '1');
     await page.getByRole('button', {name: 'agent-beta',exact: true}).click();assert.match(await page.locator('#session-detail').innerText(), /module\.js/);
     const waiting = fetch(`${base}/api/sessions/${b.id}/events?after=${coordinator.state.sequence}&wait=2000`, {headers: {Authorization: 'Bearer ' + b.token}}).then(r => r.json());
-    await page.locator('#message-recipient').fill('agent-beta');await page.locator('#message-text').fill('等模块完成后再接手，接口使用 v2。');await page.locator('#send-button').click();
+    await page.locator('#recipient-button').click();await page.locator('#recipient-search').fill('agent-beta');await page.locator('#recipient-search').press('Enter');await page.locator('#message-text').fill('等模块完成后再接手，接口使用 v2。');await page.locator('#send-button').click();
     const delivered = await waiting;assert.ok(delivered.events.some(e => e.type === 'message.sent' && e.data.toAgentId === 'agent-beta'));
     await page.locator('#tab-board').click();await page.locator('[data-action="open-note"]').click();await page.locator('#note-title').fill('接口交接');await page.locator('#note-text').fill('保持原始 DN，解析函数返回独立的布局信息。');await page.locator('#note-tags').fill('raw, interface');await page.locator('#publish-note-button').click();
     await page.waitForFunction(() => !document.getElementById('note-dialog').open);assert.ok(coordinator.state.notes.some(note => note.title === '接口交接'));

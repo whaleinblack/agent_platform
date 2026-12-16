@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Update helper: applies a staged update after AgentDesk.exe exits. Shares Core/UpdateFiles.cs with the app. -->
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>AgentDesk.Updater</RootNamespace>
+    <AssemblyName>AgentDesk.Updater</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <LangVersion>latest</LangVersion>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform>AnyCPU</Platform>
+    <OutputPath>..\bin\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\$(Configuration)\</IntermediateOutputPath>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <FrameworkDir64>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</FrameworkDir64>
+    <FrameworkPathOverride>$(FrameworkDir64)</FrameworkPathOverride>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"><HintPath>$(FrameworkDir64)\System.dll</HintPath></Reference>
+    <Reference Include="System.Core"><HintPath>$(FrameworkDir64)\System.Core.dll</HintPath></Reference>
+    <Reference Include="System.IO.Compression"><HintPath>$(FrameworkDir64)\System.IO.Compression.dll</HintPath></Reference>
+    <Reference Include="System.IO.Compression.FileSystem"><HintPath>$(FrameworkDir64)\System.IO.Compression.FileSystem.dll</HintPath></Reference>
+    <Reference Include="System.Xml"><HintPath>$(FrameworkDir64)\System.Xml.dll</HintPath></Reference>
+    <Reference Include="System.Runtime.Serialization"><HintPath>$(FrameworkDir64)\System.Runtime.Serialization.dll</HintPath></Reference>
+    <Reference Include="System.Windows.Forms"><HintPath>$(FrameworkDir64)\System.Windows.Forms.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="UpdaterMain.cs" />
+    <Compile Include="..\Core\UpdateFiles.cs" Link="UpdateFiles.cs" />
+    <Compile Include="..\Properties\BuildInfo.cs" Link="BuildInfo.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

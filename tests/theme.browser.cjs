@@ -8,14 +8,15 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 (async () => {
   const publicDirectory = path.resolve(__dirname, '../public');
   const assets = new Map();
-  for (const file of ['index.html', 'styles.css', 'icons.js', 'roadmap.js', 'app.js']) {
+  for (const file of ['index.html', 'styles.css', 'icons.js', 'agent-icons.js', 'agent-models.js', 'roadmap.js', 'app.js']) {
     assets.set('/' + file, await fs.readFile(path.join(publicDirectory, file), 'utf8'));
   }
   // Reproduce a browser-injected light body background, including late injection.
   assets.set('/styles.css', assets.get('/styles.css') + '\nbody, #overlay { background: rgb(248, 248, 248); }\n');
   const html = assets.get('/index.html');
-  assert.ok(html.indexOf('src="/app.js?theme-bootstrap=1"') < html.indexOf('href="/styles.css"'));
-  assert.match(html, /<script src="\/app\.js\?theme-bootstrap=1" data-theme-bootstrap><\/script>/);
+  // Relative asset paths work both at / and under the online base path.
+  assert.ok(html.indexOf('src="app.js?theme-bootstrap=1"') >= 0 && html.indexOf('src="app.js?theme-bootstrap=1"') < html.indexOf('href="styles.css"'));
+  assert.match(html, /<script src="app\.js\?theme-bootstrap=1" data-theme-bootstrap><\/script>/);
   assert.ok(!html.includes('/theme.js'));
   const output = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-theme-'));
   const browser = await chromium.launch({...(process.env.PLAYWRIGHT_CHANNEL ? {channel:process.env.PLAYWRIGHT_CHANNEL} : {}), headless: true});
@@ -136,7 +137,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
     await expectTheme(page, 'dark', 'dark');
     await page.locator('#show-history').check();
     await page.getByRole('button', {name: agent.agentId, exact: true}).click();
-    await checkContrast(['#project-title', '#message-recipient', '.agent-table th', '.task-summary', '.badge.working', '.badge.waiting', '.badge.completed', '.badge.idle', '.badge.failed', '.badge.cancelled', '.badge.timed_out', '#send-button', '#theme-select']);
+    await checkContrast(['#project-title', '#recipient-button', '.agent-table th', '.task-summary', '.badge.working', '.badge.waiting', '.badge.completed', '.badge.idle', '.badge.failed', '.badge.cancelled', '.badge.timed_out', '#send-button', '#theme-select']);
     const errorColor = await page.locator('#message-feedback').evaluate(element => {
       element.classList.add('error');
       const color = getComputedStyle(element).color;
@@ -146,7 +147,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
     assert.equal(errorColor, 'rgb(239, 152, 161)', 'Error feedback must not inherit the neutral text override');
     await shot(page, 'dark-desktop');
 
-    await page.locator('#message-recipient').fill('offline.fixture');
+    await page.locator('#recipient-button').click(); await page.locator('#recipient-search').fill('offline.fixture'); await page.locator('#recipient-search').press('Enter');
     await page.locator('#message-text').fill('主题切换不得丢失这份草稿。');
     await page.locator('#message-text').evaluate(element => { element.focus(); element.setSelectionRange(2, 7); });
     const textarea = await page.locator('#message-text').elementHandle();
@@ -213,7 +214,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
     }
 
     // Regression paths still go only to the in-memory fixture.
-    await page.locator('#message-recipient').fill('offline.fixture');
+    await page.locator('#recipient-button').click(); await page.locator('#recipient-search').fill('offline.fixture'); await page.locator('#recipient-search').press('Enter');
     await page.locator('#message-text').fill('模拟消息'); await page.locator('#send-button').click();
     await page.locator('#message-feedback.success').waitFor();
     assert.equal(writes.at(-1).body.toAgentId, 'offline.fixture');

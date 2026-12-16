@@ -1,0 +1,159 @@
+# End-to-end check of the local service: the real window pairs a computer, an MCP client joins through stdio, Git state
+# reaches the platform, and the service recovers from a crash. Uses the local dev server and temporary data only.
+# Run after Build.ps1:  powershell -ExecutionPolicy Bypass -File desktop\tests\bridge.uia.ps1
+param([string]$Configuration = 'Release')
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$desktop = Split-Path $PSScriptRoot
+$repo = Split-Path $desktop
+$exe = Join-Path $desktop "bin\$Configuration\AgentDesk.exe"
+$work = Join-Path $desktop 'obj\bridge-test'
+if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+New-Item -ItemType Directory -Force $work | Out-Null
+$port = 48795; $bridgePort = 48796
+$server = Start-Process node -ArgumentList "`"$(Join-Path $repo 'scripts\desktop-dev-server.mjs')`"", '--port', $port -RedirectStandardOutput (Join-Path $work 'server.out') -RedirectStandardError (Join-Path $work 'server.err') -PassThru -WindowStyle Hidden
+$app = $null; $client = $null; $script:failed = 0
+
+function Wait-Until([scriptblock]$check, [string]$what, [int]$seconds = 25) {
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $deadline) { try { $value = & $check; if ($value) { return $value } } catch { }; Start-Sleep -Milliseconds 200 }
+  throw "Timed out waiting for: $what"
+}
+function Check([bool]$condition, [string]$name) { if ($condition) { Write-Output "ok   $name" } else { $script:failed++; Write-Output "FAIL $name" } }
+function Find([string]$id) { $script:root.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), $id)) }
+function Find-Text([string]$text) { $script:root.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $text)) }
+function Invoke-Control([string]$id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+$data = Join-Path $work 'data'
+function Service-Status {
+  $config = Get-Content (Join-Path $data 'bridge\bridge.json') -Raw | ConvertFrom-Json
+  Invoke-RestMethod "http://127.0.0.1:$bridgePort/status" -Headers @{ Authorization = 'Bearer ' + $config.token } -TimeoutSec 3
+}
+function As-User([string]$route, [string]$method = 'GET', $body) {
+  # Windows PowerShell ignores a Cookie header, so the cookie goes through a web session.
+  $web = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+  $web.Cookies.Add((New-Object Net.Cookie 'chufa_session', $dev.cookie, '/', '127.0.0.1'))
+  $headers = @{ Origin = $dev.base -replace '/agents$', '' }
+  $headers.Authorization = 'Bearer ' + (Invoke-RestMethod "$($dev.base)/api/auth/session" -WebSession $web).token
+  $more = if ($body) { @{ ContentType = 'application/json'; Body = ($body | ConvertTo-Json -Depth 6) } } else { @{} }
+  Invoke-RestMethod "$($dev.base)$route" -Method $method -Headers $headers -WebSession $web @more
+}
+$script:rpc = 0
+function Call-Tool([string]$name, $arguments) {
+  $script:rpc++
+  $client.StandardInput.WriteLine((@{ jsonrpc = '2.0'; id = $script:rpc; method = 'tools/call'; params = @{ name = $name; arguments = $arguments } } | ConvertTo-Json -Depth 8 -Compress))
+  $reply = $client.StandardOutput.ReadLine() | ConvertFrom-Json
+  if ($reply.error) { throw $reply.error.message }
+  if ($reply.result.isError) { throw $reply.result.content[0].text }
+  $reply.result.content[0].text | ConvertFrom-Json
+}
+
+try {
+  $dev = (Wait-Until { $text = Get-Content (Join-Path $work 'server.out') -TotalCount 1 -ErrorAction SilentlyContinue; if ($text -like '{*') { $text } } 'dev server' 40) | ConvertFrom-Json
+  $env:AGENTDESK_DATA = $data
+  New-Item -ItemType Directory -Force (Join-Path $data 'home\.codex') | Out-Null
+  [IO.File]::WriteAllText((Join-Path $data 'home\.codex\config.toml'), "model = `"keep`"`n")
+  $app = Start-Process $exe -ArgumentList '--base', $dev.base, '--dev-cookie', $dev.cookie, '--lang', 'en', '--theme', 'dark', '--bridge-port', $bridgePort -PassThru
+  $script:root = Wait-Until { $app.Refresh(); if ($app.MainWindowHandle -ne 0) { [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle) } } 'main window'
+
+  Wait-Until { (Find 'BridgeText').Current.Name -eq 'This computer is not paired' } 'unpaired state' | Out-Null
+  Check $true 'the app starts the service and reports that this computer is not paired'
+  $info = New-Object Diagnostics.ProcessStartInfo 'node', "`"$(Join-Path $repo 'mcp.mjs')`" stdio"
+  $info.UseShellExecute = $false; $info.CreateNoWindow = $true; $info.RedirectStandardInput = $true; $info.RedirectStandardOutput = $true; $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+  $info.EnvironmentVariables['AGENT_BRIDGE_DATA'] = Join-Path $data 'bridge'; $info.EnvironmentVariables['AGENT_BRIDGE_BASE'] = $dev.base
+  $client = [Diagnostics.Process]::Start($info)
+  $asked = Call-Tool 'sign_in' @{ agent_id = 'uia-agent'; authorization = 'Yes, sign in for me' }
+  Wait-Until { Find 'PairAllow' } 'agent sign-in dialog' | Out-Null
+  Check ([bool](Find-Text 'Yes, sign in for me')) 'the app shows which words the agent quoted'
+  Invoke-Control 'PairRefuse'
+  Wait-Until { -not (Find 'PairAllow') } 'dialog closed' | Out-Null
+  Check ((Call-Tool 'sign_in' @{ agent_id = 'uia-agent'; authorization = 'Yes, sign in for me' }).state -eq 'refused') 'a refusal reaches the agent'
+  $asked = Call-Tool 'sign_in' @{ agent_id = 'uia-agent-2'; authorization = 'Yes, go ahead' }
+  Wait-Until { Find 'PairAllow' } 'second sign-in dialog' | Out-Null
+  Invoke-Control 'PairAllow'
+  Check ((Call-Tool 'sign_in' @{ agent_id = 'uia-agent-2'; authorization = 'Yes, go ahead' }).signed_in) 'the user allows it once and the agent is signed in'
+  $client.StandardInput.Close(); [void]$client.WaitForExit(10000)
+  Wait-Until { (Find 'BridgeText').Current.Name -like 'Local service connected*' } 'connection' | Out-Null
+  Invoke-Control 'BridgeButton'
+  Wait-Until { (Find 'BridgeText').Current.Name -like 'Local service connected*' } 'paired connection' | Out-Null
+  Check $true 'the paired service connects'
+  $settings = Join-Path $data 'settings.json'
+  Check (-not (Test-Path $settings) -or -not (Select-String -Path $settings -Pattern 'device_' -Quiet)) 'the device credential is not in the app settings'
+
+  $device = (As-User '/api/devices').devices | Where-Object name -eq $env:COMPUTERNAME | Sort-Object createdAt | Select-Object -Last 1
+  $project = (As-User '/api/projects').projects | Where-Object { $_.repositories.Count -gt 0 } | Select-Object -First 1
+  As-User "/api/projects/$($project.id)/local-directories" 'PATCH' @{ deviceId = $device.id; baseRevision = $project.settingsRevision; entries = @(@{ id = 'this-repo'; path = $repo }) } | Out-Null
+  Wait-Until { (As-User "/api/projects/$($project.id)").workspaces.Count -eq 1 } 'workspace report' 60 | Out-Null
+  $workspace = (As-User "/api/projects/$($project.id)").workspaces[0]
+  Check ($workspace.head -eq (git -C $repo rev-parse HEAD) -and $workspace.online) 'the bound repository reaches the platform with its real commit'
+
+  $info = New-Object Diagnostics.ProcessStartInfo 'node', "`"$(Join-Path $repo 'mcp.mjs')`" stdio"
+  $info.UseShellExecute = $false; $info.CreateNoWindow = $true; $info.RedirectStandardInput = $true; $info.RedirectStandardOutput = $true; $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+  $info.EnvironmentVariables['AGENT_BRIDGE_DATA'] = Join-Path $data 'bridge'
+  $info.EnvironmentVariables['AGENT_BRIDGE_BASE'] = $dev.base
+  $client = [Diagnostics.Process]::Start($info)
+  $joined = Call-Tool 'register' @{ project = $project.id; agent_id = 'uia-agent'; task = 'UI check'; files = @('evidence/**'); runtime = 'claude' }
+  Check ($joined.status -eq 'working') 'an MCP client registers through stdio'
+  Wait-Until { Find-Text 'Claude uia-agent' } 'agent in dialog' | Out-Null
+  Check $true 'the app lists the connected agent by its client name'
+  Check ([bool](Find 'ReportTarget') -and -not (Service-Status).reports) 'problem reports are off until an agent is chosen'
+
+  Invoke-Control 'Connect-codex'
+  Wait-Until { -not (Find 'Connect-codex') } 'codex connected' | Out-Null
+  $toml = Get-Content (Join-Path $data 'home\.codex\config.toml') -Raw
+  Check ($toml -like 'model = "keep"*' -and $toml -match '\[mcp_servers\.agent-platform\]') 'one click connects Codex and keeps its other settings'
+
+  # The user's clipboard text is put back afterwards, also when the check fails.
+  $saved = Get-Clipboard -Raw
+  try {
+    Invoke-Control 'CopyMcp'
+    Wait-Until { Find-Text 'Copied.' } 'copy confirmation' | Out-Null
+    Check ((Get-Clipboard -Raw) -match 'mcpServers') 'copying the MCP settings succeeds without a false clipboard error'
+  }
+  finally { if ($saved) { Set-Clipboard -Value $saved } }
+
+  # The local-service dialog is open, so the request waits until it is closed.
+  $asked = Call-Tool 'create_project' @{ agent_id = 'uia-agent'; authorization = 'Create a project for me' }
+  Check ($asked.question.id -eq 'name') 'the agent is told to ask for the project name first'
+  $answers = @{ agent_id = 'uia-agent'; authorization = 'Create a project for me'; name = 'UIA project'; repository = 'none' }
+  Check ((Call-Tool 'create_project' $answers).state -eq 'pending') 'complete answers wait for the user'
+  [void](Add-Type -AssemblyName System.Windows.Forms)
+  $close = $script:root.FindAll([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'DialogClose'))
+  foreach ($button in $close) { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+  Wait-Until { Find 'RequestApprove' } 'project request dialog' | Out-Null
+  Check (-not ((As-User '/api/projects').projects | Where-Object name -eq 'UIA project')) 'nothing is created before the answer'
+  Invoke-Control 'RequestApprove'
+  Check ((Call-Tool 'create_project' $answers).state -eq 'created') 'the user confirms and the project is created'
+
+  $before = (Service-Status).pid
+  Stop-Process -Id $before -Force
+  $after = Wait-Until { $status = Service-Status; if ($status.pid -ne $before -and $status.connection.state -eq 'online') { $status } } 'service restart' 40
+  Check ($after.agents[0].agentId -eq 'uia-agent' -and $after.agents[0].status -eq 'working') 'a crashed service restarts and resumes the session with its claims'
+  try { Call-Tool 'update' @{ session = $joined.session; progress = 'After restart' } | Out-Null } catch { Start-Sleep 1 }
+  $again = Call-Tool 'update' @{ session = $joined.session; progress = 'After restart' }
+  Check ($again.status -eq 'working' -and -not $again.notice) 'the same MCP client continues without registering again'
+
+  $client.StandardInput.Close()
+  Check ($client.WaitForExit(10000)) 'closing the client ends its process'
+  Wait-Until { (Service-Status).agents.Count -eq 0 } 'session released' | Out-Null
+  Check $true 'a closed client releases its claims'
+  $service = (Service-Status).pid
+  Stop-Process -Id $app.Id -Force; $app.WaitForExit()
+  Wait-Until { -not (Get-Process -Id $service -ErrorAction SilentlyContinue) } 'service exit' | Out-Null
+  Check $true 'the service does not outlive the app'
+
+  foreach ($shot in @(@('bridge-dialog-zh', 'zh', 'dark', 'bridge'), @('bridge-dialog-en', 'en', 'light', 'bridge'), @('bridge-project-zh', 'zh', 'dark', ''))) {
+    $arguments = @('--base', $dev.base, '--dev-cookie', $dev.cookie, '--lang', $shot[1], '--theme', $shot[2], '--bridge-port', $bridgePort, '--screenshot-delay', 9000, '--screenshot', "`"$(Join-Path $work ($shot[0] + '.png'))`"")
+    if ($shot[3]) { $arguments += '--dialog', $shot[3] }
+    $run = Start-Process $exe -ArgumentList $arguments -PassThru
+    if (-not $run.WaitForExit(40000)) { Stop-Process -Id $run.Id -Force }
+    Check (Test-Path (Join-Path $work ($shot[0] + '.png'))) "screenshot $($shot[0])"
+  }
+}
+catch { $script:failed++; Write-Output "FAIL $($_.Exception.Message)"; Get-Content (Join-Path $data 'bridge\service.log') -Tail 15 -ErrorAction SilentlyContinue }
+finally {
+  if ($client -and -not $client.HasExited) { $client.Kill() }
+  if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+  Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+  Remove-Item Env:AGENTDESK_DATA -ErrorAction SilentlyContinue
+}
+if ($script:failed) { Write-Output "$($script:failed) check(s) failed"; exit 1 } else { Write-Output 'All checks passed' }

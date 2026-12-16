@@ -1,0 +1,18 @@
+{
+  "server/server.mjs": {
+    "before": "a80ba19e3f779874d836f055ee8c75c7fa14e10eef057552af3a0e74b4fda9c1",
+    "after": "f145d9ce67b0c34976a3b053567eeb61e706b5772b7b586a74a05dc7ff31d20d"
+  },
+  "server/store.mjs": {
+    "before": "66bdf1407e491e2885d3d4b550512882b80d2109dc11adceb9b3f6ecce76363b",
+    "after": "f1fcea0882125d49596a7b1c9e4a7d35856c581edb2f36f41ff77d73b5a73476"
+  },
+  "public/app.js": {
+    "before": "12914298d7b030bca8aac4a0c66e0cb8a00ba1a462ede643cc10776d076f6628",
+    "after": "a05ab00586ab8c19541501ee4320e3863aeb722a8d8ace503c4e3a0e52479eff"
+  },
+  "tests/identity.test.mjs": {
+    "before": "26be731fd675a52beb9b1682e8fd708cb733de007893772ecccddc015210f139",
+    "after": "e1603231ea019a235fe1ccc43f61d7fc24f9a4275447e5d8f90a4f06e478a6bb"
+  }
+}

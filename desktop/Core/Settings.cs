@@ -1,0 +1,44 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace AgentDesk.Core
+{
+    // Per-user preferences in %APPDATA%\AgentDesk\settings.json (no credentials are stored here).
+    public sealed class Settings
+    {
+        // AGENTDESK_DATA points tests at a temporary folder.
+        public static readonly string Folder = Environment.GetEnvironmentVariable("AGENTDESK_DATA") is var data && !string.IsNullOrEmpty(data) ? data : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AgentDesk");
+        static readonly string FilePath = Path.Combine(Folder, "settings.json");
+        public string Theme { get; set; } = "dark";
+        public string Language { get; set; } = "zh";
+        public bool LocalService { get; set; } = true;
+        public string BaseUrl { get; set; } = "https://chufa.wang/agents";
+
+        public static Settings Load()
+        {
+            var settings = new Settings();
+            try
+            {
+                var data = Json.Parse(File.ReadAllText(FilePath, Encoding.UTF8));
+                if (J.Str(data, "theme") is var theme && (theme == "dark" || theme == "light" || theme == "system")) settings.Theme = theme;
+                if (J.Str(data, "language") is var language && (language == "zh" || language == "ja" || language == "en")) settings.Language = language;
+                if (J.Get(data, "localService") is bool service) settings.LocalService = service;
+                if (J.Str(data, "baseUrl") is var url && Uri.TryCreate(url, UriKind.Absolute, out _)) settings.BaseUrl = url;
+            }
+            catch { /* Missing or unreadable preferences fall back to defaults. */ }
+            return settings;
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(FilePath, Json.Write(new Dictionary<string, object> { ["theme"] = Theme, ["language"] = Language, ["baseUrl"] = BaseUrl, ["localService"] = LocalService }), Encoding.UTF8);
+            }
+            catch { /* Preferences are a convenience; never block the app on them. */ }
+        }
+    }
+}

@@ -1,0 +1,96 @@
+# AgentDesk — native desktop client
+
+A native WPF client for the agent coordination platform with the same features and look as the web page.
+The web page stays the way to check progress from other devices.
+
+- **Stack:** WPF on the .NET Framework 4.8 that ships with Windows 10/11. Nothing to install on user machines.
+- **One source for the look and text:** `tools/export-assets.mjs` exports these on every build:
+  - colour tokens from `public/styles.css`;
+  - the lucide icons used by the page (`public/icons.js`), plus `tools/extra-icons.json`;
+  - the zh/ja/en catalog from `public/index.html`, plus desktop-only strings in `i18n.desktop.json`.
+- **Same API and behaviour as `public/app.js`:**
+  - a single-flight sync every 2 seconds;
+  - keyed list updates;
+  - the same error codes, drafts and conflict handling.
+- **Desktop extras:**
+  - tray icon with close-to-tray;
+  - start with Windows;
+  - tray alerts when a project turns yellow or red;
+  - one-click updates, using the Whale Soundboard updater flow.
+
+## Build
+
+Requires Visual Studio Build Tools (MSBuild) and Node.js. No targeting pack is needed.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bin\Release\AgentDesk.exe
+```
+
+## Develop against a local server
+
+`scripts/desktop-dev-server.mjs` runs the real server in online mode with:
+
+- a fake central identity;
+- temporary state;
+- synthetic projects, agents, notes and messages.
+
+It never touches production.
+
+```powershell
+node scripts\desktop-dev-server.mjs --port 48793     # prints {"base": …, "cookie": …}
+desktop\bin\Release\AgentDesk.exe --base http://127.0.0.1:48793/agents --dev-cookie <cookie>
+```
+
+Check options:
+
+- `--theme dark|light|system`
+- `--lang zh|ja|en`
+- `--tab agents|board|roadmap|rules|messages|events`
+- `--select-agent ID`
+- `--dialog settings|members|devices|dirs|delete|new|note|about|bridge`
+- `--bridge-port PORT` runs the local service in checks (needs `AGENTDESK_DATA`)
+- `--screenshot out.png` renders the window after the first sync, then exits.
+
+## Local service
+
+The app starts `mcp.mjs serve` and restarts it after a crash (`Core/BridgeHost.cs`). It holds the platform connection for
+all local agents, serves MCP, syncs Git workspaces and resumes sessions after a restart. See `docs/mcp.md`.
+
+Packages contain the service in `bridge\` with a signed Node.js runtime; development builds use the repository and the
+installed Node.js. `tests\bridge.uia.ps1` covers it end to end.
+
+## Sign-in
+
+The form sends the account and password to `/account/api/login` over HTTPS, the same request the chufa.wang account page makes, and the server verifies them. The app refuses to send a password over plain HTTP, except to a local dev server.
+
+- The password is never stored.
+- The returned `chufa_session` cookie is kept in `%APPDATA%\AgentDesk\session-*.bin`, encrypted for the Windows user with DPAPI, so restarts stay signed in.
+- Signing out revokes the session centrally and deletes the file.
+- Writes use the session's CSRF token, like the web page. No server change is needed.
+
+`tests\sign-in.uia.ps1` drives the real window through UI Automation against the dev server. It covers wrong password, rate limit, restart, sign-out, denied accounts and a damaged session file. Set `AGENTDESK_DATA` to use a temporary settings folder.
+
+## Release
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\Package.ps1 -Notes "What changed"
+```
+
+This writes two files to `desktop\dist\`:
+
+- `AgentDesk-<version>-Portable.zip`
+- `version.json` — `{version, downloadUrl, notes, sha256}`
+
+Upload both to `https://chufa.wang/downloads/agent-platform/` through the restricted publishing channel. The app:
+
+- only accepts packages from that folder;
+- verifies the SHA-256;
+- checks that `AgentDesk.exe` has the manifest version.
+
+`AgentDesk.Updater.exe` then swaps the program files after the app exits, rolling back on failure.
+
+To release a new version, bump `BuildInfo.Version` in `Properties/BuildInfo.cs`.
+
+## Not yet done
+
+- **Roadmap preview:** agent-authored HTML opens in the browser. Editing, history and assignment are native.

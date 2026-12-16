@@ -1,0 +1,362 @@
+{
+ "claude-haiku": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/claude/01_差分立绘/claude_haiku_立绘.png",
+  "sha256": "b38f9dcb047c9d2105bb4809a437171aee22d5590569f849f2a00595fa97678b"
+ },
+ "claude-sonnet": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/claude/01_差分立绘/claude_sonnet_立绘.png",
+  "sha256": "6f472f0b047555c7d500eb3cd7334bbac9a4e916cc2a05ceba05a636eccf52f1"
+ },
+ "claude-opus": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/claude/01_差分立绘/claude_opus_立绘.png",
+  "sha256": "4207adb18cc07c403ede1d7a0156b5ac74a88428425857953cf2dd912840dbd7"
+ },
+ "claude-fable": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/claude/01_差分立绘/claude_fable_立绘.png",
+  "sha256": "5d5b96f8cacec9e9f6b3b43bd91bca9d2a8f98f1b962a118a5c042ef288b1415"
+ },
+ "claude-mythos": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/claude/01_差分立绘/claude_mythos_立绘.png",
+  "sha256": "189abbc94ec88789f1da16618b4e9da3e7027aa87b6bf8fa87cf1fd2ae226aed"
+ },
+ "claude-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/claude/adult/zipzippipe-pixiv-148186519-p02.jpg",
+  "sha256": "6fb3d6568ccd23cea1437226947276ab052bcdd47d6b7d55d8b5ca148c779782"
+ },
+ "claude-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/claude/chibi/zipzippipe-BV1tE9XBbErS-17s.png",
+  "sha256": "331eb459d81c0a2f908fccaf8365f137a77098f81f1e145cca5413a1def07c55"
+ },
+ "gpt-luna": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/chatgpt/01_差分立绘/gpt_luna_立绘.png",
+  "sha256": "57741205a73309f8d14bbf6fa3b128bac2ec0303112e5e83121a73f83e07ec5a"
+ },
+ "gpt-terra": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/chatgpt/01_差分立绘/gpt_terra_立绘.png",
+  "sha256": "d586c7b0e6d90ac6ef39190e84b015b17586ca75b143c0ceb29b21c5921aee7f"
+ },
+ "gpt-sol": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/chatgpt/01_差分立绘/gpt_sol_立绘.png",
+  "sha256": "fd686a825491bc1c759378d7194dabe3c497c9243864b54d0360b5da4379358d"
+ },
+ "gpt-astra": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/chatgpt/01_差分立绘/gpt_astra_立绘.png",
+  "sha256": "bd9f06e3ba6db8c09d7477f8fea7b262c84459b7279a6b000017c687b4007c45"
+ },
+ "gpt-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/gpt/adult/zipzippipe-pixiv-148186519-p03.jpg",
+  "sha256": "c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157"
+ },
+ "gpt-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/gpt/chibi/zipzippipe-BV1tE9XBbErS-23s.png",
+  "sha256": "90606f78f5c8ee76c3547c0df2999ba145cdb50bef25e7fc6a8a6c3ecc4ee4d5"
+ },
+ "codex-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/codex/05_头像/codex 头像 a.png",
+  "sha256": "c0750b4aa030313c44f1d7bc34c42c560a690a2fef5c1df75e635ebcd4c66c86"
+ },
+ "codex-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/codex/04_Q版/codex Q版 a.png",
+  "sha256": "afb27e1c9fe59d8442d9e39cb87b6227ef579b4fd7cc96e04c8f898eebb2a8d6"
+ },
+ "gemini-gluon": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_gluon_立绘.png",
+  "sha256": "ecacb8b6893545dbd98b78ec8aa3eb74347dce1e553476fdf8296a2dddd517cb"
+ },
+ "gemini-helix": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_helix_立绘.png",
+  "sha256": "1e2df6e3833debfd5d2d86df8bf5d43a6361049e870bfc0f9e036034fe4b833e"
+ },
+ "gemini-hydrogen": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_hydrogen_立绘.png",
+  "sha256": "19846d689d07bb647abb05ed8a3cd53302ca8762bf52c1a9880b4bb7ef3fda50"
+ },
+ "gemini-neon": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_neon_立绘.png",
+  "sha256": "9aa2977fbe4acca996140797cb1659a078058e4cf2a862613513d7d91ed19403"
+ },
+ "gemini-argon": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_argon_立绘.png",
+  "sha256": "610ab4dcc67712987883099e91b9517ec7dc5ddfc0e89a8063d60ef5e72eadbd"
+ },
+ "gemini-carbon": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_carbon_立绘.png",
+  "sha256": "727330c7e746944467b4188177055fe07234e37f0449dbb981c413906c91d7a2"
+ },
+ "gemini-krypton": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_krypton_立绘.png",
+  "sha256": "b5412876efd812c6f84e9043e38a7e83cc1a96551fd0dd056d2c1196e16470dc"
+ },
+ "gemini-xenon": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/gemini/01_差分立绘/gemini_xenon_立绘.png",
+  "sha256": "40a7c941b5bdc2e884bbb3713b5b088de7a31aab832ec0f29f377ac099b69404"
+ },
+ "gemini-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/gemini/adult/zipzippipe-pixiv-148186519-p04.jpg",
+  "sha256": "1353cf80c62b1841f0b59671a693aef945a297c586c9ad32f1a36efc5e3e15ab"
+ },
+ "gemini-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/gemini/chibi/zipzippipe-BV1tE9XBbErS-11s.png",
+  "sha256": "d496c4edf07b964e18cce99b007c913237c9d44d1c8088fb84ea83e1972d1364"
+ },
+ "gemma-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/gemma/05_头像/gemma 头像 a.png",
+  "sha256": "fe145edb74705f5f6ef57a2743669d277347070c75f2ec4200626075cee81f85"
+ },
+ "gemma-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/gemma/04_Q版/gemma Q版 a.png",
+  "sha256": "2f3f6cfbb49b76d807cda5f9b6b4778fc18e1c21a14bbafe5ac7a200d670158f"
+ },
+ "deepseek-flash": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/deepseek/01_差分立绘/deepseek_flash_立绘.png",
+  "sha256": "f487e02e5fd954bc26e95e8a102d2003248093a8ed966776120b6d4c2f7c20c0"
+ },
+ "deepseek-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/deepseek/adult/zipzippipe-pixiv-148186519-p00.jpg",
+  "sha256": "73264faff3511347b1b9668d5d937cbb3f2402f8bb03cc158fc8a81bfc2d077c"
+ },
+ "deepseek-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/deepseek/chibi/zipzippipe-BV1tE9XBbErS-05s.png",
+  "sha256": "cbcd4b58b2115b8dbc7ece8271026841928be7ac594705693357ade8e8baacef"
+ },
+ "qwen-27b": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/qwen/01_差分立绘/qwen_27b_立绘.png",
+  "sha256": "eb9364c409e236cb08222bafde0cf69e199a45f2697209a3ddb38a9d9b1631e4"
+ },
+ "qwen-flash": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/qwen/01_差分立绘/qwen_flash_立绘.png",
+  "sha256": "1c9709c2d7de55ee140eeab49be4247a3e642abf4f96aaf30b5c1b30c3b502f4"
+ },
+ "qwen-plus": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/qwen/01_差分立绘/qwen_plus_立绘.png",
+  "sha256": "07bb935281efded4b1964f3b04bf62313c81e4cb65fe734e1261383ab705fd2f"
+ },
+ "qwen-max": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/qwen/01_差分立绘/qwen_max_立绘.png",
+  "sha256": "cf3f26c535ef51f555aafd746b19262ee4312a52f4970f4b1ba53ad8a599a221"
+ },
+ "qwen-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/qwen/adult/zipzippipe-pixiv-148186519-p12.jpg",
+  "sha256": "3dfe6fafc0531d1bf3fd0a72556c91d53253b377ac52355bb127e54020d55114"
+ },
+ "qwen-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/qwen/chibi/zipzippipe-BV1tE9XBbErS-53s.png",
+  "sha256": "4f59aee4d8d4fa341a40b68f33d9593708f7eecfcb19c96ad8aa44d9bb844cb9"
+ },
+ "glm-flash": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/glm/01_差分立绘/glm_flash_立绘.png",
+  "sha256": "ba82a95ca1eb9dec12d496cc79e16558343264d42bec3ddb07e6f18d37408e6e"
+ },
+ "glm-base": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/glm/01_差分立绘/glm_旗舰_立绘.png",
+  "sha256": "3fcfbebcdfd52e4dd42e24ebe3fef653d56a7bce5c3038f15386108fca23967c"
+ },
+ "glm-54": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/glm/01_差分立绘/glm_5_4_立绘.png",
+  "sha256": "9b87ac325abfaa26b3bdc60b082679d47a91e030b4d3b0309f034aa3574db945"
+ },
+ "glm-55": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/glm/01_差分立绘/glm_5_5_立绘.png",
+  "sha256": "a03570a649a11b20efcf6afed6d6bcc36d8a6fd45acd6629b20c578b732c93cc"
+ },
+ "glm-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/glm/chibi/zipzippipe-BV1tE9XBbErS-35s.png",
+  "sha256": "9088698d394f6a358be564300bb29d793c90ed328e91b51af56c453d0db3fea9"
+ },
+ "kimi-pro": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/kimi/01_差分立绘/kimi_k3_1_pro_立绘.png",
+  "sha256": "c70adb4ca6988ce7e1063fc738fa95a514876cf1165db41cd202d437cff28d89"
+ },
+ "kimi-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/kimi/adult/zipzippipe-pixiv-148186519-p05.jpg",
+  "sha256": "14eb96127c1c7233d3b649f946decdfd8eebb169da2b357b928dd301624186a7"
+ },
+ "kimi-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/kimi/chibi/zipzippipe-BV1tE9XBbErS-41s.png",
+  "sha256": "bc9d61f6365e97e679dda15c59b9c8d78193b19ef379f6e1efaaad743b6f84f3"
+ },
+ "doubao-lite": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/doubao/01_差分立绘/doubao_lite_立绘.png",
+  "sha256": "bca60f9aa98bc964d7beb6ec8d83bf73ad75a1f78eb817a70e6843c01ec97136"
+ },
+ "doubao-turbo": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/doubao/01_差分立绘/doubao_turbo_立绘.png",
+  "sha256": "38f89fd2262bea0df8f143c7aec98beb6a182f4024f33a47f1c55dd36a466071"
+ },
+ "doubao-pro": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/doubao/01_差分立绘/doubao_pro_立绘.png",
+  "sha256": "6fd834ed4b4f2ea5cac3c2b2a6d75889721a9254466f4e4f6cb9e819ff345ec0"
+ },
+ "doubao-evolving": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "衍生差分区/doubao/01_差分立绘/doubao_evolving_立绘.png",
+  "sha256": "9c33953569cea15844da53d07e9f627669117b81892e7c3bba33bdce891217c1"
+ },
+ "grok-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/grok/adult/zipzippipe-pixiv-148186519-p07.jpg",
+  "sha256": "a5a4b4c95f905034b64bf80237f1b859ade0e6e31cadf4db40f9642124e171bb"
+ },
+ "grok-chibi": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/grok/chibi/zipzippipe-BV1tE9XBbErS-29s.png",
+  "sha256": "2f311320ca878e084ae031b65fbb697d3eb296f4091050a71c33797b78f30235"
+ },
+ "mistral-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/mistral/adult/zipzippipe-pixiv-148186519-p09.jpg",
+  "sha256": "133844aca2cd82401125a2783207a902b6449f7c759b25905f3b0239cb775d80"
+ },
+ "llama-original": {
+  "repository": "shuaizenge/ai-girls",
+  "path": "characters/llama/adult/zipzippipe-pixiv-148186519-p13.jpg",
+  "sha256": "efe928d775e432353cd9067a54f4fe4cf5a5bf7a9dd3611b27fb9f2b3867a120"
+ },
+ "hermes-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/hermes/05_头像/hermes 头像 a.png",
+  "sha256": "9bfe3c714c10acff548404e762906407ea8acfc7a1182f6a8d94a1418c5e7ac8"
+ },
+ "hermes-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/hermes/04_Q版/hermes Q版 a.png",
+  "sha256": "181f2e157ec731ff404d31c5076061c41675334e96447f6c3945f4cb3be0500b"
+ },
+ "hunyuan-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/hunyuan/05_头像/hunyuan 头像 a.png",
+  "sha256": "857a79a0477387b82fd59c9b1d9749d2e3b65723c4929842c25d4b96706b0d68"
+ },
+ "hunyuan-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/hunyuan/04_Q版/hunyuan Q版 a.png",
+  "sha256": "c827f516513d17806239c145888957f49f6326e66a06c0c9f122d5b819814c7b"
+ },
+ "ling-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/ling/05_头像/ling 头像 a.png",
+  "sha256": "f6269d36214f09087d83b5f158a005962d7577c3f7f207924e2fb215aa880597"
+ },
+ "ling-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/ling/04_Q版/ling Q版 a.png",
+  "sha256": "05676eb44e4d04498b2dd47d0786a41663483c7af9a1afd73e85a3776424f9f1"
+ },
+ "longcat-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/longcat/05_头像/头像a.png",
+  "sha256": "0bdd27887ed71857de89c45c591d8b88595c8200dc674afdfb2f32c92c3d30e8"
+ },
+ "longcat-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/longcat/04_Q版/Q版a.png",
+  "sha256": "27e6918ffcfec0e8551ca12c883c04756c3fddc506d425528408c39de996cd43"
+ },
+ "mai-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/mai/05_头像/mai 头像 a.png",
+  "sha256": "43c32bac0404f64ec722aa7f24741e8bc26809e9534e352e2ca0c6cbae98e978"
+ },
+ "mai-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/mai/04_Q版/mai Q版 a.png",
+  "sha256": "ce737714e7ac3690bd673c5f7c1dbf8411d0f25e8e4c0e0bce3efd110cdaf00a"
+ },
+ "mimo-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/mimo/05_头像/mimo 头像 a.png",
+  "sha256": "4354970fb4bc15c4428d1a96317b86469b9772d308e38847589f938475fc52d6"
+ },
+ "mimo-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/mimo/04_Q版/mimo Q版 a.png",
+  "sha256": "73ad18bcc3c0f9ebd937693112873e7474836322675f1b20830df8e019469b42"
+ },
+ "minimax-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/minimax/05_头像/minimax 头像 a.png",
+  "sha256": "e6ae5a71966645e4ec53540979ffc2c32f3fa35458c8bf3a2fca003400e0af36"
+ },
+ "minimax-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/minimax/04_Q版/minimax Q版 a.png",
+  "sha256": "9793a8ad695cc9b3a54b4dda7db7bdf6f25b35b1f56c4fb93fb45140d84bab26"
+ },
+ "moss-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/moss/05_头像/moss 头像 a.png",
+  "sha256": "fc4a7a0560eb8e49569ea60ed1880dab7a9938b9973c62e60bf4ac2a707584c0"
+ },
+ "moss-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/moss/04_Q版/moss Q版 a.png",
+  "sha256": "6605b2323b26f32240325ca0b345496fc20ae9a585feb07bb087d73021eaa4c3"
+ },
+ "muse-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/muse/05_头像/muse 头像 a.png",
+  "sha256": "a77a750ea88327ca9ca2bc094a86f3309ffad0ad5a81918b5a3a64cac3f3092b"
+ },
+ "muse-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/muse/04_Q版/muse Q版 a.png",
+  "sha256": "d25e1b113f63e84b39f9dc7406c3f657fe75f6680ed04fa0a7dcb38f2bbc1e56"
+ },
+ "nemotron-portrait": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/nemotron/05_头像/nemotron 头像 a.png",
+  "sha256": "6fd75774ff9456659a77f193580cfdfff6c4d597ffc39268a13407cf92f7a3d1"
+ },
+ "nemotron-chibi": {
+  "repository": "fuzhu-ai-chan/ai-chan-designs",
+  "path": "角色/nemotron/04_Q版/nemotron Q版 a.png",
+  "sha256": "7f510fe64051793399f9c8c27e4b44d0ebbf65cdb9843870edf1b0be277926e7"
+ }
+}

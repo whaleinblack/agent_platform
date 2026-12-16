@@ -1,0 +1,122 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm} from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
+import {Coordinator} from '../lib/coordinator.mjs';import {OnlineAccess} from '../lib/online-access.mjs';import {createHttpServer} from '../lib/http-server.mjs';
+async function fixture(t){
+ const dir=await mkdtemp(path.join(os.tmpdir(),'online-platform-'));const c=await new Coordinator(dir,{metadataOnly:true}).init();
+ const users=new Map([['preview',{id:'usr_preview',username:'preview',role:'admin'}],['bob',{id:'usr_bob',username:'bob',role:'admin'}],['viewer',{id:'usr_viewer',username:'viewer',role:'member'}]]),disabled=new Set();
+ const identity={async session(cookie){const name=[...users.keys()].find(n=>cookie==='chufa_session='+n[0].repeat(43));return name&&!disabled.has(name)?{user:users.get(name),sessionId:'sess_'+name}:null;},async lookupUser(query){return [...users.values()].find(u=>(query.id?u.id===query.id:u.username===query.username)&&!disabled.has(u.username))||null;}};
+ const inviteLookups=[];identity.lookupInvitee=async function(query){inviteLookups.push(query);const user=await this.lookupUser(query);if(!user)throw Object.assign(Error('Account not found.'),{status:404,details:{code:'USER_NOT_FOUND'}});return user;};
+ const online=new OnlineAccess(c,{identity,origin:'https://chufa.wang'}),server=createHttpServer(c,path.resolve('public'),{port:0,online});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://localhost:'+server.address().port+'/agents';
+ t.after(async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await rm(dir,{recursive:true,force:true});});
+ const tokens=new Map();const cookie=name=>'chufa_session='+name[0].repeat(43);
+ async function call(route,{user,token,method='GET',body,origin='https://chufa.wang',headers={}}={}){const response=await fetch(base+route,{method,headers:{...(user?{Cookie:cookie(user)}:{}),...((token||tokens.get(user))?{Authorization:'Bearer '+(token||tokens.get(user))}:{}),...(body===undefined?{}:{'Content-Type':'application/json',Origin:origin}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'manual'});let data;try{data=await response.json();}catch{data=null;}return {response,status:response.status,data};}
+ for(const user of users.keys()){const r=await call('/api/auth/session',{user});assert.equal(r.data.authenticated,true);tokens.set(user,r.data.token);}
+ const create=async(user,name='Private')=>{const r=await call('/api/projects',{user,method:'POST',body:{name,root:'I:\\unavailable\\repo',installPolicy:true}});assert.equal(r.status,201,JSON.stringify(r.data));return r.data.project;};
+ return {c,online,call,create,tokens,cookie,base,users,disabled,identity,inviteLookups};
+}
+test('online shell and sign-in are public, project list is private and owner bootstrap never escapes',async t=>{
+ const f=await fixture(t);assert.equal((await f.call('/')).status,200);assert.equal((await f.call('/api/auth/session')).data.authenticated,false);
+ assert.equal((await f.call('/api/projects')).status,401);assert.equal((await f.call('/api/bootstrap',{token:f.c.ownerToken})).status,401);
+ assert.equal((await f.call('/api/owner/ticket',{user:'preview',method:'POST',body:{}})).status,403);
+ const p=await f.create('preview');assert.equal(p.ownerUserId,'usr_preview');assert.equal(p.ownerUsername,'preview');assert.equal(p.filesystemMode,'metadata');assert.equal(p.role,'owner');
+ assert.equal((await f.call('/api/projects',{user:'preview'})).data.projects.length,1);assert.equal((await f.call('/api/projects',{user:'bob'})).data.projects.length,0);
+ assert.equal((await f.call('/api/projects/'+p.id,{user:'bob',headers:{'X-Identity-User':'preview'}})).status,404);
+ const boot=await f.call('/api/bootstrap',{user:'preview'});assert.notEqual(boot.data.token,f.c.ownerToken);assert.equal(boot.data.user.username,'preview');
+ assert.equal((await f.call('/api/projects',{user:'preview',method:'POST',body:{name:'Bad'},origin:'https://evil.invalid'})).status,403);
+ assert.equal((await f.call('/api/projects',{user:'preview',token:'csrf_wrong',method:'POST',body:{name:'Bad'}})).status,403);
+});
+test('project roles and membership revisions protect private data, owner and mutations',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),route='/api/projects/'+p.id;
+ let r=await f.call(route+'/members',{user:'preview',method:'POST',body:{username:'bob',role:'viewer',baseRevision:0}});assert.equal(r.status,200);assert.equal(r.data.revision,1);
+ assert.equal((await f.call(route,{user:'bob'})).data.project.role,'viewer');assert.equal((await f.call(route+'/notes',{user:'bob',method:'POST',body:{title:'No',text:'No'}})).status,403);
+ assert.equal((await f.call(route,{user:'bob',method:'PATCH',body:{baseRevision:0,name:'No'}})).status,403);
+ assert.equal((await f.call(route+'/delete',{user:'bob',method:'POST',body:{baseRevision:0}})).status,403);
+ assert.equal((await f.call(route+'/members',{user:'preview',method:'POST',body:{username:'viewer',role:'editor',baseRevision:0}})).status,409);
+ r=await f.call(route+'/members/usr_bob',{user:'preview',method:'PATCH',body:{role:'editor',baseRevision:1}});assert.equal(r.status,200);
+ assert.equal((await f.call(route+'/notes',{user:'bob',method:'POST',body:{title:'Work',text:'Done'}})).status,201);
+ assert.equal((await f.call(route+'/members/usr_preview/remove',{user:'bob',method:'POST',body:{baseRevision:2}})).status,403);
+ r=await f.call(route+'/members/usr_bob',{user:'preview',method:'PATCH',body:{role:'admin',baseRevision:2}});assert.equal(r.status,200);
+ assert.equal((await f.call(route,{user:'bob',method:'PATCH',body:{baseRevision:0,name:'Admin update'}})).status,200);
+ assert.equal((await f.call(route+'/delete',{user:'bob',method:'POST',body:{baseRevision:1}})).status,403);
+ assert.equal((await f.call(route+'/members/usr_preview/remove',{user:'bob',method:'POST',body:{baseRevision:3}})).data.code,'PROTECTED_OWNER');
+ assert.equal((await f.call(route+'/members',{user:'preview',method:'POST',body:{username:'unknown',role:'viewer',baseRevision:3}})).status,404);
+});
+test('online agent registration is explicit, single-use and cannot cross projects or manage users',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),other=await f.create('preview','Other'),route='/api/projects/'+p.id;
+ assert.equal((await f.call('/api/agents/join',{method:'POST',body:{projectId:p.id,agentId:'rogue',task:'No',files:[],_issuedByUserId:'usr_preview'}})).status,401);
+ const issued=await f.call(route+'/agent-access',{user:'preview',method:'POST',body:{}});assert.equal(issued.status,200);const registrationToken=issued.data.registration.token;
+ const joined=await f.call('/api/agents/join',{method:'POST',body:{projectId:p.id,agentId:'agent',task:'Work',files:['src/A.mjs'],registrationToken}});assert.equal(joined.status,201,JSON.stringify(joined.data));const a=joined.data.session;assert.equal(a.issuedByUserId,'usr_preview');assert.deepEqual(a.claimedFiles,['src/a.mjs']);
+ assert.equal((await f.call('/api/agents/join',{method:'POST',body:{projectId:p.id,agentId:'reuse',task:'No',files:[],registrationToken}})).status,401);
+ assert.deepEqual((await f.call('/api/projects',{token:a.token})).data.projects.map(x=>x.id),[p.id]);assert.equal((await f.call('/api/projects/'+other.id,{token:a.token})).status,403);
+ assert.equal((await f.call(route,{token:a.token,method:'PATCH',body:{baseRevision:0,name:'No'}})).status,403);
+ assert.equal((await f.call(route+'/members',{token:a.token,method:'POST',body:{username:'bob',role:'admin',baseRevision:0}})).status,403);
+ assert.equal((await f.call('/api/sessions/'+a.id+'/heartbeat',{token:a.token,method:'POST',body:{state:'working'}})).status,200);
+});
+test('removal revokes active agent access and wakes long polls without leaking later events',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),route='/api/projects/'+p.id;
+ await f.call(route+'/members',{user:'preview',method:'POST',body:{username:'bob',role:'editor',baseRevision:0}});
+ const registrationToken=(await f.call(route+'/agent-access',{user:'bob',method:'POST',body:{}})).data.registration.token;
+ const a=(await f.call('/api/agents/join',{method:'POST',body:{projectId:p.id,agentId:'bob-agent',task:'Work',files:[],registrationToken}})).data.session;
+ const pending=f.call('/api/sessions/'+a.id+'/events?after='+f.c.state.sequence+'&wait=5000',{token:a.token});
+ await new Promise(r=>setTimeout(r,30));const removed=await f.call(route+'/members/usr_bob/remove',{user:'preview',method:'POST',body:{baseRevision:1}});assert.equal(removed.status,200,JSON.stringify(removed.data));
+ assert.equal(f.c.session(a.id).status,'cancelled');assert.equal((await pending).status,404);assert.equal((await f.call(route,{user:'bob'})).status,404);
+ assert.equal((await f.call('/api/sessions/'+a.id+'/heartbeat',{token:a.token,method:'POST',body:{state:'working'}})).status,404);
+});
+test('online rules stay role-scoped, local paths cannot access server files and iframe requires membership',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),route='/api/projects/'+p.id;
+ await f.call(route+'/members',{user:'preview',method:'POST',body:{username:'bob',role:'viewer',baseRevision:0}});
+ let r=await f.call(route+'/rules',{user:'preview'});assert.equal(r.status,200);assert.equal(r.data.rules.local.available,false);assert.equal(r.data.rules.permissions.editLocal,false);
+ assert.equal((await f.call(route+'/rules',{user:'preview',method:'PATCH',body:{scope:'project',baseRevision:0,text:'Shared'}})).status,200);
+ assert.equal((await f.call(route+'/rules',{user:'bob',method:'PATCH',body:{scope:'project',baseRevision:1,text:'No'}})).status,403);
+ r=await f.call(route+'/rules',{user:'bob'});const rules=r.data.rules;
+ const confirmed=await f.call(route+'/rules/confirm',{user:'bob',method:'POST',body:{revisions:{project:rules.project.revision,local:rules.local.revision,platform:rules.platform.revision}}});assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));assert.equal(confirmed.data.rules.confirmation.confirmedBy,'usr_bob');
+ assert.equal((await f.call(route+'/rules',{user:'preview',method:'PATCH',body:{scope:'local',baseRevision:rules.local.revision,text:'Never'}})).status,403);
+ assert.equal((await f.call(route+'/roadmap',{user:'bob',method:'PATCH',body:{baseRevision:0,html:'No'}})).status,403);
+ assert.equal((await f.call(route+'/roadmap/render')).status,401);assert.equal((await f.call(route+'/roadmap/render',{user:'bob'})).status,200);
+});
+
+test('a previously authorized queued writer cannot mutate after membership removal',async t=>{
+ const f=await fixture(t),p=await f.create('preview');await f.call('/api/projects/'+p.id+'/members',{user:'preview',method:'POST',body:{username:'bob',role:'admin',baseRevision:0}});
+ const token='trusted-test-actor';f.c.requestActors.set(token,{userId:'usr_bob',username:'bob'});
+ let release,started;const entered=new Promise(r=>started=r);const gate=new Promise(r=>release=r);const blocking=f.c.mutate(async()=>{started();await gate;});await entered;
+ const removal=f.online.editMember(p.id,{userId:'usr_preview',username:'preview'},{baseRevision:1},'usr_bob',{remove:true});
+ const note=f.c.postNote(p.id,{title:'Stale',text:'Must not be saved'},token);const settings=f.c.updateProject(p.id,{baseRevision:0,name:'Must not change'},token);
+ const outcomes=Promise.allSettled([note,settings]);release();await blocking;await removal;assert.deepEqual((await outcomes).map(r=>r.status),['rejected','rejected']);assert.equal(f.c.state.notes.length,0);assert.equal(f.c.project(p.id).name,'Private');
+});
+test('HTTPS CLI registration requires explicit target allowlist and matching private file',async t=>{
+ const f=await fixture(t),p=await f.create('preview');const {CoordinatorClient,CredentialStore,normalizeBaseUrl}=await import('../lib/client.mjs');const {main}=await import('../cli.mjs');const {writeFile}=await import('node:fs/promises');
+ const previous=process.env.AGENT_COORD_REMOTE_BASES;t.after(()=>{if(previous===undefined)delete process.env.AGENT_COORD_REMOTE_BASES;else process.env.AGENT_COORD_REMOTE_BASES=previous;});delete process.env.AGENT_COORD_REMOTE_BASES;assert.throws(()=>normalizeBaseUrl('https://chufa.wang/agents'));process.env.AGENT_COORD_REMOTE_BASES='https://chufa.wang/agents';assert.equal(normalizeBaseUrl('https://chufa.wang/agents/'),'https://chufa.wang/agents');assert.throws(()=>normalizeBaseUrl('https://other.invalid/agents'));
+ const registration=(await f.call('/api/projects/'+p.id+'/agent-access',{user:'preview',method:'POST',body:{}})).data.registration;
+ const dir=await mkdtemp(path.join(os.tmpdir(),'online-cli-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=path.join(dir,'registration.json');await writeFile(file,JSON.stringify(registration));let output='',errors='';const store=new CredentialStore(path.join(dir,'clients'));
+ const code=await main(['join','--base','https://chufa.wang/agents','--project',p.id,'--agent','cli-agent','--task','Online work','--registration-file',file],{store,fetchImpl:(url,opts)=>fetch(url.replace('https://chufa.wang/agents',f.base),opts),stdout:{write:s=>output+=s},stderr:{write:s=>errors+=s}});assert.equal(code,0,errors);assert.ok(!output.includes(registration.token));assert.equal(f.c.state.sessions.at(-1).agentId,'cli-agent');
+});
+
+test('member eligibility cannot enumerate accounts before project management authorization',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),route='/api/projects/'+p.id+'/members';
+ await f.call(route,{user:'preview',method:'POST',body:{username:'bob',role:'editor',baseRevision:0}});f.inviteLookups.length=0;
+ for(const [user,status,code] of [[undefined,401,'AUTH_REQUIRED'],['bob',403,'PROJECT_PERMISSION_REQUIRED'],['viewer',404,undefined]]){
+  const r=await f.call(route,{user,method:'POST',body:{username:'unknown-fixture',role:'viewer',baseRevision:1}});assert.equal(r.status,status);if(code)assert.equal(r.data.code,code);
+ }
+ assert.equal((await f.call('/api/projects/missing/members',{user:'preview',method:'POST',body:{username:'unknown-fixture',role:'viewer',baseRevision:0}})).status,404);
+ assert.equal(f.inviteLookups.length,0,'No target lookup or account reason leaks to non-managers');
+});
+test('member eligibility reasons preserve revisions and distinguish duplicate membership from stale writes',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),route='/api/projects/'+p.id+'/members',original=f.identity.lookupInvitee;
+ for(const [code,status] of [['USER_NOT_FOUND',404],['APP_ACCESS_REQUIRED',403],['ACCOUNT_DISABLED',403],['PASSWORD_CHANGE_REQUIRED',403],['IDENTITY_UNAVAILABLE',503]]){
+  f.identity.lookupInvitee=async()=>{throw Object.assign(Error('Fixture eligibility rejection'),{status,details:{code}});};
+  const r=await f.call(route,{user:'preview',method:'POST',body:{username:'fixture-target',role:'editor',baseRevision:0}});assert.equal(r.status,status);assert.equal(r.data.code,code);assert.equal(f.c.project(p.id).membershipRevision,0);assert.deepEqual(f.c.project(p.id).members,[]);
+ }
+ f.identity.lookupInvitee=original;
+ assert.equal((await f.call(route,{user:'preview',method:'POST',body:{username:'bob',role:'viewer',baseRevision:0}})).status,200);
+ assert.equal((await f.call(route,{user:'preview',method:'POST',body:{username:'bob',role:'viewer',baseRevision:1}})).data.code,'MEMBER_EXISTS');
+ assert.equal((await f.call(route,{user:'preview',method:'POST',body:{username:'viewer',role:'viewer',baseRevision:0}})).data.code,'MEMBERSHIP_CONFLICT');
+});
+
+test('temporary identity-client failure blocks access without cancelling authorized agent work',async t=>{
+ const f=await fixture(t),p=await f.create('preview'),route='/api/projects/'+p.id;
+ const registrationToken=(await f.call(route+'/agent-access',{user:'preview',method:'POST',body:{}})).data.registration.token;
+ const a=(await f.call('/api/agents/join',{method:'POST',body:{projectId:p.id,agentId:'fixture-agent',task:'Fixture work',files:[],registrationToken}})).data.session;
+ const lookup=f.identity.lookupUser;f.identity.lookupUser=async()=>{throw Object.assign(Error('Verification unavailable'),{status:503,details:{code:'IDENTITY_UNAVAILABLE'}});};
+ const heartbeat='/api/sessions/'+a.id+'/heartbeat',r=await f.call(heartbeat,{token:a.token,method:'POST',body:{state:'working'}});
+ assert.equal(r.status,503);assert.equal(r.data.code,'IDENTITY_UNAVAILABLE');assert.equal(f.c.session(a.id).status,'working');
+ f.identity.lookupUser=lookup;assert.equal((await f.call(heartbeat,{token:a.token,method:'POST',body:{state:'working'}})).status,200);
+});

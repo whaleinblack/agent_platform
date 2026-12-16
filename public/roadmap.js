@@ -3,7 +3,9 @@
   window.AgentRoadmap={create(api){
     const host=document.getElementById('panel-roadmap');
     host.innerHTML='<div class="roadmap-toolbar"><div class="roadmap-views"><button type="button" data-roadmap-view="preview" aria-pressed="true"></button><button type="button" data-roadmap-view="code" aria-pressed="false"></button></div><button type="button" id="roadmap-reload" class="secondary-button"></button></div><div class="roadmap-assignment"><label><span id="roadmap-editor-label"></span><input id="roadmap-editor" list="roadmap-agents" maxlength="120" autocomplete="off"></label><datalist id="roadmap-agents"></datalist><button type="button" id="roadmap-assign" class="secondary-button"></button></div><p id="roadmap-meta" class="roadmap-meta"></p><p id="roadmap-feedback" role="status" aria-live="polite"></p><div id="roadmap-preview"><p id="roadmap-empty" class="empty-state"></p><iframe id="roadmap-frame" title="Project roadmap" sandbox="" referrerpolicy="no-referrer" hidden></iframe></div><div id="roadmap-code" hidden><label id="roadmap-hint" for="roadmap-html"></label><textarea id="roadmap-html" spellcheck="false"></textarea><div class="roadmap-toolbar"><select id="roadmap-history"></select><button type="button" id="roadmap-save" class="primary-button"></button></div></div>';
-    const $=id=>document.getElementById(id),drafts=new Map();let project='',lang='zh',token=false,view='preview',pending=false,stamp='',loading='',agentKey='';
+    const $=id=>document.getElementById(id),drafts=new Map();let project='',lang='zh',token=false,view='preview',pending=false,stamp='',loading='',agentKey='',rights={edit:true,manage:true};
+    // Online pages live under a base path; local pages have none.
+    const base=(document.documentElement.dataset.basePath||'').replace(/\/+$/,'');
     const t=k=>words[k]?.[{zh:0,ja:1,en:2}[lang]??0]||k;
     const current=()=>drafts.get(project),show=message=>{$('roadmap-feedback').textContent=message;};
     function views(){for(const b of host.querySelectorAll('[data-roadmap-view]'))b.setAttribute('aria-pressed',String(b.dataset.roadmapView===view));$('roadmap-preview').hidden=view!=='preview';$('roadmap-code').hidden=view!=='code';}
@@ -11,14 +13,14 @@
       host.querySelector('[data-roadmap-view="preview"]').textContent=t('preview');host.querySelector('[data-roadmap-view="code"]').textContent=t('code');
       for(const [id,key]of [['roadmap-editor-label','editor'],['roadmap-assign','assign'],['roadmap-save','save'],['roadmap-reload','reload'],['roadmap-empty','empty'],['roadmap-hint','hint']])$(id).textContent=t(key);
       $('roadmap-editor').placeholder=t('unassigned');$('roadmap-history').setAttribute('aria-label',t('history'));$('roadmap-frame').title=t('preview');
-      const d=current();$('roadmap-save').disabled=pending||!token||!d?.dirty;$('roadmap-assign').disabled=pending||!token||!d||!!d.dirty;$('roadmap-reload').disabled=pending||!token;
-      $('roadmap-html').disabled=pending||!token||!d;$('roadmap-editor').disabled=pending||!token||!d;
+      const d=current();$('roadmap-save').disabled=pending||!token||!d?.dirty||!rights.edit;$('roadmap-assign').disabled=pending||!token||!d||!!d.dirty||!rights.manage;$('roadmap-reload').disabled=pending||!token;
+      $('roadmap-html').disabled=pending||!token||!d||!rights.edit;$('roadmap-editor').disabled=pending||!token||!d||!rights.manage;
       views();if(!d||!token)return;
       $('roadmap-meta').textContent=`${t('revision')} ${d.data.revision} · ${d.data.editorAgentId||t('unassigned')}${d.data.updatedAt?' · '+new Date(d.data.updatedAt).toLocaleString({zh:'zh-CN',ja:'ja-JP',en:'en-US'}[lang])+' · '+d.data.updatedBy:''}`;
       const theme=window.AgentCoordinatorTheme?.resolved==='dark'?'dark':'light';
       const key=project+':'+d.data.revision+':'+theme;
       $('roadmap-empty').hidden=!!d.data.html;$('roadmap-frame').hidden=!d.data.html;
-      if(stamp!==key){$('roadmap-frame').src=d.data.html?`/api/projects/${encodeURIComponent(project)}/roadmap/render?v=${d.data.revision}&theme=${theme}`:'about:blank';stamp=key;}
+      if(stamp!==key){$('roadmap-frame').src=d.data.html?`${base}/api/projects/${encodeURIComponent(project)}/roadmap/render?v=${d.data.revision}&theme=${theme}`:'about:blank';stamp=key;}
       if($('roadmap-history').dataset.key!==key+lang){$('roadmap-history').replaceChildren(new Option(t('history'),''),...[...(d.data.history||[])].reverse().map(v=>new Option(`${t('revision')} ${v.revision} · ${v.updatedBy}`,String(v.revision))));$('roadmap-history').dataset.key=key+lang;}
     }
     function accept(id,data){
@@ -44,8 +46,8 @@
     $('roadmap-save').onclick=()=>void save();$('roadmap-assign').onclick=()=>void save(true);$('roadmap-reload').onclick=()=>void load(true);
     $('roadmap-history').onchange=()=>{const d=current(),old=d?.data.history.find(v=>String(v.revision)===$('roadmap-history').value);if(old){d.html=old.html;d.dirty=true;$('roadmap-html').value=d.html;view='code';show(t('dirty'));paint();}};
     window.addEventListener('agent-coordinator-themechange',paint);
-    return {render(id,snapshot,authorized,language,visible){
-      lang=language;token=!!authorized;
+    return {render(id,snapshot,authorized,language,visible,access){
+      lang=language;token=!!authorized;rights={edit:access?.edit!==false,manage:access?.manage!==false};
       if(project!==id){project=id;loading='';stamp='';const d=current();$('roadmap-html').value=d?.html||'';$('roadmap-editor').value=d?.data.editorAgentId||'';$('roadmap-frame').src='about:blank';$('roadmap-frame').hidden=true;$('roadmap-empty').hidden=false;$('roadmap-meta').textContent='';show('');}
       if(!token){$('roadmap-frame').src='about:blank';stamp='';paint();return;}
       const names=[...new Set((snapshot?.agents||[]).map(a=>a.agentId))].sort();if(names.join('|')!==agentKey){agentKey=names.join('|');$('roadmap-agents').replaceChildren(...names.map(n=>new Option(n,n)));}
