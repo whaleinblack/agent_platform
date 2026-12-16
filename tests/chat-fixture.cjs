@@ -3,11 +3,11 @@
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 // The last agent has declared no model.
 const MODELS=['gpt-6-3-astra','gpt-6-luna','claude-opus-5-5-20260901','Gemini 4 Flash'];
-async function chatFixture(){
+async function chatFixture({downloads=false}={}){
  const {Coordinator}=await import('../lib/coordinator.mjs'),{OnlineAccess}=await import('../lib/online-access.mjs'),{createHttpServer}=await import('../lib/http-server.mjs');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'chat-web-')),c=await new Coordinator(dir,{metadataOnly:true}).init(),user={id:'u1',username:'ann'},cookie='a'.repeat(43);
  const identity={async session(h){return /chufa_session=a{43}/.test(h||'')?{user,sessionId:'s1'}:null;},async lookupUser(){return user;},async lookupInvitee(){return user;}};
- const online=new OnlineAccess(c,{identity,origin:'http://localhost:1'}),server=createHttpServer(c,path.resolve(__dirname,'../public'),{port:0,online});
+ const online=new OnlineAccess(c,{identity,origin:'http://localhost:1'}),server=createHttpServer(c,path.resolve(__dirname,'../public'),{port:0,online,downloads:downloads?dir:null});if(downloads){await fs.writeFile(path.join(dir,'version.json'),'{"version":"1.2.3"}');await fs.writeFile(path.join(dir,'AgentDesk-1.2.3-Portable.zip'),'package');}
  do{if(server.listening)await new Promise(r=>server.close(r));await new Promise(r=>server.listen(0,'127.0.0.1',r));}while(server.address().port<11000);
  const origin='http://127.0.0.1:'+server.address().port;online.origin=origin;const start=Date.now()-26*3600000,at=minutes=>new Date(start+minutes*60000).toISOString();
  const ids={codex1:'01a27bac-4542-7e70-babf-d4ac2d58a401',codex2:'01a27bac-4542-7e70-babf-d4ac2d58b402',claude:'9f000000-0000-4000-8000-00000000c924',google:'3b000000-0000-4000-8000-0000000001a7',deep:'session-7d31a0c2-aaaa-4bbb-8ccc-0123456789ab'};

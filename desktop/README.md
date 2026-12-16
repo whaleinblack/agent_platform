@@ -81,7 +81,8 @@ This writes two files to `desktop\dist\`:
 - `AgentDesk-<version>-Portable.zip`
 - `version.json` — `{version, downloadUrl, notes, sha256}`
 
-Upload both to `https://chufa.wang/downloads/agent-platform/` through the restricted publishing channel. The app:
+`deploy/publish-client.py` puts both into `https://chufa.wang/agents/downloads/`; the web page shows the download button
+once they are there. `LET_AI_README.md` in the package tells an AI assistant how to set everything up. The app:
 
 - only accepts packages from that folder;
 - verifies the SHA-256;

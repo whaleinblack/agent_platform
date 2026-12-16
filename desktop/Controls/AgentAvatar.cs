@@ -74,7 +74,8 @@ namespace AgentDesk.Controls
                 context.PushClip(new EllipseGeometry(center, radius, radius));
                 context.DrawImage(picture, new Rect(center.X - radius, center.Y - radius, Size, Size));
                 context.Pop();
-                if (Who.Ring > 0 && TryFindResource(new[] { "B.Orange", "B.Mint", "B.Blue", "B.Danger" }[Who.Ring - 1]) is Brush ring) context.DrawEllipse(null, new Pen(ring, Math.Max(1.5, Size / 18)), center, radius, radius);
+                if (Who.Frame != "") Frame(context, center, radius);
+                else if (Who.Ring > 0 && TryFindResource(new[] { "B.Orange", "B.Mint", "B.Blue", "B.Danger" }[Who.Ring - 1]) is Brush ring) context.DrawEllipse(null, new Pen(ring, Math.Max(1.5, Size / 18)), center, radius, radius);
                 return;
             }
             var kind = Identities.Kinds.ContainsKey(Who.Kind) ? Who.Kind : "other";
@@ -83,6 +84,13 @@ namespace AgentDesk.Controls
             context.PushTransform(new MatrixTransform(scale, 0, 0, scale, center.X - 12 * scale, center.Y - 12 * scale));
             context.DrawGeometry(Brushes.White, null, Glyph(kind));
             context.Pop();
+            if (Who.Frame != "") Frame(context, center, radius);
+        }
+        // Drawn over the edge, so the avatar keeps its place in every layout.
+        void Frame(DrawingContext context, Point center, double radius)
+        {
+            var width = Math.Max(2, Size / 12);
+            context.DrawEllipse(null, new Pen(Fill(Who.Frame), width), center, radius - width / 2 + 1, radius - width / 2 + 1);
         }
     }
 

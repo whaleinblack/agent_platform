@@ -9,6 +9,6 @@ namespace AgentDesk
 {
     public static class BuildInfo
     {
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
     }
 }

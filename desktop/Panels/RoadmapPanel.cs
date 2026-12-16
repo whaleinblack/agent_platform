@@ -17,6 +17,7 @@ namespace AgentDesk.Panels
         readonly MainWindow host;
         readonly Dictionary<string, Draft> drafts = new Dictionary<string, Draft>();
         string project = "", loading = "", agentKey = "", historyKey = "";
+        Dictionary<string, object> shown;
         bool pending, editMode, canEdit = true, canManage = true, signedIn;
         readonly RadioButton previewTab = new RadioButton { GroupName = "roadmap-view", IsChecked = true }, codeTab = new RadioButton { GroupName = "roadmap-view" };
         readonly Button reload, assign, save, open;
@@ -125,6 +126,7 @@ namespace AgentDesk.Panels
                 editor.Text = J.Str(draft?.Data, "editorAgentId");
                 meta.Text = feedback.Text = "";
             }
+            shown = snapshot;
             var names = J.Objs(snapshot, "agents").Select(a => J.Str(a, "agentId")).Where(n => n != "").Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
             if (string.Join("|", names) != agentKey) { agentKey = string.Join("|", names); suggestions.ItemsSource = names; }
             Paint();
@@ -145,7 +147,7 @@ namespace AgentDesk.Panels
             Views();
             if (draft == null || !signedIn) return;
             var data = draft.Data;
-            meta.Text = $"{I18n.T("版本")} {J.Str(data, "revision")} · {(J.Str(data, "editorAgentId") is var who && who != "" ? who : I18n.T("未指定，可由工作中的 Agent 认领"))}" +
+            meta.Text = $"{I18n.T("版本")} {J.Str(data, "revision")} · {(J.Str(data, "editorAgentId") is var who && who != "" ? Identities.Find(shown, who, "").Name : I18n.T("未指定，可由工作中的 Agent 认领"))}" +
                 (J.Str(data, "updatedAt") != "" ? $" · {Format.Date(J.Time(data, "updatedAt"))} · {J.Str(data, "updatedBy")}" : "");
             var hasHtml = J.Str(data, "html") != "";
             empty.Text = I18n.T("暂无路线图");

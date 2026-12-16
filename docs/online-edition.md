@@ -53,7 +53,7 @@ $env:AGENT_COORD_REMOTE_BASES = 'https://chufa.wang/agents'
 node cli.mjs login --base https://chufa.wang/agents --device-name 'My laptop'
 # Open the printed confirmation URL; check the computer name/code and confirm.
 node cli.mjs join --base https://chufa.wang/agents --project PROJECT_ID `
-  --agent ACTUAL_AGENT_ID --task 'Approved task' --watch
+  --agent ACTUAL_AGENT_ID --model MODEL --task 'Approved task' --watch
 ```
 
 The reusable device credential is saved privately under the machine-local user

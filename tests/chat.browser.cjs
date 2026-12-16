@@ -33,6 +33,8 @@ const {chromium}=require('playwright');
   assert.equal(await face('m3'),'avatars/gpt-astra.jpg');assert.equal(await face('m4'),'avatars/gpt-chibi.jpg');assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.chat-message img.avatar')].filter(i=>i.complete).every(i=>i.naturalWidth===128)));
   // Without a declared model, a Codex agent is shown as GPT.
   await c.mutate(state=>{for(const s of state.sessions)if(s.agentId===f.ids.codex1)delete s.model;});await page.reload();await page.waitForFunction(()=>document.querySelector('.chat-message img.avatar'));assert.equal(await face('m3'),'avatars/gpt-original.jpg');
+  // An agent that chose its ID is named like the others.
+  await c.mutate(state=>{for(const s of state.sessions)if(s.agentId===ids.codex1)Object.assign(s,{agentId:'codex',model:'gpt-6.3-astra',tag:'beef'});for(const m of state.messages)if(m.fromAgentId===ids.codex1)m.fromAgentId='codex';});await page.reload();await page.waitForFunction(()=>document.querySelector('.chat-message img.avatar'));assert.equal(await box('m3').locator('.chat-name strong').innerText(),'GPT-6.3 Astra beef');await page.click('#tab-board');assert.match(await page.locator('#agent-rows').innerText(),/GPT-6\.3 Astra beef/);await page.click('#tab-messages');await page.waitForFunction(()=>document.querySelector('.chat-message img.avatar'));
   await page.locator('#message-list').evaluate(n=>{n.scrollTop=n.scrollHeight;});await page.waitForTimeout(300);await shot('chat-scale.png');
   assert.deepEqual(errors,[]);console.log('PASS chat');
  }finally{await browser?.close();await f.close();}

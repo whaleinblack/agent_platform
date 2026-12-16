@@ -469,5 +469,13 @@
   "版本与更新": ["バージョンと更新", "Version and updates"],
   "Agent 客户端接入、唤起和报错上报": ["クライアント接続・起動・エラー送信", "Client connections, waking and problem reports"],
   "平台服务器更新后才能选择。": ["プラットフォームの更新後に選択できます。", "Available after the platform server is updated."],
-  "对项目所有成员生效。角色为社区同人作品，仅限非商业使用：设计 ZipZipPipe、甶丶、上善无形（CC BY-NC-SA 4.0）。": ["全員に適用されます。キャラクターはファン作品で非営利利用のみ：ZipZipPipe、甶丶、上善无形（CC BY-NC-SA 4.0）。", "Applies to everyone in the project. Fan art for non-commercial use only, designed by ZipZipPipe, 甶丶 and 上善无形 (CC BY-NC-SA 4.0)."]
+  "对项目所有成员生效。角色为社区同人作品，仅限非商业使用：设计 ZipZipPipe、甶丶、上善无形（CC BY-NC-SA 4.0）。": ["全員に適用されます。キャラクターはファン作品で非営利利用のみ：ZipZipPipe、甶丶、上善无形（CC BY-NC-SA 4.0）。", "Applies to everyone in the project. Fan art for non-commercial use only, designed by ZipZipPipe, 甶丶 and 上善无形 (CC BY-NC-SA 4.0)."],
+  "用浏览器登录": ["ブラウザーでログイン", "Sign in with the browser"],
+  "使用浏览器里已登录的 chufa.wang 账号，确认后自动回到这里。": ["ブラウザーでログイン中の chufa.wang アカウントを使います。確認すると自動でここに戻ります。", "Uses the chufa.wang account in your browser and returns here after you confirm."],
+  "或用账号密码登录": ["またはアカウントとパスワードでログイン", "Or sign in with your password"],
+  "等待浏览器确认… 点此取消": ["ブラウザーでの確認待ち… クリックで中止", "Waiting for the browser… Click to cancel"],
+  "登录请求已过期，请重新点击。": ["ログイン要求の期限が切れました。もう一度クリックしてください。", "The sign-in expired. Click again."],
+  "这台电脑不允许程序接收浏览器的返回，请用账号密码登录。": ["このコンピューターではブラウザーからの応答を受け取れません。パスワードでログインしてください。", "This computer does not let the program receive the browser's answer. Sign in with your password."],
+  "已登录，可以回到 Agent 协调台了。": ["ログインしました。Agent コーディネーターに戻ってください。", "Signed in. You can return to Agent Coordinator."],
+  "已取消登录。": ["ログインを中止しました。", "Sign-in cancelled."]
 }

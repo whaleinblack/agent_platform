@@ -201,7 +201,7 @@ summary becomes a durable handoff note. Use `leave --reason failed` or
 `leave --reason cancelled` for the corresponding outcomes. `Ctrl+C` in watch or
 run performs deduplicated idle cleanup.
 
-`run --project ID --agent ACTUAL_ID --task TEXT --file PATH ... -- COMMAND ARGS`
+`run --project ID --agent ACTUAL_ID --model MODEL --task TEXT --file PATH ... -- COMMAND ARGS`
 automates registration, waiting, lease/claim verification, event listening and
 cleanup. It reports child liveness every 60 seconds by default, earlier for short
 idle policies. This is not proof of useful work or permission for undeclared
@@ -299,7 +299,7 @@ agent IDs:
 $cli = '.\cli.mjs'
 $project = '<user-created-project-id>'
 $agent = '<actual-agent-id>'
-node $cli join --project $project --agent $agent --task 'Implement endpoint' `
+node $cli join --project $project --agent $agent --model $model --task 'Implement endpoint' `
   --file 'src/api.mjs' --file 'tests/api test.mjs' --watch
 ```
 

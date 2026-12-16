@@ -272,6 +272,8 @@ namespace AgentDesk
         void OnAccountSettings(object sender, RoutedEventArgs e) => OpenBrowser(Api.Origin + "/account/");
         public static void OpenBrowser(string url)
         {
+            // Checks read the address instead of opening the user's browser.
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AGENTDESK_DATA"))) { System.IO.Directory.CreateDirectory(Settings.Folder); System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Folder, "opened-url.txt"), url); return; }
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { /* No default browser registered. */ }
         }
         async void OnSignOut(object sender, RoutedEventArgs e) => await SignOut();
@@ -281,9 +283,10 @@ namespace AgentDesk
             messageDrafts.Clear();
             accountUser = null;
             accountCode = "";
+            var before = Api.SignIns;
             try { await Api.Logout(); }
             catch (ApiError error) { Trace.TraceWarning("Central sign-out failed: " + error.Source); }
-            RequireSignIn();
+            if (before == Api.SignIns) RequireSignIn();
         }
         // Signed in but not allowed here: change the temporary password in the browser, or switch accounts.
         async void OnSignIn(object sender, RoutedEventArgs e)
@@ -304,6 +307,36 @@ namespace AgentDesk
             ["RATE_LIMITED"] = "尝试次数过多，请稍后再试。",
             ["IDENTITY_UNAVAILABLE"] = "账户服务暂时不可用，请稍后重试。"
         };
+        // A second click stops waiting, for example after the browser page was closed.
+        System.Threading.CancellationTokenSource browserLogin;
+        async void OnBrowserLogin(object sender, RoutedEventArgs e)
+        {
+            if (browserLogin != null) { browserLogin.Cancel(); return; }
+            browserLogin = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(10));
+            BrowserLoginText.Text = I18n.T("等待浏览器确认… 点此取消");
+            Feedback(LoginFeedback, "");
+            try
+            {
+                var signIn = new BrowserSignIn();
+                var code = await signIn.Run(Api.BaseUrl, OpenBrowser, browserLogin.Token);
+                ShowFromTray();
+                if (code == "") return;
+                await Api.LoginWithCode(code, signIn.Verifier);
+                LoginPassword.Clear();
+                accountCode = "";
+                signInRequired = false;
+                RequestSync();
+            }
+            catch (OperationCanceledException) { /* Cancelled here or timed out; the form is still there. */ }
+            catch (ApiError error) { Feedback(LoginFeedback, I18n.T(error.Code == "APP_SIGN_IN_EXPIRED" ? "登录请求已过期，请重新点击。" : error.Source), "error", raw: true); }
+            catch (System.Net.Sockets.SocketException) { Feedback(LoginFeedback, "这台电脑不允许程序接收浏览器的返回，请用账号密码登录。", "error"); }
+            finally
+            {
+                browserLogin.Dispose();
+                browserLogin = null;
+                BrowserLoginText.Text = I18n.T("用浏览器登录");
+            }
+        }
         async void OnLogin(object sender, RoutedEventArgs e)
         {
             if (loginPending) return;

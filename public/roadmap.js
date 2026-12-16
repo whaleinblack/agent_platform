@@ -16,7 +16,7 @@
       const d=current();$('roadmap-save').disabled=pending||!token||!d?.dirty||!rights.edit;$('roadmap-assign').disabled=pending||!token||!d||!!d.dirty||!rights.manage;$('roadmap-reload').disabled=pending||!token;
       $('roadmap-html').disabled=pending||!token||!d||!rights.edit;$('roadmap-editor').disabled=pending||!token||!d||!rights.manage;
       views();if(!d||!token)return;
-      $('roadmap-meta').textContent=`${t('revision')} ${d.data.revision} · ${d.data.editorAgentId||t('unassigned')}${d.data.updatedAt?' · '+new Date(d.data.updatedAt).toLocaleString({zh:'zh-CN',ja:'ja-JP',en:'en-US'}[lang])+' · '+d.data.updatedBy:''}`;
+      $('roadmap-meta').textContent=`${t('revision')} ${d.data.revision} · ${(d.data.editorAgentId&&(window.agentName?.(d.data.editorAgentId)||d.data.editorAgentId))||t('unassigned')}${d.data.updatedAt?' · '+new Date(d.data.updatedAt).toLocaleString({zh:'zh-CN',ja:'ja-JP',en:'en-US'}[lang])+' · '+d.data.updatedBy:''}`;
       const theme=window.AgentCoordinatorTheme?.resolved==='dark'?'dark':'light';
       const key=project+':'+d.data.revision+':'+theme;
       $('roadmap-empty').hidden=!!d.data.html;$('roadmap-frame').hidden=!d.data.html;
@@ -50,7 +50,7 @@
       lang=language;token=!!authorized;rights={edit:access?.edit!==false,manage:access?.manage!==false};
       if(project!==id){project=id;loading='';stamp='';const d=current();$('roadmap-html').value=d?.html||'';$('roadmap-editor').value=d?.data.editorAgentId||'';$('roadmap-frame').src='about:blank';$('roadmap-frame').hidden=true;$('roadmap-empty').hidden=false;$('roadmap-meta').textContent='';show('');}
       if(!token){$('roadmap-frame').src='about:blank';stamp='';paint();return;}
-      const names=[...new Set((snapshot?.agents||[]).map(a=>a.agentId))].sort();if(names.join('|')!==agentKey){agentKey=names.join('|');$('roadmap-agents').replaceChildren(...names.map(n=>new Option(n,n)));}
+      const names=[...new Set((snapshot?.agents||[]).map(a=>a.agentId))].sort();if(names.join('|')!==agentKey){agentKey=names.join('|');$('roadmap-agents').replaceChildren(...names.map(n=>new Option(window.agentName?.(n)||n,n)));}
       paint();if(visible&&project&&(!current()||current().data.revision!==(snapshot?.roadmap?.revision??0)))void load();
     }};
   }};

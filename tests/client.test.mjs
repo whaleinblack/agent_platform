@@ -514,7 +514,7 @@ test('CLI one-shot commands, JSON file lists, resume, inbox ack and no admin sur
   const f = fixture();
   const stdout = capture(), stderr = capture();
   const options = { stdout, stderr, store: f.store, fetchImpl: f.fetchImpl };
-  assert.equal(await main(['join', '--project', 'p1', '--agent', 'real', '--task', 'test', '--files', '["a,b.txt","space file.txt"]'], options), 0);
+  assert.equal(await main(['join', '--project', 'p1', '--agent', 'real', '--model', 'Test Model 1', '--task', 'test', '--files', '["a,b.txt","space file.txt"]'], options), 0);
   assert.deepEqual(f.session.files, ['a,b.txt', 'space file.txt']);
   assert.equal(stdout.text.includes('secret-token'), false);
   assert.equal(await main(['update', '--session', 's-1', '--files', '[]', '--progress', 'Read-only now'], options), 0);
@@ -527,7 +527,7 @@ test('CLI one-shot commands, JSON file lists, resume, inbox ack and no admin sur
   assert.equal(await main(['notes', '--session', 's-1', '--search', 'a,b & text'], options), 0);
   assert.equal(f.calls.at(-1).url.searchParams.get('q'), 'a,b & text');
   assert.equal(await main(['projects'], options), 0);
-  assert.equal(await main(['join', '--project', 'p1', '--agent', 'a', '--task', 'x', '--files', 'a,b'], options), 1);
+  assert.equal(await main(['join', '--project', 'p1', '--agent', 'a', '--model', 'Test Model 1', '--task', 'x', '--files', 'a,b'], options), 1);
   assert.match(stderr.text, /JSON array/);
   assert.equal(await main(['create', '--project', 'p2'], options), 1);
   assert.equal(await main(['watch', '--session', 's-1', '--base', 'http://localhost:9999'], options), 1);
@@ -538,7 +538,7 @@ test('CLI managed run returns child code and removes signal handlers without spa
   const f = fixture();
   const processLike = new EventEmitter(), stdout = capture(), stderr = capture();
   const child = childMock();
-  const result = main(['run', '--project', 'p1', '--agent', 'real', '--task', 'test', '--file', 'a.txt', '--', 'mock-editor', '--help'], {
+  const result = main(['run', '--project', 'p1', '--agent', 'real', '--model', 'Test Model 1', '--task', 'test', '--file', 'a.txt', '--', 'mock-editor', '--help'], {
     processLike, stdout, stderr, store: f.store, fetchImpl: f.fetchImpl, clock: f.clock, spawnImpl: () => child,
   });
   await flush();
@@ -595,7 +595,7 @@ test('CLI waiting run sustains its heartbeat phase within idle policy, then canc
   const f = fixture({ status: 'waiting', idleMs: 3_600_000 });
   const processLike = new EventEmitter(), stdout = capture(), stderr = capture();
   let launches = 0;
-  const running = main(['run', '--project', 'p1', '--agent', 'real', '--task', 'wait', '--file', 'a.txt', '--', 'mock-editor'], {
+  const running = main(['run', '--project', 'p1', '--agent', 'real', '--model', 'Test Model 1', '--task', 'wait', '--file', 'a.txt', '--', 'mock-editor'], {
     processLike, stdout, stderr, store: f.store, fetchImpl: f.fetchImpl, clock: f.clock,
     spawnImpl: () => { launches += 1; return childMock(); },
   });
@@ -925,7 +925,7 @@ test('background join-watch SID is recoverable from local sessions and usable fo
   let registrationPrinted, monitorPrinted, writes = 0;
   const printed = new Promise(resolve => { registrationPrinted = resolve; });
   const monitorReady = new Promise(resolve => { monitorPrinted = resolve; });
-  watching = main(['join', '--project', 'p1', '--agent', agentId, '--task', 'Background task', '--file', 'a,b.txt', '--watch'], {
+  watching = main(['join', '--project', 'p1', '--agent', agentId, '--model', 'Test Model 1', '--task', 'Background task', '--file', 'a,b.txt', '--watch'], {
     store, processLike, stderr, stdout: { write: () => {
       if (++writes === 1) registrationPrinted();
       else monitorPrinted();
@@ -1497,7 +1497,7 @@ test('CLI join --watch reports retries on stdout and stderr, survives one timeou
   const f = fixture(), processLike = new EventEmitter(), stdout = capture(), stderr = capture();
   let heartbeats = 0;
   f.state.heartbeatHook = async () => { if (++heartbeats === 2) throw timeoutError(); };
-  const watching = main(['join', '--project', 'p1', '--agent', 'real', '--task', 'busy machine', '--file', 'a.txt', '--watch'], {
+  const watching = main(['join', '--project', 'p1', '--agent', 'real', '--model', 'Test Model 1', '--task', 'busy machine', '--file', 'a.txt', '--watch'], {
     processLike, stdout, stderr, store: f.store, fetchImpl: f.fetchImpl, clock: f.clock,
   });
   await flush();

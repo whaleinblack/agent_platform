@@ -26,7 +26,7 @@ agents using [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md).
 
 ```powershell
 node cli.mjs projects
-node cli.mjs join --project PROJECT_ID --agent ACTUAL_AGENT_ID --task "Implement feature" --file src/example.js --watch
+node cli.mjs join --project PROJECT_ID --agent ACTUAL_AGENT_ID --model MODEL --task "Implement feature" --file src/example.js --watch
 ```
 
 From another terminal:

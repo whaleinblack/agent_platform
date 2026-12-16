@@ -20,13 +20,16 @@ namespace AgentDesk.Core
         // The character picture for the project's avatar style, or "" for the client's mark; Ring tells equal characters apart.
         public string Picture { get; set; } = "";
         public int Ring { get; set; }
+        // Colour of the user and computer behind the agent, "" while a project has only one; Details are the lines of the tooltip.
+        public string Frame { get; set; } = "";
+        public string Details { get; set; } = "";
         internal Identities.Look Look;
         public bool All { get; set; }
         public bool Person { get; set; }
         public string Mention => "@" + Name;
-        public string Tip => All || Person ? Name : string.Join(" · ", new[] { Name, Model, Kind != "other" && Identities.Kinds.TryGetValue(Kind, out var client) ? client.Name : "", Id }.Where(part => part != ""));
+        public string Tip => All || Person ? Name : Details != "" ? Name + "\n" + Details : string.Join(" · ", new[] { Name, Model, Kind != "other" && Identities.Kinds.TryGetValue(Kind, out var client) ? client.Name : "", Id }.Where(part => part != ""));
         public string Detail => All ? "" : Id;
-        public bool Equals(Who o) => o != null && Id == o.Id && Kind == o.Kind && Variant == o.Variant && Name == o.Name && Model == o.Model && Picture == o.Picture && Ring == o.Ring;
+        public bool Equals(Who o) => o != null && Id == o.Id && Kind == o.Kind && Variant == o.Variant && Name == o.Name && Model == o.Model && Picture == o.Picture && Ring == o.Ring && Frame == o.Frame && Details == o.Details;
         public override bool Equals(object o) => Equals(o as Who);
         public override int GetHashCode() => (Id + "\n" + Kind + "\n" + Variant + "\n" + Name).GetHashCode();
         public override string ToString() => Name;
@@ -51,6 +54,7 @@ namespace AgentDesk.Core
             Emoji = J.Strs(data, "emoji").ToArray();
             var models = J.Obj(data, "models");
             Styles = J.Strs(models, "styles").ToArray();
+            Frames = J.Strs(models, "frames").ToArray();
             foreach (var family in J.Objs(models, "families"))
                 Families.Add(new Family { Id = J.Str(family, "id"), Match = Pattern(J.Str(family, "match")), Chibi = J.Str(family, "chibi"), Portrait = J.Str(family, "portrait"), Tiers = J.Objs(family, "tiers").Select(tier => new Tier { Match = Pattern(J.Str(tier, "match")), Chibi = J.Str(tier, "chibi"), Portrait = J.Str(tier, "portrait"), Small = J.Bool(tier, "small") }).ToArray() });
             foreach (var pair in J.Obj(models, "clients")) Clients[pair.Key] = (string)pair.Value;
@@ -63,7 +67,7 @@ namespace AgentDesk.Core
         public sealed class Tier { public Regex Match; public string Chibi, Portrait; public bool Small; }
         public sealed class Family { public string Id, Chibi, Portrait; public Regex Match; public Tier[] Tiers; }
         public struct Look { public Family Family; public Tier Tier; public string Key => (Family?.Id ?? "") + "/" + (Tier?.Portrait ?? ""); }
-        public static readonly string[] Styles;
+        public static readonly string[] Styles, Frames;
         static readonly List<Family> Families = new List<Family>();
         static readonly Dictionary<string, string> Clients = new Dictionary<string, string>(), Marks = new Dictionary<string, string>(), Words = new Dictionary<string, string>();
 
@@ -78,7 +82,7 @@ namespace AgentDesk.Core
             var chibi = !string.IsNullOrEmpty(look.Tier?.Chibi) ? look.Tier.Chibi : look.Family.Chibi;
             return style == "chibi" || style == "scale" && look.Tier?.Small == true ? chibi : look.Tier?.Portrait ?? look.Family.Portrait;
         }
-        public static Who WithStyle(Who who, string style) => who.All || who.Person ? who : new Who { Id = who.Id, Kind = who.Kind, Name = who.Name, Variant = who.Variant, Model = who.Model, Ring = who.Ring, Look = who.Look, Picture = PictureOf(who.Look, style) };
+        public static Who WithStyle(Who who, string style) => who.All || who.Person ? who : new Who { Id = who.Id, Kind = who.Kind, Name = who.Name, Variant = who.Variant, Model = who.Model, Ring = who.Ring, Frame = who.Frame, Details = who.Details, Look = who.Look, Picture = PictureOf(who.Look, style) };
         // A model as it would appear in a project with this style, for the choices in project settings.
         public static Who Sample(string model, string kind, string style) { var look = LookOf(model, kind); return new Who { Id = model + kind, Kind = kind, Name = "", Look = look, Picture = PictureOf(look, style) }; }
 
@@ -104,26 +108,29 @@ namespace AgentDesk.Core
             foreach (var (kind, pattern) in Named) if (pattern.IsMatch(id)) return kind;
             return Regex.IsMatch(id, "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-", RegexOptions.IgnoreCase) ? "codex" : "other";
         }
-        // Generated IDs shrink to their last four characters; a name that someone chose stays readable.
-        static string ShortName(string id, string kind, string model = "")
+        // Everyone is MODEL last4. An ID without a UUID gets its four characters from the platform (tag).
+        static string ShortName(string id, string kind, string model = "", string tag = "")
         {
             var client = model != "" ? ModelLabel(model) : Kinds.TryGetValue(kind, out var entry) ? entry.Name : "Agent";
             if (Regex.IsMatch(id, "[0-9a-f]{8}-[0-9a-f]{4}-|[0-9a-f]{16}", RegexOptions.IgnoreCase)) return client + " " + id.Substring(id.Length - 4);
+            if (tag != "" && (model != "" || kind != "other")) return client + " " + tag;
             return model == "" && (kind == "other" || id.IndexOf(kind, StringComparison.OrdinalIgnoreCase) >= 0) ? id : client + " " + id;
         }
         static bool IsPerson(string id) => id == "owner" || id.StartsWith("user:", StringComparison.Ordinal);
 
         // Colours follow the order in which sessions of one client first appeared, so they stay put while new ones join.
-        public static Dictionary<string, Who> Assign(IEnumerable<(string id, string runtime, DateTime at, string model)> items, string style = "logo")
+        public static Dictionary<string, Who> Assign(IEnumerable<(string id, string runtime, DateTime at, string model, string tag)> items, string style = "logo")
         {
             var seen = new Dictionary<string, DateTime>();
             var reported = new Dictionary<string, string>();
             var declared = new Dictionary<string, (DateTime at, string model)>();
-            foreach (var (id, runtime, at, model) in items)
+            var tags = new Dictionary<string, (DateTime at, string tag)>();
+            foreach (var (id, runtime, at, model, tag) in items)
             {
                 if (id == "" || id == "*" || IsPerson(id)) continue;
                 if (runtime != "" && runtime != "other" && Kinds.ContainsKey(runtime)) reported[id] = runtime;
                 if (model != "" && (!declared.TryGetValue(id, out var latest) || at >= latest.at)) declared[id] = (at, model);
+                if (tag != "" && (!tags.TryGetValue(id, out var marked) || at >= marked.at)) tags[id] = (at, tag);
                 if (at != DateTime.MaxValue && (!seen.TryGetValue(id, out var first) || at < first)) seen[id] = at;
             }
             var used = new Dictionary<string, int>();
@@ -136,7 +143,7 @@ namespace AgentDesk.Core
                 var look = LookOf(model, reported.TryGetValue(id, out var known) ? known : guessed);
                 var kind = known ?? (guessed != "other" ? guessed : look.Family != null && Marks.TryGetValue(look.Family.Id, out var mark) ? mark : "other");
                 // Sessions with the same mark differ in colour, sessions with the same character in the ring around it.
-                result[id] = new Who { Id = id, Kind = kind, Variant = Count(kind), Name = ShortName(id, kind, model), Model = model, Look = look, Ring = Count("look:" + look.Key), Picture = PictureOf(look, style) };
+                result[id] = new Who { Id = id, Kind = kind, Variant = Count(kind), Name = ShortName(id, kind, model, tags.TryGetValue(id, out var four) ? four.tag : ""), Model = model, Look = look, Ring = Count("look:" + look.Key), Picture = PictureOf(look, style) };
             }
             return result;
         }
@@ -147,10 +154,58 @@ namespace AgentDesk.Core
             {
                 DateTime At(object item, string field) => J.Time(item, field) ?? DateTime.MinValue;
                 // A link only names the client; it does not make an agent a participant.
-                return Assign(J.Objs(snapshot, "agentLinks").Select(l => (J.Str(l, "agentId"), J.Str(l, "runtime"), DateTime.MaxValue, ""))
-                    .Concat(J.Objs(snapshot, "agents").Select(a => (J.Str(a, "agentId"), "", At(a, "joinedAt"), J.Str(a, "model"))))
-                    .Concat(J.Objs(snapshot, "messages").SelectMany(m => new[] { (J.Str(m, "fromAgentId"), "", At(m, "createdAt"), ""), (J.Str(m, "toAgentId"), "", At(m, "createdAt"), "") })), J.Str(J.Obj(snapshot, "project"), "avatarStyle"));
+                var result = Assign(J.Objs(snapshot, "agentLinks").Select(l => (J.Str(l, "agentId"), J.Str(l, "runtime"), DateTime.MaxValue, "", ""))
+                    .Concat(J.Objs(snapshot, "agents").Select(a => (J.Str(a, "agentId"), "", At(a, "joinedAt"), J.Str(a, "model"), J.Str(a, "tag"))))
+                    .Concat(J.Objs(snapshot, "messages").SelectMany(m => new[] { (J.Str(m, "fromAgentId"), "", At(m, "createdAt"), "", ""), (J.Str(m, "toAgentId"), "", At(m, "createdAt"), "", "") })), J.Str(J.Obj(snapshot, "project"), "avatarStyle"));
+                Describe(snapshot, result);
+                return result;
             });
+        }
+        // Who runs an agent, and where: its latest session, or for an agent without one the computer it is linked to.
+        static void Describe(Dictionary<string, object> snapshot, Dictionary<string, Who> people)
+        {
+            var origins = new Dictionary<string, (string key, string user, string device)>();
+            var latest = new Dictionary<string, Dictionary<string, object>>();
+            var owners = new List<string>();
+            void Own(Dictionary<string, object> item)
+            {
+                var name = J.Str(item, "username");
+                var user = J.Str(item, "userDisplayName") is var display && display != "" ? display : name;
+                var device = J.Str(item, "deviceName");
+                if (user == "" && device == "") return;
+                var key = (name != "" ? name : user) + "\n" + (J.Str(item, "deviceId") is var deviceId && deviceId != "" ? deviceId : device);
+                if (!owners.Contains(key)) owners.Add(key);
+                origins[J.Str(item, "agentId")] = (key, user, device);
+            }
+            foreach (var agent in J.Objs(snapshot, "agents").OrderBy(a => J.Time(a, "joinedAt") ?? DateTime.MinValue)) { Own(agent); latest[J.Str(agent, "agentId")] = agent; }
+            var offline = new HashSet<string>();
+            foreach (var link in J.Objs(snapshot, "agentLinks"))
+            {
+                var id = J.Str(link, "agentId");
+                if (!origins.ContainsKey(id)) Own(link);
+                if (origins.TryGetValue(id, out var origin) && origin.device == J.Str(link, "deviceName") && !J.Bool(link, "online")) offline.Add(id);
+            }
+            foreach (var who in people.Values)
+            {
+                var lines = new List<string>();
+                if (origins.TryGetValue(who.Id, out var origin))
+                {
+                    if (owners.Count > 1) who.Frame = Frames[owners.IndexOf(origin.key) % Frames.Length];
+                    if (origin.user != "") lines.Add(I18n.T("用户：{name}", "name", origin.user));
+                    if (origin.device != "") lines.Add(I18n.T("电脑：{name}", "name", origin.device) + (offline.Contains(who.Id) ? " · " + I18n.T("离线") : ""));
+                }
+                if (who.Kind != "other" && Kinds.TryGetValue(who.Kind, out var client)) lines.Add(I18n.T("客户端：{name}", "name", client.Name));
+                if (who.Model != "") lines.Add(I18n.T("模型：{name}", "name", who.Model));
+                if (latest.TryGetValue(who.Id, out var session))
+                {
+                    var status = J.Str(session, "status");
+                    lines.Add(I18n.T("状态：{name}", "name", MainWindow.StatusName(status)));
+                    var task = J.Str(session, "task");
+                    if ((status == "working" || status == "waiting") && task != "") lines.Add(I18n.T("任务：{name}", "name", task.Length > 80 ? task.Substring(0, 80) + "…" : task));
+                }
+                lines.Add("ID：" + who.Id);
+                who.Details = string.Join("\n", lines);
+            }
         }
         public static Who Find(Dictionary<string, object> snapshot, string id, string me)
         {

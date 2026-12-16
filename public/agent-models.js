@@ -4,6 +4,8 @@
 // client reads the same table through desktop/tools/export-assets.mjs, so patterns stay within plain regular expressions.
 window.AgentModels = {
   styles: ["logo", "chibi", "portrait", "scale"],
+  // One frame colour per user and computer, once a project has agents from more than one. styles.css has the same list.
+  frames: ["#ff9345", "#4d9dff", "#2fbf8a", "#c07cf7", "#f2607a", "#e0b92e", "#25bfd3", "#ef7fc0"],
   families: [
     {id: "claude", match: "claude|\\b(haiku|sonnet|opus|fable|mythos)\\b", chibi: "claude-chibi", portrait: "claude-original", tiers: [
       {match: "haiku", portrait: "claude-haiku", small: true}, {match: "sonnet", portrait: "claude-sonnet"}, {match: "opus", portrait: "claude-opus"}, {match: "fable", portrait: "claude-fable"}, {match: "mythos", portrait: "claude-mythos"}]},

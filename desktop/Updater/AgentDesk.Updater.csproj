@@ -2,6 +2,8 @@
 <!-- Update helper: applies a staged update after AgentDesk.exe exits. Shares Core/UpdateFiles.cs with the app. -->
 <Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
+    <!-- Released files name no folder of the computer that built them. -->
+    <PathMap>$(MSBuildProjectDirectory)=AgentDesk</PathMap>
     <OutputType>WinExe</OutputType>
     <RootNamespace>AgentDesk.Updater</RootNamespace>
     <AssemblyName>AgentDesk.Updater</AssemblyName>

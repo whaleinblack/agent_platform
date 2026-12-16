@@ -87,7 +87,7 @@ test('HTTPS CLI registration requires explicit target allowlist and matching pri
  const previous=process.env.AGENT_COORD_REMOTE_BASES;t.after(()=>{if(previous===undefined)delete process.env.AGENT_COORD_REMOTE_BASES;else process.env.AGENT_COORD_REMOTE_BASES=previous;});delete process.env.AGENT_COORD_REMOTE_BASES;assert.throws(()=>normalizeBaseUrl('https://chufa.wang/agents'));process.env.AGENT_COORD_REMOTE_BASES='https://chufa.wang/agents';assert.equal(normalizeBaseUrl('https://chufa.wang/agents/'),'https://chufa.wang/agents');assert.throws(()=>normalizeBaseUrl('https://other.invalid/agents'));
  const registration=(await f.call('/api/projects/'+p.id+'/agent-access',{user:'preview',method:'POST',body:{}})).data.registration;
  const dir=await mkdtemp(path.join(os.tmpdir(),'online-cli-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=path.join(dir,'registration.json');await writeFile(file,JSON.stringify(registration));let output='',errors='';const store=new CredentialStore(path.join(dir,'clients'));
- const code=await main(['join','--base','https://chufa.wang/agents','--project',p.id,'--agent','cli-agent','--task','Online work','--registration-file',file],{store,fetchImpl:(url,opts)=>fetch(url.replace('https://chufa.wang/agents',f.base),opts),stdout:{write:s=>output+=s},stderr:{write:s=>errors+=s}});assert.equal(code,0,errors);assert.ok(!output.includes(registration.token));assert.equal(f.c.state.sessions.at(-1).agentId,'cli-agent');
+ const code=await main(['join','--base','https://chufa.wang/agents','--project',p.id,'--agent','cli-agent','--model', 'Test Model 1', '--task','Online work','--registration-file',file],{store,fetchImpl:(url,opts)=>fetch(url.replace('https://chufa.wang/agents',f.base),opts),stdout:{write:s=>output+=s},stderr:{write:s=>errors+=s}});assert.equal(code,0,errors);assert.ok(!output.includes(registration.token));assert.equal(f.c.state.sessions.at(-1).agentId,'cli-agent');
 });
 
 test('member eligibility cannot enumerate accounts before project management authorization',async t=>{
@@ -119,4 +119,20 @@ test('temporary identity-client failure blocks access without cancelling authori
  const heartbeat='/api/sessions/'+a.id+'/heartbeat',r=await f.call(heartbeat,{token:a.token,method:'POST',body:{state:'working'}});
  assert.equal(r.status,503);assert.equal(r.data.code,'IDENTITY_UNAVAILABLE');assert.equal(f.c.session(a.id).status,'working');
  f.identity.lookupUser=lookup;assert.equal((await f.call(heartbeat,{token:a.token,method:'POST',body:{state:'working'}})).status,200);
+});
+test('a Windows client signs in through a confirmed web session, once, and can be signed out',async t=>{
+ const f=await fixture(t),{createHash,randomBytes}=await import('node:crypto'),verifier=randomBytes(32).toString('base64url'),challenge=createHash('sha256').update(verifier).digest('base64url'),approve=(user,body,options={})=>f.call('/api/app-sessions/approve',{user,method:'POST',body,...options}),exchange=body=>f.call('/api/app-sessions/token',{method:'POST',body});
+ assert.equal((await f.call('/api/app-sessions/approve',{method:'POST',body:{challenge,name:'PC'}})).status,401);assert.equal((await approve('bob',{challenge,name:'PC'},{token:'csrf_wrong'})).status,403);assert.equal((await approve('bob',{challenge,name:'PC'},{origin:'https://evil.invalid'})).status,403);assert.equal((await approve('bob',{challenge:'x',name:'PC'})).status,400);
+ let {code}=(await approve('bob',{challenge,name:'PC'})).data;assert.equal((await exchange({code,verifier:'y'.repeat(43)})).status,401);assert.equal((await exchange({code,verifier})).status,401,'a failed exchange spends the code');
+ code=(await approve('bob',{challenge,name:'PC'})).data.code;const {token}=(await exchange({code,verifier})).data;assert.match(token,/^app_/);assert.equal((await exchange({code,verifier})).status,401);assert.ok(!JSON.stringify(f.c.state).includes(token));
+ // The credential acts as its user, and only as its user.
+ const mine=await f.create('bob'),other=await f.create('preview');assert.deepEqual((await f.call('/api/projects',{token})).data.projects.map(p=>p.id),[mine.id]);assert.equal((await f.call('/api/projects/'+other.id,{token})).status,404);
+ assert.equal((await f.call('/api/auth/session',{token})).data.user.username,'bob');assert.equal((await f.call('/api/bootstrap',{token})).data.token,token);assert.equal((await f.call('/api/projects',{token,method:'POST',body:{name:'From the client'}})).status,201);
+ assert.equal((await approve(undefined,{challenge,name:'PC'},{token})).status,403,'a program cannot let in another program');
+ const listed=(await f.call('/api/app-sessions',{user:'bob'})).data.sessions;assert.equal(listed.length,1);assert.equal(listed[0].name,'PC');assert.ok(!('tokenHash' in listed[0]));assert.equal((await f.call('/api/app-sessions',{user:'preview'})).data.sessions.length,0);assert.equal((await f.call('/api/app-sessions/'+listed[0].id+'/revoke',{user:'preview',method:'POST',body:{}})).status,404);
+ f.disabled.add('bob');assert.equal((await f.call('/api/projects',{token})).status,403);assert.equal((await f.call('/api/auth/session',{token})).data.code,'APP_ACCESS_REQUIRED');f.disabled.delete('bob');
+ assert.equal((await f.call('/api/app-sessions/current/revoke',{token,method:'POST',body:{}})).status,200);assert.equal((await f.call('/api/projects',{token})).status,401);assert.equal((await f.call('/api/auth/session',{token})).data.authenticated,false);
+});
+test('styles carry every frame colour of the model table',async()=>{
+ const {readFile}=await import('node:fs/promises'),vm=await import('node:vm'),context={window:{}};vm.runInNewContext(await readFile('public/agent-models.js','utf8'),context);const css=await readFile('public/styles.css','utf8');context.window.AgentModels.frames.forEach((color,i)=>assert.ok(css.includes('.avatar.frame-'+i+' {')&&css.includes(color)));
 });

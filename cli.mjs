@@ -178,6 +178,7 @@ export async function main(argv = process.argv.slice(2), {
     }
     try {
       if (command === 'join' || command === 'run') {
+        if (!options.model) throw new Error('--model is required: the name or ID of the model you run as. People see it as your name.');
         let registration;
         if(options['registration-file']){registration=JSON.parse(await readFile(options['registration-file'],'utf8'));if(registration.baseUrl!==client.baseUrl||registration.projectId!==required(options,'project')||typeof registration.token!=='string'||!registration.token)throw new Error('Registration file must match the selected project and exact approved base URL.');}
         const device=!registration&&client.baseUrl.startsWith('https://')?await devices.load(client.baseUrl):null;

@@ -169,7 +169,7 @@ namespace AgentDesk
                 var isNew = !offlineSeen.TryGetValue(key, out var previous) || previous != latest;
                 offlineSeen[key] = latest;
                 if (isNew && offlineKnown && tray != null)
-                    tray.ShowBalloonTip(6000, J.Str(agent, "project"), I18n.T("{agent} 不在线，有 {n} 条未读消息。", "agent", J.Str(agent, "agentId"), "n", J.Str(agent, "unread")), Forms.ToolTipIcon.Info);
+                    tray.ShowBalloonTip(6000, J.Str(agent, "project"), I18n.T("{agent} 不在线，有 {n} 条未读消息。", "agent", Identities.Find(J.Str(agent, "projectId") == selectedId ? Snapshot() : null, J.Str(agent, "agentId"), "").Name, "n", J.Str(agent, "unread")), Forms.ToolTipIcon.Info);
             }
             offlineKnown = true;
         }
@@ -339,12 +339,13 @@ namespace AgentDesk
                 }
                 // Colours differ within this list; it has no join times, so the order reported by the service decides.
                 var reported = J.Objs(status, "agents").Concat(J.Objs(status, "offlineInbox")).ToList();
-                var people = Identities.Assign(reported.Select((a, n) => (J.Str(a, "agentId"), J.Str(a, "runtime"), DateTime.MinValue.AddSeconds(n), J.Str(a, "model"))));
-                Who Known(Dictionary<string, object> a) => Identities.WithStyle(people.TryGetValue(J.Str(a, "agentId"), out var who) ? who : Identities.Find(null, J.Str(a, "agentId"), ""), J.Str(ProjectById(J.Str(a, "projectId")), "avatarStyle"));
-                Section("已连接的 Agent", J.Objs(status, "agents").Select(a => DotRow(J.Str(a, "status"), J.Str(a, "agentId"),
+                var people = Identities.Assign(reported.Select((a, n) => (J.Str(a, "agentId"), J.Str(a, "runtime"), DateTime.MinValue.AddSeconds(n), J.Str(a, "model"), J.Str(a, "tag"))));
+                // The open project knows the models of agents that are not connected now.
+                Who Known(Dictionary<string, object> a) => Identities.WithStyle(J.Str(a, "model") == "" && J.Str(a, "projectId") == selectedId && Identities.Of(Snapshot()).TryGetValue(J.Str(a, "agentId"), out var seen) ? seen : people.TryGetValue(J.Str(a, "agentId"), out var who) ? who : Identities.Find(null, J.Str(a, "agentId"), ""), J.Str(ProjectById(J.Str(a, "projectId")), "avatarStyle"));
+                Section("已连接的 Agent", J.Objs(status, "agents").Select(a => DotRow(J.Str(a, "status"), Known(a).Name,
                     J.Str(a, "project") + " · " + I18n.T(StatusNames.TryGetValue(J.Str(a, "status"), out var name) ? name : "已结束") + " · " + I18n.T("申领 {n}", "n", J.Str(a, "claims")) + ((J.Num(a, "unread") ?? 0) > 0 ? " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) : "") + (J.Bool(a, "wakes") ? " · " + I18n.T("可唤起") : "") + "\n" + J.Str(a, "task"), Known(a))), "还没有 Agent 通过本地服务连接。");
                 var offline = J.Objs(status, "offlineInbox").ToList();
-                if (offline.Count > 0) Section("离线 Agent 的未读消息", offline.Select(a => DotRow("waiting", J.Str(a, "agentId"), J.Str(a, "project") + " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) + (WakeProblem(a) is var why && why != "" ? "\n" + why : ""), Known(a))), "");
+                if (offline.Count > 0) Section("离线 Agent 的未读消息", offline.Select(a => DotRow("waiting", Known(a).Name, J.Str(a, "project") + " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) + (WakeProblem(a) is var why && why != "" ? "\n" + why : ""), Known(a))), "");
                 Section("代码工作区", J.Objs(status, "workspaces").Select(w => DotRow(WorkspaceTone(w), J.Str(w, "project"), WorkspaceSummary(w) + "\n" + J.Str(w, "path"))), "没有绑定到这台电脑的目录。可在项目的“本地目录”里添加。");
                 pair.Visibility = state == "unpaired" || state == "revoked" ? Visibility.Visible : Visibility.Collapsed;
                 pair.IsEnabled = !pending && Api.Token != "";

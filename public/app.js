@@ -303,10 +303,11 @@
     if (online) {
       // A failed session check is a connection error, not a sign-out; only an explicit answer signs out.
       applySession(await api("/api/auth/session"));
-      if (!state.account.authenticated) { requireOwnerSignIn(); throw new ApiError("需要登录", 401, true); }
+      if (!state.account.authenticated) { signInForApp(); requireOwnerSignIn(); throw new ApiError("需要登录", 401, true); }
       result = await api("/api/bootstrap");
       if (result.user) state.account.user = result.user;
       setTimeout(offerPendingPair, 0);
+      setTimeout(offerAppLogin, 0);
     } else if (ownerTicket !== null) {
       const ticket = ownerTicket;
       ownerTicket = null;
@@ -528,7 +529,7 @@
   function originMarkup(agent) {
     const user = agent.userDisplayName || agent.username, device = agent.deviceName;
     if (!user && !device) return "";
-    return `<div class="agent-origin" translate="no">${icon("monitor")}<span>${escape(t("来自 {user} · {device}", {user: user || "—", device: device || "—"}))}</span></div>`;
+    return `<div class="agent-origin" translate="no">${icon("monitor")}<span>${escape(t("用户 {user} · 电脑 {device}", {user: user || "—", device: device || "—"}))}</span></div>`;
   }
   function renderAgents() {
     const data = snapshot(), agents = list(data?.agents), query = $("agent-search").value;
@@ -546,11 +547,11 @@
       node.classList.toggle("selected", agent.id === state.selectedSession);
       const conflictCount = list(agent.conflicts).length;
       const expired = active(agent) && stamp(agent.leaseExpiresAt) !== null && stamp(agent.leaseExpiresAt) <= Date.now();
-      markup(node, `<td><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" aria-expanded="${agent.id === state.selectedSession}" aria-controls="session-detail" title="${escape(agent.agentId)}">${avatar(identity(agent.agentId), "small")}<span>${escape(identity(agent.agentId).name)}</span></button><div class="task-summary" title="${escape(agent.task)}">${escape(agent.task)}</div>${originMarkup(agent)}</td>
+      markup(node, `<td><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" aria-expanded="${agent.id === state.selectedSession}" aria-controls="session-detail" title="${escape(agentTip(identity(agent.agentId)))}">${avatar(identity(agent.agentId), "small")}<span>${escape(identity(agent.agentId).name)}</span></button><div class="task-summary" title="${escape(agent.task)}">${escape(agent.task)}</div>${originMarkup(agent)}</td>
         <td>${badge(agent.status)}</td><td>${progressMarkup(agent.progress)}</td>
         <td><div class="file-count">${icon("files")}<span>${list(agent.files).length}</span></div><div class="lease">${t("申领 {n}", {n: list(agent.claimedFiles).length})}</div>${conflictCount ? `<button type="button" class="conflict-link" data-action="select-session" data-session-id="${escape(agent.id)}">${t("{n} 处冲突", {n: conflictCount})}</button>` : ""}</td>
         <td><div class="heartbeat" title="${escape(date(agent.lastHeartbeatAt))}">${escape(relative(agent.lastHeartbeatAt))}</div><div class="lease ${expired ? "expired" : ""}">${escape(lease(agent))}</div></td>
-        <td class="row-actions">${active(agent) ? `<button type="button" class="icon-button" data-action="cancel-session" data-session-id="${escape(agent.id)}" title="${escape(t("终止 {agent} 的会话", {agent: agent.agentId}))}" aria-label="${escape(t("终止 {agent} 的会话", {agent: agent.agentId}))}">${icon("square")}</button>` : ""}</td>`);
+        <td class="row-actions">${active(agent) ? `<button type="button" class="icon-button" data-action="cancel-session" data-session-id="${escape(agent.id)}" title="${escape(t("终止 {agent} 的会话", {agent: identity(agent.agentId).name}))}" aria-label="${escape(t("终止 {agent} 的会话", {agent: identity(agent.agentId).name}))}">${icon("square")}</button>` : ""}</td>`);
     });
     $("agent-empty").hidden = visible.length > 0;
     setText("agent-empty", !data ? (state.syncError ? "会话暂不可用，正在重试…" : "正在加载会话…") : query ? "没有匹配的会话" : agents.length === 0 ? "暂无 Agent 会话" : !$("show-history").checked ? "暂无活动会话" : "暂无会话");
@@ -578,7 +579,7 @@
       <p class="detail-task">${escape(agent.task)}</p><div class="detail-progress">${progressMarkup(agent.progress)}</div>
       <div class="detail-times"><span>${t("心跳")} ${escape(date(agent.lastHeartbeatAt))}</span><span>${t("最近活动")} ${escape(date(agent.lastActivityAt))}</span><span>${t("租约到期")} ${escape(date(agent.leaseExpiresAt))}</span>${agent.endedAt ? `<span>${t("结束")} ${escape(date(agent.endedAt))}</span>` : ""}</div>
       <div class="detail-files"><div><h3>${t("声明文件")} · ${list(agent.files).length}</h3>${fileMarkup(list(agent.files))}</div><div><h3>${t("当前申领")} · ${list(agent.claimedFiles).length}</h3>${fileMarkup(list(agent.claimedFiles))}</div>
-      <div class="detail-conflicts"><h3>${t("冲突会话")} · ${conflicts.length}</h3>${conflicts.length ? conflicts.map(conflict => `<div class="conflict-item"><strong>${escape(conflict.agentId)}</strong><p class="conflict-session">${escape(conflict.sessionId)}</p>${fileMarkup(list(conflict.files))}</div>`).join("") : `<p class="subtle-empty">${t("无文件冲突")}</p>`}</div></div>
+      <div class="detail-conflicts"><h3>${t("冲突会话")} · ${conflicts.length}</h3>${conflicts.length ? conflicts.map(conflict => `<div class="conflict-item"><strong title="${escape(conflict.agentId)}">${escape(identity(conflict.agentId).name)}</strong><p class="conflict-session">${escape(conflict.sessionId)}</p>${fileMarkup(list(conflict.files))}</div>`).join("") : `<p class="subtle-empty">${t("无文件冲突")}</p>`}</div></div>
       ${agent.summary ? `<div class="detail-summary"><h3>${t("交接说明")}</h3><p class="detail-task">${escape(agent.summary)}</p></div>` : ""}`);
   }
   const noteWeekOpen = new Map();
@@ -621,7 +622,7 @@
       node.open = noteWeekOpen.has(node._openKey) ? noteWeekOpen.get(node._openKey) : !!search || week.weekId === weeks[0]?.id;
       node.dataset.week = week.weekId;
       markup(node.firstElementChild, `${icon("chevron-right")}${icon("folder")}<span class="note-week-label">${escape(week.label)}</span><span class="count">${escape(t("{n} 条公告", {n: week.notes.length}))}</span>`);
-      reconcile(node.lastElementChild, week.notes, () => element("article", "note-item"), (item, note) => markup(item, `<h3>${escape(note.title)}</h3><div class="note-meta"><span>${escape(note.authorAgentId)}</span><time>${escape(stamp(note.createdAt) === null ? t("未知时间") : noteTime.format(stamp(note.createdAt)))}</time></div><p class="note-body">${escape(note.text)}</p>${list(note.tags).length ? `<div class="tags">${note.tags.map(tag => `<span class="tag">${escape(tag)}</span>`).join("")}</div>` : ""}`));
+      reconcile(node.lastElementChild, week.notes, () => element("article", "note-item"), (item, note) => markup(item, `<h3>${escape(note.title)}</h3><div class="note-meta"><span title="${escape(note.authorAgentId)}">${escape(identity(note.authorAgentId).name)}</span><time>${escape(stamp(note.createdAt) === null ? t("未知时间") : noteTime.format(stamp(note.createdAt)))}</time></div><p class="note-body">${escape(note.text)}</p>${list(note.tags).length ? `<div class="tags">${note.tags.map(tag => `<span class="tag">${escape(tag)}</span>`).join("")}</div>` : ""}`));
     });
     $("note-empty").hidden = visible.length > 0;
     setText("note-empty", !data ? "正在加载公告…" : query ? "没有匹配的公告" : "暂无公告");
@@ -642,7 +643,7 @@
     return named ? named[0] : /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/i.test(id) ? "codex" : "other";
   }
   // The declared model decides the name and the character; its table is agent-models.js.
-  const models = window.AgentModels || {styles: ["logo"], families: [], clients: {}, marks: {}, words: {}};
+  const models = window.AgentModels || {styles: ["logo"], frames: ["#ff9345"], families: [], clients: {}, marks: {}, words: {}};
   for (const family of models.families) { family.test = new RegExp(family.match, "i"); for (const tier of family.tiers) tier.test = new RegExp(tier.match, "i"); }
   function modelLook(model, kind) {
     const family = model ? models.families.find(item => item.test.test(model)) : models.families.find(item => item.id === models.clients[kind]);
@@ -672,23 +673,31 @@
     const reported = new Map(list(data.agentLinks).filter(link => link.runtime && link.runtime !== "other" && clientKinds[link.runtime]).map(link => [link.agentId, link.runtime]));
     const declared = new Map();
     for (const agent of [...list(data.agents)].sort((a, b) => (stamp(a.joinedAt) ?? 0) - (stamp(b.joinedAt) ?? 0))) if (agent.model) declared.set(agent.agentId, agent.model);
+    const tags = new Map(list(data.agents).filter(agent => agent.tag).sort((a, b) => (stamp(a.joinedAt) ?? 0) - (stamp(b.joinedAt) ?? 0)).map(agent => [agent.agentId, agent.tag]));
     const seen = new Map(), add = (id, at) => { if (id && id !== "*" && !/^user:|^owner$/.test(id) && !(seen.get(id) <= at)) seen.set(id, at); };
     for (const agent of list(data.agents)) add(agent.agentId, stamp(agent.joinedAt) ?? 0);
     for (const message of list(data.messages)) { add(message.fromAgentId, stamp(message.createdAt) ?? 0); add(message.toAgentId, stamp(message.createdAt) ?? 0); }
+    // Who runs an agent, and where: its latest session, or for an agent without one the computer it is linked to.
+    const origins = new Map(), owners = [], own = (id, item) => { const user = item.userDisplayName || item.username || "", device = item.deviceName || ""; if (!user && !device) return; const key = `${item.username || user}\n${item.deviceId || device}`; if (!owners.includes(key)) owners.push(key); origins.set(id, {key, user, device}); };
+    const latest = new Map();
+    for (const agent of [...list(data.agents)].sort((a, b) => (stamp(a.joinedAt) ?? 0) - (stamp(b.joinedAt) ?? 0))) { own(agent.agentId, agent); latest.set(agent.agentId, agent); }
+    for (const link of list(data.agentLinks)) { if (!origins.has(link.agentId)) own(link.agentId, link); const origin = origins.get(link.agentId); if (origin && origin.device === link.deviceName) origin.online = link.online; }
+    const frame = id => owners.length > 1 && origins.has(id) ? owners.indexOf(origins.get(id).key) % models.frames.length : -1;
     const result = new Map(), used = {}, count = key => (used[key] = (used[key] ?? -1) + 1) % 5;
     for (const [id] of [...seen].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))) {
       const model = declared.get(id) || "", guessed = guessKind(id), look = modelLook(model, reported.get(id) || guessed);
       const kind = reported.get(id) || (guessed !== "other" ? guessed : models.marks[look.family?.id] || "other");
       // Sessions with the same mark differ in colour, sessions with the same character in the ring around it.
-      result.set(id, {id, kind, model, ...look, variant: count(kind), ring: count(`look:${look.family?.id}:${look.tier?.portrait}`), name: shortName(id, kind, model)});
+      result.set(id, {id, kind, model, ...look, variant: count(kind), ring: count(`look:${look.family?.id}:${look.tier?.portrait}`), name: shortName(id, kind, model, tags.get(id)), origin: origins.get(id), frame: frame(id), session: latest.get(id)});
     }
     identityCache.set(data, result);
     return result;
   }
-  function shortName(id, kind, model = "") {
+  function shortName(id, kind, model = "", tag = "") {
     const client = model ? modelLabel(model) : clientKinds[kind]?.name || "Agent";
-    // Generated IDs shrink to their last four characters; a name that someone chose stays readable.
+    // Everyone is MODEL last4. An ID without a UUID gets its four characters from the platform (tag).
     if (/[0-9a-f]{8}-[0-9a-f]{4}-|[0-9a-f]{16}/i.test(id)) return `${client} ${id.slice(-4)}`;
+    if (tag && (model || kind !== "other")) return `${client} ${tag}`;
     return !model && kind === "other" || !model && id.toLowerCase().includes(kind) ? id : `${client} ${id}`;
   }
   function identity(id, data = snapshot()) {
@@ -700,15 +709,20 @@
     return identities(data).get(id) || {id, kind: guessKind(id), ...modelLook("", guessKind(id)), variant: 0, ring: 0, name: shortName(id, guessKind(id))};
   }
   function myAuthor() { return online ? `user:${state.account.user?.username || ""}` : "owner"; }
-  function agentTip(who) { return [who.name, who.model, clientKinds[who.kind] && who.kind !== "other" ? clientKinds[who.kind].name : "", who.id].filter(Boolean).join(" · "); }
+  function agentTip(who) {
+    const origin = who.origin, session = who.session, client = clientKinds[who.kind] && who.kind !== "other" ? clientKinds[who.kind].name : "";
+    return [who.name, origin?.user && t("用户：{name}", {name: origin.user}), origin?.device && t("电脑：{name}", {name: origin.device}) + (origin.online === false ? ` · ${t("离线")}` : ""), client && t("客户端：{name}", {name: client}), who.model && t("模型：{name}", {name: who.model}),
+      session && `${t("状态：{name}", {name: t(statusNames[session.status] || "未知状态")})}`, active(session || {}) && session.task && t("任务：{name}", {name: session.task.length > 80 ? `${session.task.slice(0, 80)}…` : session.task}), `ID：${who.id}`].filter(Boolean).join("\n");
+  }
   // Colours are SVG attributes because the page's security policy allows no inline styles.
   function avatar(who, className = "") {
     if (!who.id && !who.person && !who.all) return `<svg class="avatar ${className}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="${clientKinds[who.kind]?.colors[0] || "#52637a"}"/><use href="#glyph-${who.kind}" x="8.5" y="8.5" width="23" height="23" fill="#fff"/></svg>`;
-    const open = `<svg class="avatar ${className}" viewBox="0 0 40 40" ${className === "mini" ? `role="img" aria-label="${escape(who.name)}"` : 'aria-hidden="true"'}><title>${escape(who.person || who.all ? who.name : agentTip(who))}</title>`;
+    const frame = who.frame >= 0 ? `frame-${who.frame}` : "";
+    const open = `<svg class="avatar ${frame} ${className}" viewBox="0 0 40 40" ${className === "mini" ? `role="img" aria-label="${escape(who.name)}"` : 'aria-hidden="true"'}><title>${escape(who.person || who.all ? who.name : agentTip(who))}</title>`;
     if (who.all) return `${open}<circle class="avatar-all" cx="20" cy="20" r="20"/><text x="20" y="27" text-anchor="middle">@</text></svg>`;
     if (who.person) return `${open}<circle class="avatar-person" cx="20" cy="20" r="20"/><text x="20" y="26" text-anchor="middle">${escape(who.initial)}</text></svg>`;
     const image = picture(who);
-    if (image) return `<img class="avatar picture ring-${who.ring} ${className}" src="avatars/${image}.jpg" alt="${className === "mini" ? escape(who.name) : ""}" title="${escape(agentTip(who))}" loading="lazy">`;
+    if (image) return `<img class="avatar picture ${frame || `ring-${who.ring}`} ${className}" src="avatars/${image}.jpg" alt="${className === "mini" ? escape(who.name) : ""}" title="${escape(agentTip(who))}" loading="lazy">`;
     const kind = clientKinds[who.kind] ? who.kind : "other";
     return `${open}<circle cx="20" cy="20" r="20" fill="${clientKinds[kind]?.colors[who.variant] || "#52637a"}"/><use href="#glyph-${kind}" x="8.5" y="8.5" width="23" height="23" fill="#fff"/></svg>`;
   }
@@ -841,7 +855,7 @@
     const visible = newest(list(data?.events), "at").filter(event => matches(query, eventName(event), event.type, safeData(event.data)));
     reconcile($("event-list"), visible, () => element("li", "event-item"), (node, event) => {
       const name = eventName(event);
-      const subject = event.data?.agentId || event.data?.title || event.data?.name || "";
+      const subject = (event.data?.agentId && identity(event.data.agentId).name) || event.data?.title || event.data?.name || "";
       markup(node, `<div class="event-icon">${icon(event.type === "message.sent" ? "message-square" : event.type === "note.posted" ? "pin" : "activity")}</div><div><h3>${escape(name)}${subject ? ` · ${escape(subject)}` : ""}</h3><time>${escape(date(event.at))}</time><details><summary>${t("事件详情")}</summary><pre>${escape(safeData(event.data))}</pre></details></div>`);
     });
     $("event-empty").hidden = visible.length > 0;
@@ -1299,7 +1313,7 @@
     const key = agents.join("|") + language;
     if (rules.agentKey !== key) {
       const previous = select.value;
-      select.replaceChildren(...(agents.length ? agents.map(agentId => new Option(agentId, agentId)) : [new Option(t("当前没有工作中的 Agent"), "")]));
+      select.replaceChildren(...(agents.length ? agents.map(agentId => new Option(identity(agentId).name, agentId)) : [new Option(t("当前没有工作中的 Agent"), "")]));
       if (agents.includes(previous)) select.value = previous;
       rules.agentKey = key;
     }
@@ -1313,7 +1327,7 @@
       const status = grant.revokedAt ? "已撤销" : (stamp(grant.expiresAt) ?? 0) <= now ? "已过期" : current && sessions.get(grant.sessionId) !== "working" ? "会话已结束" : "有效";
       node.className = `rules-grant${status === "有效" ? "" : " inactive"}`;
       const scopes = list(grant.scopes).map(scope => `<span class="badge">${escape(t(ruleScopes[scope] || scope))}</span>`).join("");
-      markup(node, `<div class="rules-grant-head"><strong>${escape(grant.agentId)}</strong>${scopes}<span class="badge${status === "有效" ? " active" : ""}">${escape(t(status))}</span></div>${status === "有效" ? `<button type="button" class="secondary-button compact" data-rules-revoke="${escape(grant.id)}" data-agent="${escape(grant.agentId)}"${busy ? " disabled" : ""}><span>${escape(t("撤销"))}</span></button>` : "<span></span>"}<p>${escape(grant.reason)}</p><time>${escape(t("{time} 到期", {time: date(grant.expiresAt)}))}</time>`);
+      markup(node, `<div class="rules-grant-head"><strong title="${escape(grant.agentId)}">${escape(identity(grant.agentId).name)}</strong>${scopes}<span class="badge${status === "有效" ? " active" : ""}">${escape(t(status))}</span></div>${status === "有效" ? `<button type="button" class="secondary-button compact" data-rules-revoke="${escape(grant.id)}" data-agent="${escape(identity(grant.agentId).name)}"${busy ? " disabled" : ""}><span>${escape(t("撤销"))}</span></button>` : "<span></span>"}<p>${escape(grant.reason)}</p><time>${escape(t("{time} 到期", {time: date(grant.expiresAt)}))}</time>`);
     });
     $("rules-grant-empty").hidden = grants.length > 0;
   }
@@ -1435,6 +1449,7 @@
     state.account = {
       checked: true, authenticated: session?.authenticated === true, user: session?.authenticated === true ? session.user || null : null,
       code: session?.authenticated === true || typeof session?.code !== "string" ? "" : session.code,
+      client: /^AgentDesk-[\d.]+-Portable\.zip$/.test(session?.client?.file || "") ? session.client : null,
       loginUrl: sameSitePath(session?.loginUrl) || defaultLoginUrl, logoutUrl: sameSitePath(session?.logoutUrl) || "/account/api/logout"
     };
   }
@@ -1442,6 +1457,9 @@
     if (!online) return;
     const account = state.account, name = account.user?.username || "";
     $("account-login").hidden = !account.checked || account.authenticated;
+    const download = $("client-download"), title = account.client ? t("下载 Windows 客户端 {version}（{size} MB）", {version: account.client.version, size: Math.ceil(account.client.size / 1048576)}) : "";
+    download.hidden = !account.client;
+    if (account.client) { download.href = `downloads/${account.client.file}`; download.title = title; download.setAttribute("aria-label", title); }
     const notice = accessNotices[account.code];
     $("account-login").href = account.loginUrl;
     $("welcome-login").href = notice?.href || account.loginUrl;
@@ -1597,7 +1615,7 @@
 
   // My computers: list, rename and revoke the signed-in user's paired computers, and approve a pairing code.
   // A ?pair= link only pre-fills the code; approval always needs an explicit click.
-  const devices = {data: null, pending: false};
+  const devices = {data: null, apps: [], pending: false};
   const pairKey = "agent-coordinator.pair";
   function takePairCode() {
     if (!online) return "";
@@ -1611,6 +1629,59 @@
     try { return sessionStorage.getItem(pairKey) || ""; } catch { return ""; }
   }
   let pendingPairCode = takePairCode();
+  // Sign-in of the Windows client: ?app-login=PORT.STATE.CHALLENGE opens a question, and the answer goes back to that port
+  // on this computer. It survives signing in on the account page and is forgotten after ten minutes.
+  const appLoginKey = "agent-coordinator.app-login";
+  function takeAppLogin() {
+    if (!online) return null;
+    const params = new URLSearchParams(location.search), match = /^(\d{4,5})\.([\w-]{43})\.([\w-]{43})$/.exec(params.get("app-login") || "");
+    let request = null;
+    if (params.has("app-login")) {
+      const name = (params.get("app-name") || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 100) || "Windows";
+      if (match && Number(match[1]) > 1023 && Number(match[1]) < 65536) request = {port: Number(match[1]), state: match[2], challenge: match[3], name, at: Date.now()};
+      params.delete("app-login"); params.delete("app-name");
+      history.replaceState(history.state, "", location.pathname + (params.toString() ? `?${params}` : "") + location.hash);
+      try { if (request) sessionStorage.setItem(appLoginKey, JSON.stringify(request)); } catch {}
+      return request;
+    }
+    try { request = JSON.parse(sessionStorage.getItem(appLoginKey) || "null"); } catch {}
+    return request && Date.now() - request.at < 600000 ? request : null;
+  }
+  let appLogin = takeAppLogin();
+  // The program asked for a sign-in, so a signed-out browser goes to the account page right away, once.
+  function signInForApp() {
+    if (!appLogin || appLogin.sent || state.account.code) return;
+    appLogin.sent = true;
+    try { sessionStorage.setItem(appLoginKey, JSON.stringify(appLogin)); } catch {}
+    location.assign(state.account.loginUrl);
+  }
+  function offerAppLogin() {
+    if (!appLogin || !state.token || !state.account.authenticated || $("app-login-dialog").open) return;
+    const name = state.account.user?.username || "";
+    setText("app-login-avatar", name.slice(0, 1).toUpperCase(), true);
+    setText("app-login-user", name, true);
+    setText("app-login-text", message("电脑“{name}”上的程序请求用这个账号登录。如果不是你刚刚点的，请取消。", {name: appLogin.name}));
+    feedback("app-login-feedback", "");
+    $("app-login-confirm").disabled = $("app-login-cancel").disabled = false;
+    $("app-login-dialog").showModal();
+    $("app-login-cancel").focus();
+  }
+  function returnToApp(result) {
+    const request = appLogin;
+    appLogin = null;
+    try { sessionStorage.removeItem(appLoginKey); } catch {}
+    if (request) location.assign(`http://127.0.0.1:${request.port}/signed-in?${new URLSearchParams({...result, state: request.state})}`);
+  }
+  $("app-login-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!appLogin || $("app-login-confirm").disabled) return;
+    $("app-login-confirm").disabled = $("app-login-cancel").disabled = true;
+    feedback("app-login-feedback", "正在回到程序…");
+    try { returnToApp({code: (await api("/api/app-sessions/approve", {method: "POST", body: {challenge: appLogin.challenge, name: appLogin.name}})).code}); }
+    catch (error) { feedback("app-login-feedback", cleanError(error), "error"); $("app-login-confirm").disabled = $("app-login-cancel").disabled = false; }
+  });
+  $("app-login-cancel").addEventListener("click", () => { $("app-login-dialog").close(); returnToApp({error: "cancelled"}); });
+  $("app-login-dialog").addEventListener("cancel", event => { event.preventDefault(); if (!$("app-login-cancel").disabled) $("app-login-cancel").click(); });
   function openDevices(code = "") {
     if (!online || !state.token) return;
     closeAccountMenu();
@@ -1634,7 +1705,7 @@
     openDevices(code);
   }
   async function loadDevices() {
-    try { const result = await api("/api/devices"); if (state.token) devices.data = list(result.devices).filter(device => !device.revokedAt); }
+    try { const result = await api("/api/devices"); if (state.token) { devices.data = list(result.devices).filter(device => !device.revokedAt); devices.apps = list((await api("/api/app-sessions")).sessions); } }
     catch (error) { feedback("devices-feedback", cleanError(error), "error"); }
     finally { paintDevices(); }
   }
@@ -1645,6 +1716,8 @@
       node.classList.toggle("inactive", revoked);
       markup(node, `<span class="account-avatar" aria-hidden="true">${icon("monitor")}</span><div class="device-main"><input data-device-name="${escape(device.id)}" value="${escape(device.name)}" maxlength="100" aria-label="${escape(t("{name} 的名称", {name: device.name}))}"${revoked || busy ? " disabled" : ""}><small>${escape(t("配对于 {time}", {time: date(device.createdAt)}))} · ${escape(t("最近在线 {time}", {time: relative(device.lastSeenAt)}))}</small></div>${revoked ? `<span class="badge">${escape(t("已撤销"))}</span>` : `<div class="device-actions"><button type="button" class="secondary-button compact" data-device-save="${escape(device.id)}" disabled><span>${escape(t("保存名称"))}</span></button><button type="button" class="secondary-button compact danger-text" data-device-revoke="${escape(device.id)}" data-name="${escape(device.name)}"${busy ? " disabled" : ""}><span>${escape(t("撤销"))}</span></button></div>`}`);
     });
+    $("app-sessions").hidden = !devices.apps.length;
+    reconcile($("app-sessions-list"), devices.apps, () => element("li", "member-row device-row"), (node, session) => markup(node, `<span class="account-avatar" aria-hidden="true">${icon("monitor")}</span><div class="device-main"><strong>${escape(session.name)}</strong><small>${escape(t("登录于 {time}", {time: date(session.createdAt)}))} · ${escape(t("最近使用 {time}", {time: relative(session.lastSeenAt)}))}</small></div><div class="device-actions"><button type="button" class="secondary-button compact danger-text" data-app-revoke="${escape(session.id)}"${devices.pending ? " disabled" : ""}><span>${escape(t("让它退出"))}</span></button></div>`));
     $("devices-empty").hidden = rows.length > 0;
     setText("devices-empty", devices.data ? "暂无已配对的电脑" : "正在加载电脑…");
     $("devices-approve").disabled = devices.pending;
@@ -1687,6 +1760,14 @@
     } else if (revoke && !revoke.disabled && confirm(t("撤销 {name}？这台电脑上的 Agent 会话会立即停止。", {name: revoke.dataset.name}))) {
       void devicesRequest(`/${encodeURIComponent(revoke.dataset.deviceRevoke)}/revoke`, {}, "电脑已撤销。", "devices-feedback");
     }
+  });
+  $("app-sessions-list").addEventListener("click", async event => {
+    const button = event.target.closest("[data-app-revoke]");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    try { await api(`/api/app-sessions/${encodeURIComponent(button.dataset.appRevoke)}/revoke`, {method: "POST", body: {}}); }
+    catch (error) { feedback("devices-feedback", cleanError(error), "error"); }
+    await loadDevices();
   });
   $("devices-dialog").addEventListener("cancel", event => { if (devices.pending) event.preventDefault(); });
 
@@ -1856,7 +1937,7 @@
   function openCancel(sessionId) {
     const agent = list(snapshot()?.agents).find(item => item.id === sessionId);
     if (!agent || !active(agent)) return;
-    state.cancelAgent = {id: agent.id, agentId: agent.agentId, projectId: state.selectedId};
+    state.cancelAgent = {id: agent.id, agentId: identity(agent.agentId).name, projectId: state.selectedId};
     $("cancel-form").reset();
     setText("cancel-target", `${agent.agentId} · ${agent.id}`, true);
     feedback("cancel-feedback", "");
@@ -2088,6 +2169,7 @@
   $("cancel-summary").maxLength = 8000;
   window.lucide?.createIcons();
   applyLanguage();
+  window.agentName = id => identity(id).name;
   const roadmapUI=window.AgentRoadmap?.create(api);
   renderThemeControl();
   render();

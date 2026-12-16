@@ -1,14 +1,14 @@
 {
-  "release": "20261216T103029JST",
-  "previousRelease": "20261216T055627JST",
+  "release": "20261216T112602JST",
+  "previousRelease": "20261216T103029JST",
   "url": "https://chufa.wang/agents/",
-  "buildId": "926760d7074f3889109d2542",
-  "archiveSha256": "2b2930bcd48f007d8cb25a4caf51983ae3a2fcdf80010da0c41cc36e23825d51",
-  "releaseFileCount": 159,
-  "unitAndApiTests": 158,
-  "browserSuites": 13,
-  "sourceHead": "72bc479c26e8ed995bbc32eb35d15a4e15cc13dd",
-  "sourceState": "built just before the 0.4.0 commit on top of sourceHead; differences: this record, deploy/README.md, the previous status glow lines kept on the live site, and undeclared Codex agents shown as GPT (public/agent-models.js, not live yet)",
+  "buildId": "3194c7f3caa01308802739af",
+  "archiveSha256": "ba4a9685eb1c0bb52c2cd1aeb94400c484af8a4b3df606dfff042b5f4c5c229c",
+  "releaseFileCount": 162,
+  "unitAndApiTests": 160,
+  "browserSuites": 14,
+  "sourceHead": "03a5cbd179d93b7303661c7f9035a1165ca354df",
+  "sourceState": "built just before the 0.4.1 commit on top of sourceHead; differences: this record and the previous status glow lines kept on the live site",
   "capabilities": [
     "deviceSync",
     "projectRequests",
@@ -18,12 +18,18 @@
     "reactions",
     "clientKinds",
     "agentModels",
-    "avatarStyles"
+    "avatarStyles",
+    "appSignIn"
   ],
   "liveDataRehearsal": true,
   "identityServiceChanged": false,
   "nginxChanged": false,
   "businessRecordsPreserved": true,
   "pendingLocalVisual": "wider brighter status glow; current production CSS retained",
-  "centralIdentitySource": "332b7177c92235ea1d197a9026964c4e3b323d9f"
+  "centralIdentitySource": "332b7177c92235ea1d197a9026964c4e3b323d9f",
+  "client": {
+    "version": "0.4.1",
+    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.4.1-Portable.zip",
+    "sha256": "ef247c3ec620ac2510681d0d714966873391daafb409f03b7761107863768403"
+  }
 }

@@ -24,8 +24,8 @@ namespace AgentDesk.Core
 
     public static class UpdateClient
     {
-        public const string OfficialSource = "https://chufa.wang/downloads/agent-platform/version.json";
-        const string OfficialFolder = "/downloads/agent-platform/";
+        public const string OfficialSource = "https://chufa.wang/agents/downloads/version.json";
+        const string OfficialFolder = "/agents/downloads/";
 
         public static Uri Https(string text)
         {

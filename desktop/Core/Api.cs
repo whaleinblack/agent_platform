@@ -29,7 +29,8 @@ namespace AgentDesk.Core
     // HTTP client for the online platform and the central account service, with the same error handling as the
     // web client's api(). Signing in works like the account page: identifier and password go over HTTPS to
     // /account/api/login and the server answers with the chufa_session cookie; writes then carry the session's
-    // CSRF token. The password is never stored; only the session cookie is kept (see SessionStore).
+    // CSRF token. Signing in through the browser gives this program its own credential (app_…) instead of a cookie.
+    // The password is never stored; only the cookie or the credential is kept (see SessionStore).
     public sealed class Api
     {
         const string CookieName = "chufa_session";
@@ -38,6 +39,7 @@ namespace AgentDesk.Core
         readonly Uri baseUri;
         readonly bool persistSession;
         string storedCookie = "";
+        string appToken = "";
 
         public Api(string baseUrl, string devCookie)
         {
@@ -47,7 +49,8 @@ namespace AgentDesk.Core
             http = new HttpClient(new HttpClientHandler { CookieContainer = cookies, UseCookies = true, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(12) };
             storedCookie = persistSession ? SessionStore.Load(Origin) : "";
             var initial = persistSession ? storedCookie : devCookie;
-            if (initial != "")
+            if (initial.StartsWith("app_", StringComparison.Ordinal)) appToken = initial;
+            else if (initial != "")
             {
                 try { cookies.Add(new Cookie(CookieName, initial, "/", baseUri.Host) { Secure = baseUri.Scheme == "https", HttpOnly = true }); }
                 catch (CookieException) { SessionStore.Clear(Origin); storedCookie = ""; }
@@ -57,6 +60,8 @@ namespace AgentDesk.Core
         public string Origin => baseUri.GetLeftPart(UriPartial.Authority);
         public string Token { get; set; } = "";
         public int Generation { get; set; }
+        // Counts successful sign-ins, so that a slow sign-out does not end a newer one.
+        public int SignIns { get; private set; }
         public event EventHandler SignInRequired;
 
         // A password only ever goes over HTTPS (or to a local development server).
@@ -78,7 +83,7 @@ namespace AgentDesk.Core
         {
             foreach (var cookie in cookies.GetCookies(baseUri).Cast<Cookie>().Where(cookie => cookie.Name == CookieName)) cookie.Expired = true;
             if (persistSession) SessionStore.Clear(Origin);
-            storedCookie = "";
+            storedCookie = appToken = "";
             Token = "";
         }
 
@@ -88,7 +93,8 @@ namespace AgentDesk.Core
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
             request.Headers.TryAddWithoutValidation("Origin", Origin);
-            if (!string.IsNullOrEmpty(Token) && url.StartsWith(BaseUrl + "/", StringComparison.Ordinal)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+            var credential = string.IsNullOrEmpty(Token) ? appToken : Token;
+            if (!string.IsNullOrEmpty(credential) && url.StartsWith(BaseUrl + "/", StringComparison.Ordinal)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
             if (body != null) request.Content = new StringContent(Json.Write(body), Encoding.UTF8, "application/json");
             HttpResponseMessage response;
             try { response = await http.SendAsync(request, cancel).ConfigureAwait(true); }
@@ -130,14 +136,31 @@ namespace AgentDesk.Core
             var (status, data) = await Exchange(Origin + "/account/api/login", "POST", new Dictionary<string, object> { ["identifier"] = identifier, ["password"] = password });
             if (status < 200 || status >= 300) throw new ApiError("暂时无法完成操作，请重试。", status, J.Str(data, "code"));
             if (SessionCookie == null) throw new ApiError("服务器返回了无效的数据。", status);
+            // Answers to requests from before the sign-in say "signed out" and must not undo it.
+            Generation++;
+            SignIns++;
             PersistSession();
         }
 
-        // Revokes the session centrally (all services), then forgets it here even if the server can't be reached.
+        // Sign-in through the browser: exchanges the one-time code for this program's own credential.
+        public async Task LoginWithCode(string code, string verifier)
+        {
+            var (status, data) = await Exchange(BaseUrl + "/api/app-sessions/token", "POST", new Dictionary<string, object> { ["code"] = code, ["verifier"] = verifier });
+            var token = J.Str(data, "token");
+            if (status < 200 || status >= 300 || !token.StartsWith("app_", StringComparison.Ordinal)) throw new ApiError("暂时无法完成操作，请重试。", status, J.Str(data, "code"));
+            ForgetSession();
+            Generation++;
+            SignIns++;
+            appToken = token;
+            if (persistSession) SessionStore.Save(Origin, token);
+        }
+
+        // Revokes this program's own sign-in, or the cookie session centrally (all services), then forgets it here even if the server can't be reached.
         public async Task Logout()
         {
-            try { await Exchange(Origin + "/account/api/logout", "POST", new Dictionary<string, object>()); }
-            finally { ForgetSession(); }
+            var before = SignIns;
+            try { await Exchange(appToken != "" ? BaseUrl + "/api/app-sessions/current/revoke" : Origin + "/account/api/logout", "POST", new Dictionary<string, object>()); }
+            finally { if (before == SignIns) ForgetSession(); }
         }
     }
 }

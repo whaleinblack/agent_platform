@@ -112,7 +112,10 @@ namespace AgentDesk
         async Task Bootstrap()
         {
             // A failed session check is a connection error, not a sign-out; only an explicit answer signs out.
+            var signIns = Api.SignIns;
             var session = await Api.Send("/api/auth/session");
+            // WPF runs each continuation separately, so a sign-in can complete between the answer and this line.
+            if (signIns != Api.SignIns) throw new ApiError("登录状态已变化，请重试。", 0) { Stale = true };
             var authenticated = J.Bool(session, "authenticated");
             accountUser = authenticated ? J.Obj(session, "user") : null;
             accountCode = authenticated ? "" : J.Str(session, "code");
@@ -143,6 +146,7 @@ namespace AgentDesk
             if (busy) { queued = true; return; }
             timer.Stop();
             busy = true;
+            var signIns = Api.SignIns;
             RenderConnection();
             try
             {
@@ -168,7 +172,7 @@ namespace AgentDesk
             }
             catch (ApiError error)
             {
-                if (error.Stale) { }
+                if (error.Stale || signIns != Api.SignIns) { }
                 else if (error.SignInRequired) RequireSignIn();
                 else
                 {
@@ -335,9 +339,9 @@ namespace AgentDesk
         {
             var user = J.Str(agent, "userDisplayName") is var display && display != "" ? display : J.Str(agent, "username");
             var device = J.Str(agent, "deviceName");
-            return user == "" && device == "" ? "" : I18n.T("来自 {user} · {device}", "user", user == "" ? "—" : user, "device", device == "" ? "—" : device);
+            return user == "" && device == "" ? "" : I18n.T("用户 {user} · 电脑 {device}", "user", user == "" ? "—" : user, "device", device == "" ? "—" : device);
         }
-        static string StatusName(string status) => I18n.T(StatusNames.TryGetValue(status, out var name) ? name : status == "" ? "未知状态" : status);
+        internal static string StatusName(string status) => I18n.T(StatusNames.TryGetValue(status, out var name) ? name : status == "" ? "未知状态" : status);
 
         void RenderAgents()
         {
@@ -362,7 +366,7 @@ namespace AgentDesk
                     Id = J.Str(a, "id"), AgentId = J.Str(a, "agentId"), Who = Person(J.Str(a, "agentId")), Task = J.Str(a, "task"), Origin = Origin(a), Status = J.Str(a, "status"), StatusName = StatusName(J.Str(a, "status")),
                     Progress = Progress(a), Files = J.Arr(a, "files").Count().ToString(CultureInfo.InvariantCulture), Claims = I18n.T("申领 {n}", "n", J.Arr(a, "claimedFiles").Count()),
                     Conflicts = conflictCount > 0 ? I18n.T("{n} 处冲突", "n", conflictCount) : "", Heartbeat = Format.Relative(J.Time(a, "lastHeartbeatAt")), HeartbeatTip = Format.Date(J.Time(a, "lastHeartbeatAt")),
-                    Lease = Lease(a), Expired = expired, Active = Active(a), Selected = J.Str(a, "id") == selectedSession, CancelTip = I18n.T("终止 {agent} 的会话", "agent", J.Str(a, "agentId"))
+                    Lease = Lease(a), Expired = expired, Active = Active(a), Selected = J.Str(a, "id") == selectedSession, CancelTip = I18n.T("终止 {agent} 的会话", "agent", Person(J.Str(a, "agentId")).Name)
                 };
             }).ToList();
             Collections.Reconcile(agentRows, rows, (current, incoming) => current.CopyFrom(incoming));
@@ -371,7 +375,7 @@ namespace AgentDesk
             var selected = agents.FirstOrDefault(a => J.Str(a, "id") == selectedSession);
             if (selected == null) selectedSession = "";
             SessionDetail.Visibility = selected != null ? Visibility.Visible : Visibility.Collapsed;
-            if (selected != null) SessionDetail.Content = DetailView.Build(selected, Person(J.Str(selected, "agentId")), StatusName(J.Str(selected, "status")), Origin(selected), Progress(selected), CloseDetail);
+            if (selected != null) SessionDetail.Content = DetailView.Build(selected, Person, StatusName(J.Str(selected, "status")), Origin(selected), Progress(selected), CloseDetail);
         }
 
         void CloseDetail() { selectedSession = ""; RenderAgents(); }
@@ -401,7 +405,7 @@ namespace AgentDesk
                 var week = groups.FirstOrDefault(g => g.Key == id) ?? new NoteWeek { Key = id, Id = selectedId + ":" + id, Label = label };
                 if (!groups.Contains(week)) groups.Add(week);
                 var time = J.Time(note, "createdAt") is DateTime at ? TimeZoneInfo.ConvertTimeFromUtc(at, Tokyo).ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture) : I18n.T("未知时间");
-                week.Notes.Add(new NoteItem { Id = J.Str(note, "id"), Title = J.Str(note, "title"), Author = J.Str(note, "authorAgentId"), Time = time, Text = J.Str(note, "text"), Tags = J.Strs(note, "tags").ToList() });
+                week.Notes.Add(new NoteItem { Id = J.Str(note, "id"), Title = J.Str(note, "title"), Author = Person(J.Str(note, "authorAgentId")).Name, Time = time, Text = J.Str(note, "text"), Tags = J.Strs(note, "tags").ToList() });
             }
             groups = groups.OrderBy(g => g.Key == "undated").ThenByDescending(g => g.Key, StringComparer.Ordinal).ToList();
             foreach (var week in groups)
@@ -440,7 +444,7 @@ namespace AgentDesk
             var items = Newest(J.Objs(data, "events"), "at").Select(e =>
             {
                 var detail = J.Obj(e, "data");
-                var subject = new[] { J.Str(detail, "agentId"), J.Str(detail, "title"), J.Str(detail, "name") }.FirstOrDefault(v => v != "") ?? "";
+                var subject = new[] { J.Str(detail, "agentId") is var subjectId && subjectId != "" ? Person(subjectId).Name : "", J.Str(detail, "title"), J.Str(detail, "name") }.FirstOrDefault(v => v != "") ?? "";
                 var type = J.Str(e, "type");
                 return new EventItem { Id = J.Str(e, "id") is var id && id != "" ? id : J.Str(e, "at") + type, Title = Name(e) + (subject != "" ? " · " + subject : ""), Time = Format.Date(J.Time(e, "at")), Details = Pretty(J.Get(e, "data")), Icon = type == "message.sent" ? "message-square" : type == "note.posted" ? "pin" : "activity" };
             }).Where(e => Matches(query, e.Title, e.Details)).GroupBy(e => e.Id).Select(g => g.First()).ToList();

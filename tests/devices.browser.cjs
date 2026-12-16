@@ -45,7 +45,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
   const joined=await ok('/api/agents/join',{method:'POST',token:paired.token,body:{projectId:alpha.id,agentId:'codex-local',task:'Wire per-computer folders',files:[]}});
   assert.equal(joined.session.deviceName,'Studio laptop');assert.equal(joined.session.username,'preview');
   await page.locator(`[data-project-id="${alpha.id}"]`).click();await page.locator('#refresh-button').click();
-  await page.waitForFunction(()=>document.getElementById('agent-rows').textContent.includes('来自 preview · Studio laptop'));
+  await page.waitForFunction(()=>document.getElementById('agent-rows').textContent.includes('用户 preview · 电脑 Studio laptop'));
 
   // Shared lists in settings (manage): repositories and page addresses, several entries each.
   await page.locator('#project-settings-button').click();assert.equal(await page.locator('#settings-root').isVisible(),false,'Online settings have no single root');

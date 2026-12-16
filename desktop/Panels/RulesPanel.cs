@@ -323,7 +323,7 @@ namespace AgentDesk.Panels
                 var previous = Ui.Value(grantAgent);
                 grantAgent.Items.Clear();
                 if (working.Count == 0) grantAgent.Items.Add(new ComboBoxItem { Tag = "", Content = I18n.T("当前没有工作中的 Agent") });
-                foreach (var agent in working) grantAgent.Items.Add(new ComboBoxItem { Tag = agent, Content = agent });
+                foreach (var agent in working) grantAgent.Items.Add(new ComboBoxItem { Tag = agent, Content = Identities.Find(snapshot, agent, "").Name });
                 grantAgent.SelectedItem = grantAgent.Items.Cast<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == previous) ?? grantAgent.Items[0];
                 agentKey = key;
             }
@@ -338,7 +338,7 @@ namespace AgentDesk.Panels
                 // The server only honours grants for a session that is still working.
                 var status = J.Str(grant, "revokedAt") != "" ? "已撤销" : (J.Time(grant, "expiresAt") ?? DateTime.MinValue) <= now ? "已过期" : snapshot != null && (!sessions.TryGetValue(J.Str(grant, "sessionId"), out var s) || s != "working") ? "会话已结束" : "有效";
                 var head = new WrapPanel();
-                head.Children.Add(Ui.Text(J.Str(grant, "agentId"), 13, "B.Text", FontWeights.SemiBold, new Thickness(0, 0, 8, 0)));
+                head.Children.Add(Ui.Text(Identities.Find(snapshot, J.Str(grant, "agentId"), "").Name, 13, "B.Text", FontWeights.SemiBold, new Thickness(0, 0, 8, 0)));
                 foreach (var scope in J.Strs(grant, "scopes")) { var b = Ui.Badge("", I18n.T(Scopes.TryGetValue(scope, out var n) ? n : scope)); b.Margin = new Thickness(0, 0, 6, 0); head.Children.Add(b); }
                 head.Children.Add(Ui.Badge(status == "有效" ? "active" : "", I18n.T(status)));
                 var row = new DockPanel();
@@ -347,7 +347,7 @@ namespace AgentDesk.Panels
                     var grantId = J.Str(grant, "id");
                     var revoke = Ui.Button("SecondaryButton", "撤销", compact: true, click: async (sender, e) =>
                     {
-                        if (await host.Confirm(I18n.T("撤销 {agent} 的规则修改授权？", "agent", J.Str(grant, "agentId")), "撤销", true))
+                        if (await host.Confirm(I18n.T("撤销 {agent} 的规则修改授权？", "agent", Identities.Find(snapshot, J.Str(grant, "agentId"), "").Name), "撤销", true))
                             await Request("revoke", "/grants", new Dictionary<string, object> { ["grantId"] = grantId, ["revoke"] = true }, "授权已撤销。");
                     });
                     revoke.IsEnabled = !busy;

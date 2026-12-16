@@ -1,10 +1,11 @@
 # End-to-end check of in-app sign-in, driving the real window through UI Automation against the local dev server
 # (fake identity, throwaway password, temporary settings folder). Nothing touches production.
 # Run after Build.ps1:  powershell -ExecutionPolicy Bypass -File desktop\tests\sign-in.uia.ps1
+param([string]$Configuration = 'Release')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $desktop = Split-Path $PSScriptRoot
-$exe = Join-Path $desktop 'bin\Release\AgentDesk.exe'
+$exe = Join-Path $desktop "bin\$Configuration\AgentDesk.exe"
 $work = Join-Path $desktop 'obj\sign-in-test'
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -35,8 +36,8 @@ function Find([string]$id) {
   $script:root.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
 }
 function Text([string]$id) { $element = Find $id; if ($element) { $element.Current.Name } else { '' } }
-function Set-Value([string]$id, [string]$value) { (Find $id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($value) }
-function Invoke-Control([string]$id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Set-Value([string]$id, [string]$value) { (Wait-Until { Find $id } $id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($value) }
+function Invoke-Control([string]$id) { (Wait-Until { Find $id } $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Sign-In([string]$user, [string]$password) {
   Wait-Until { Find 'LoginIdentifier' } 'sign-in form' | Out-Null
   Set-Value 'LoginIdentifier' $user
@@ -53,6 +54,30 @@ try {
   Start-App
   Wait-Until { Find 'LoginIdentifier' } 'sign-in form' | Out-Null
   Pass 'signed out: the form is shown'
+
+  # Through the browser: the page belongs to the same account, and the answer comes back to a port on this computer.
+  Invoke-Control 'BrowserLoginButton'
+  $opened = Wait-Until { $file = Join-Path $work 'data\opened-url.txt'; if (Test-Path $file) { Get-Content $file -Raw } } 'browser address'
+  Check ($opened -match '\?app-login=(\d+)\.([\w-]{43})\.([\w-]{43})&app-name=') 'the browser opens with a one-time request'
+  $returnPort, $state, $challenge = $Matches[1], $Matches[2], $Matches[3]
+  $web = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+  $origin = $dev.base -replace '/agents$', ''
+  Invoke-RestMethod "$origin/account/api/login" -Method Post -ContentType 'application/json' -Headers @{ Origin = $origin } -Body (@{ identifier = 'preview'; password = $dev.password } | ConvertTo-Json) -WebSession $web | Out-Null
+  $csrf = (Invoke-RestMethod "$($dev.base)/api/auth/session" -WebSession $web).token
+  $code = (Invoke-RestMethod "$($dev.base)/api/app-sessions/approve" -Method Post -ContentType 'application/json' -Headers @{ Origin = $origin; Authorization = "Bearer $csrf" } -Body (@{ challenge = $challenge; name = 'UIA' } | ConvertTo-Json) -WebSession $web).code
+  try { Invoke-WebRequest "http://127.0.0.1:$returnPort/signed-in?code=$code&state=$('x' * 43)" -UseBasicParsing | Out-Null; $refused = $false } catch { $refused = $true }
+  Check ($refused -and (Find 'BrowserLoginButton')) 'an answer with another state is refused'
+  Check ((Invoke-WebRequest "http://127.0.0.1:$returnPort/signed-in?code=$code&state=$state" -UseBasicParsing).Content -match 'Signed in') 'the browser shows that it is done'
+  Wait-Until { (Text 'AccountName') -eq 'preview' } 'signed in through the browser' | Out-Null
+  Pass 'confirmed in the browser: signed in without a password'
+  Stop-App
+  Start-App
+  Wait-Until { (Text 'AccountName') -eq 'preview' } 'restored browser sign-in' | Out-Null
+  Pass 'restart: the browser sign-in is kept'
+  Invoke-Control 'AccountButton'
+  (Wait-Until { [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'AccountSignOut')) } 'sign-out menu item').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  Wait-Until { Find 'LoginIdentifier' } 'form after sign-out' | Out-Null
+  Check ((Session-Files).Count -eq 0) 'sign out: the browser sign-in is removed'
 
   Sign-In 'preview' 'wrong-password'
   Wait-Until { (Text 'LoginFeedback') -like 'Incorrect account or password*' } 'wrong-password message' | Out-Null

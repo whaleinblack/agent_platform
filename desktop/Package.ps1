@@ -2,7 +2,7 @@
 #   dist\AgentDesk-<version>-Portable.zip  (program files, the local service in bridge\ and its Node.js runtime;
 #                                            settings and credentials stay in the user profile)
 #   dist\version.json                       ({version, downloadUrl, notes, sha256}, same format as the soundboard)
-# Upload both to https://chufa.wang/downloads/agent-platform/ through the restricted publishing channel.
+# deploy/publish-client.py puts both into https://chufa.wang/agents/downloads/, where the web page and the app find them.
 param([string]$Notes = '', [string]$Node = (Get-Command node.exe).Source)
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'Build.ps1')
@@ -14,6 +14,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 foreach ($file in 'AgentDesk.exe', 'AgentDesk.Updater.exe') { Copy-Item (Join-Path $bin $file) $stage }
 Copy-Item (Join-Path $PSScriptRoot 'README.txt') $stage
+Copy-Item (Join-Path $PSScriptRoot 'LET_AI_README.md') $stage
 Copy-Item (Join-Path (Split-Path $PSScriptRoot) 'THIRD_PARTY_NOTICES.md') (Join-Path $stage 'THIRD_PARTY_NOTICES.txt')
 # The local service runs from the same sources as the repository, on a bundled runtime, so users install nothing.
 $repo = Split-Path $PSScriptRoot
@@ -40,6 +41,6 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Remove-Item -Recurse -Force $stage
 $stream = [System.IO.File]::OpenRead($zip)
 try { $sha = -join ([System.Security.Cryptography.SHA256]::Create().ComputeHash($stream) | ForEach-Object { $_.ToString('X2') }) } finally { $stream.Dispose() }
-$manifest = [ordered]@{ version = $version; downloadUrl = "https://chufa.wang/downloads/agent-platform/AgentDesk-$version-Portable.zip"; notes = $Notes; sha256 = $sha }
+$manifest = [ordered]@{ version = $version; downloadUrl = "https://chufa.wang/agents/downloads/AgentDesk-$version-Portable.zip"; notes = $Notes; sha256 = $sha }
 [System.IO.File]::WriteAllText((Join-Path $dist 'version.json'), ($manifest | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
 Write-Output "Packaged $zip ($((Get-Item $zip).Length) bytes, SHA-256 $sha)"

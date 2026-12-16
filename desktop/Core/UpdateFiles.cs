@@ -24,7 +24,7 @@ namespace AgentDesk.Core
     public static class UpdateFiles
     {
         public const long MaximumPackageBytes = 64L * 1024 * 1024;
-        static readonly string[] ProgramFiles = { "AgentDesk.exe", "AgentDesk.exe.config", "AgentDesk.Updater.exe", "AgentDesk.pdb", "README.txt", "LICENSE.txt", "THIRD_PARTY_NOTICES.txt" };
+        static readonly string[] ProgramFiles = { "AgentDesk.exe", "AgentDesk.exe.config", "AgentDesk.Updater.exe", "AgentDesk.pdb", "README.txt", "LET_AI_README.md", "LICENSE.txt", "THIRD_PARTY_NOTICES.txt" };
 
         static readonly string[] BridgeFiles = { "node.exe", "NODE_LICENSE.txt", "AGENT_PROTOCOL.md", "package.json" };
 

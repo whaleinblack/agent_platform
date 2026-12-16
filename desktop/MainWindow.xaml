@@ -283,12 +283,17 @@
                 </Button>
                 <!-- Same request as the chufa.wang account page: sent over HTTPS, verified by the server. -->
                 <StackPanel x:Name="SignInForm" Width="340" Margin="0,12,0,0" Visibility="Collapsed">
+                  <Button x:Name="BrowserLoginButton" Style="{StaticResource PrimaryButton}" Margin="0,8,0,0" Click="OnBrowserLogin">
+                    <StackPanel Orientation="Horizontal"><c:Icon Kind="globe" Size="15"/><TextBlock x:Name="BrowserLoginText" Text="{l:T '用浏览器登录'}" Margin="7,0,0,0"/></StackPanel>
+                  </Button>
+                  <TextBlock x:Name="BrowserLoginHint" Text="{l:T '使用浏览器里已登录的 chufa.wang 账号，确认后自动回到这里。'}" FontSize="12" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/>
+                  <TextBlock Text="{l:T '或用账号密码登录'}" FontSize="12" Foreground="{DynamicResource B.Muted}" HorizontalAlignment="Center" Margin="0,18,0,0"/>
                   <TextBlock Style="{StaticResource Label}" Text="{l:T '账号或邮箱'}"/>
                   <TextBox x:Name="LoginIdentifier" Style="{StaticResource Field}" MaxLength="320" KeyDown="OnLoginKey"/>
                   <TextBlock Style="{StaticResource Label}" Text="{l:T '密码'}"/>
                   <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordField}" KeyDown="OnLoginKey"/>
                   <TextBlock x:Name="LoginFeedback" FontSize="12" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" Margin="0,10,0,0" MinHeight="18"/>
-                  <Button x:Name="LoginButton" Style="{StaticResource PrimaryButton}" Margin="0,6,0,0" Click="OnLogin">
+                  <Button x:Name="LoginButton" Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" Click="OnLogin">
                     <StackPanel Orientation="Horizontal"><c:Icon Kind="log-in" Size="15"/><TextBlock x:Name="LoginButtonText" Text="{l:T '登录'}" Margin="7,0,0,0"/></StackPanel>
                   </Button>
                   <Button x:Name="LoginAccountLink" Style="{StaticResource LinkButton}" HorizontalAlignment="Center" Margin="0,14,0,0" FontSize="12" Content="{l:T '注册或管理账号（在浏览器中打开）'}" Click="OnAccountSettings"/>
@@ -410,7 +415,7 @@
                                       <Button Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left">
                                         <Button.Template>
                                           <ControlTemplate TargetType="Button">
-                                            <DockPanel Background="Transparent" ToolTip="{Binding AgentId}"><c:AgentAvatar Who="{Binding Who}" Size="24" Margin="0,0,8,0"/><TextBlock x:Name="name" Text="{Binding Who.Name}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextWrapping="Wrap"/></DockPanel>
+                                            <DockPanel Background="Transparent" ToolTip="{Binding Who.Tip}"><c:AgentAvatar Who="{Binding Who}" Size="24" Margin="0,0,8,0"/><TextBlock x:Name="name" Text="{Binding Who.Name}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextWrapping="Wrap"/></DockPanel>
                                             <ControlTemplate.Triggers>
                                               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="name" Property="Foreground" Value="{DynamicResource B.Orange}"/><Setter TargetName="name" Property="TextDecorations" Value="Underline"/></Trigger>
                                             </ControlTemplate.Triggers>

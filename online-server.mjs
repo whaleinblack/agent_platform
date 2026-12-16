@@ -7,7 +7,7 @@ if(!path.isAbsolute(config.data||'')||!path.isAbsolute(config.identityTokenFile|
 if(new URL(config.origin).protocol!=='https:')throw Error('Hosted mode requires HTTPS.');
 const identity=new IdentityClient({baseUrl:config.identityBaseUrl,token:(await readFile(config.identityTokenFile,'utf8')).trim()});
 const coordinator=new Coordinator(config.data,{metadataOnly:true});const online=new OnlineAccess(coordinator,{identity,origin:config.origin,basePath:config.basePath||'/agents'});
-const server=createHttpServer(coordinator,path.join(import.meta.dirname,'public'),{port:config.port,online,remoteMcp:config.remoteMcp===false?null:new RemoteMcp(online),buildId:await coreBuildId(import.meta.dirname)});
+const server=createHttpServer(coordinator,path.join(import.meta.dirname,'public'),{port:config.port,online,downloads:config.downloads||path.join(path.dirname(config.data),'downloads'),remoteMcp:config.remoteMcp===false?null:new RemoteMcp(online),buildId:await coreBuildId(import.meta.dirname)});
 let sweep;
 try{
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(config.port,'127.0.0.1',resolve);});

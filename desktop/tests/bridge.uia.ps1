@@ -91,9 +91,9 @@ try {
   $info.EnvironmentVariables['AGENT_BRIDGE_DATA'] = Join-Path $data 'bridge'
   $info.EnvironmentVariables['AGENT_BRIDGE_BASE'] = $dev.base
   $client = [Diagnostics.Process]::Start($info)
-  $joined = Call-Tool 'register' @{ project = $project.id; agent_id = 'uia-agent'; task = 'UI check'; files = @('evidence/**'); runtime = 'claude' }
+  $joined = Call-Tool 'register' @{ project = $project.id; agent_id = 'uia-agent'; model = 'Test Model 1'; task = 'UI check'; files = @('evidence/**'); runtime = 'claude' }
   Check ($joined.status -eq 'working') 'an MCP client registers through stdio'
-  Wait-Until { Find-Text 'Claude uia-agent' } 'agent in dialog' | Out-Null
+  Wait-Until { Find-Text ('Test Model 1 ' + $joined.session.Substring($joined.session.Length - 4)) } 'agent in dialog' | Out-Null
   Check $true 'the app lists the connected agent by its client name'
   Check ([bool](Find 'ReportTarget') -and -not (Service-Status).reports) 'problem reports are off until an agent is chosen'
 

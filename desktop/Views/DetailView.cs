@@ -12,8 +12,9 @@ namespace AgentDesk.Views
     // Session detail card (.session-detail): header, task, progress, times, declared/claimed files, conflicts, handoff.
     public static class DetailView
     {
-        public static FrameworkElement Build(Dictionary<string, object> agent, Who who, string statusName, string origin, string progress, Action close)
+        public static FrameworkElement Build(Dictionary<string, object> agent, Func<string, Who> person, string statusName, string origin, string progress, Action close)
         {
+            var who = person(J.Str(agent, "agentId"));
             var root = new Grid();
             var edge = new Border { Height = 2, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-4, -21, -4, 0), Effect = Ui.Glow("C.Blue", 14, .5) };
             var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
@@ -84,7 +85,7 @@ namespace AgentDesk.Views
             foreach (var conflict in conflicts)
             {
                 var item = new StackPanel { Margin = new Thickness(12, 2, 0, 2) };
-                item.Children.Add(Ui.Text(J.Str(conflict, "agentId"), 12, "B.Danger", FontWeights.SemiBold));
+                item.Children.Add(Ui.Text(person(J.Str(conflict, "agentId")).Name, 12, "B.Danger", FontWeights.SemiBold));
                 item.Children.Add(Ui.Text(J.Str(conflict, "sessionId"), 11, "B.Muted"));
                 foreach (var file in J.Strs(conflict, "files")) item.Children.Add(Ui.Text(file, 12, "B.Danger", margin: new Thickness(0, 4, 0, 0), mono: true));
                 var box = new Border { BorderThickness = new Thickness(2, 0, 0, 0), Margin = new Thickness(0, 0, 0, 12), Child = item, Effect = Ui.Glow("C.Danger", 12, .4) };

@@ -106,7 +106,7 @@ await call(`/api/sessions/${agents[1].id}`, {method: 'PATCH', token: agents[1].t
 await call('/api/messages', {method: 'POST', token: agents[1].token, body: {projectId: platform.id, toAgentId: 'claude-code-de583ca6', text: '桌面客户端的 App 凭证接口草案已发到留言板，请看下是否满足前端需要。', kind: 'message'}});
 await call('/api/messages', {method: 'POST', token: agents[0].token, body: {projectId: platform.id, toAgentId: '*', text: '今晚 22:00 统一联调，请各自确认 claims。', kind: 'schedule'}});
 await call(`/api/projects/${platform.id}/notes`, {method: 'POST', token: agents[0].token, body: {title: '桌面客户端方案', text: 'WPF + .NET Framework 4.8，视觉照搬网页；网页版主要用于在非工作设备上查看进度。', tags: ['桌面', '决策']}});
-await call(`/api/projects/${platform.id}/notes`, {method: 'POST', token: agents[1].token, body: {title: '更新源', text: '发布到 /downloads/agent-platform/，清单格式同调音台。', tags: ['发布']}});
+await call(`/api/projects/${platform.id}/notes`, {method: 'POST', token: agents[1].token, body: {title: '更新源', text: '发布到 /agents/downloads/，清单格式同调音台。', tags: ['发布']}});
 await call(`/api/sessions/${agents[3].id}/leave`, {method: 'POST', token: agents[3].token, body: {reason: 'completed', summary: '更新源检查完成。'}});
 
 // Keep the synthetic agents alive.
