@@ -155,6 +155,7 @@ namespace AgentDesk
                 if (!(J.Get(list, "projects") is object[])) throw new ApiError("项目列表格式无效。", 0);
                 projects = J.Objs(list, "projects").ToList();
                 projectRequests = J.Objs(list, "projectRequests").ToList();
+                TakeMentions(list);
                 projectsLoaded = true;
                 if (selectedId == "" || !projects.Any(p => J.Str(p, "id") == selectedId)) SelectProject(projects.Count > 0 ? J.Str(projects[0], "id") : "", false);
                 Render();
@@ -205,6 +206,7 @@ namespace AgentDesk
             SetRecipient(draft.recipient);
             MessageText.Text = draft.text ?? "";
             KindSchedule.IsChecked = draft.schedule;
+            SetQuote(quoteDrafts.TryGetValue(selectedId, out var quote) && quote != "" ? MessageById(quote) : null);
             Feedback(MessageFeedback, draft.feedback ?? "", draft.tone ?? "", raw: true);
         }
         void SelectProject(string id, bool refresh = true)
@@ -284,7 +286,7 @@ namespace AgentDesk
                 var owner = J.Str(p, "ownerUsername");
                 return new ProjectItem
                 {
-                    Id = J.Str(p, "id"), Name = J.Str(p, "name"), Signal = signal, Selected = J.Str(p, "id") == selectedId,
+                    Id = J.Str(p, "id"), Name = J.Str(p, "name"), Signal = signal, Selected = J.Str(p, "id") == selectedId, Unread = UnreadIn(J.Str(p, "id")) is var unread && unread > 0 ? unread.ToString(CultureInfo.InvariantCulture) : "",
                     Subtitle = J.Str(p, "root") != "" ? J.Str(p, "root") : owner != "" ? I18n.T("所有者") + " · " + owner : "",
                     Tip = $"{J.Str(p, "name")}\n{J.Str(p, "root")}\n{I18n.T(SignalNames[signal])}".Replace("\n\n", "\n")
                 };
@@ -582,7 +584,14 @@ namespace AgentDesk
             RenderConnection();
             try
             {
-                var result = await Api.Send("/api/messages", "POST", new Dictionary<string, object> { ["projectId"] = projectId, ["toAgentId"] = recipient, ["text"] = text, ["kind"] = KindSchedule.IsChecked == true ? "schedule" : "message" });
+                var body = new Dictionary<string, object> { ["projectId"] = projectId, ["toAgentId"] = recipient, ["text"] = text, ["kind"] = KindSchedule.IsChecked == true ? "schedule" : "message" };
+                if (Mentions(text, recipient) is var mentions && mentions.Length > 0) body["mentions"] = mentions;
+                if (MyDevice() is var device && device != "") body["deviceId"] = device;
+                if (quoted != null) body["replyTo"] = J.Str(quoted, "id");
+                var result = await Api.Send("/api/messages", "POST", body);
+                mentioned.Clear();
+                quoteDrafts.Remove(projectId);
+                if (selectedId == projectId) SetQuote(null);
                 if (J.Obj(result, "message") is Dictionary<string, object> message) AppendSnapshot(projectId, "messages", message);
                 if (messageDrafts.TryGetValue(projectId, out var draft)) messageDrafts[projectId] = (draft.recipient, "", draft.schedule, I18n.T("消息已提交。"), "success");
                 if (selectedId == projectId) { MessageText.Text = ""; Feedback(MessageFeedback, "消息已提交。", "success"); }

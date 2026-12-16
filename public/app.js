@@ -344,6 +344,7 @@
       if (!Array.isArray(result.projects)) throw new ApiError("项目列表格式无效。", 0);
       state.projects = result.projects;
       projectRequest.items = list(result.projectRequests);
+      state.mentions = list(result.mentions);
       state.projectsLoaded = true;
       if (!state.selectedId || !state.projects.some(project => project.id === state.selectedId)) {
         selectProject(state.projects[0]?.id || "", false);
@@ -381,7 +382,7 @@
   function saveMessageDraft() {
     if (!state.selectedId) return;
     state.messageDrafts.set(state.selectedId, {
-      recipient: $("message-recipient").value, text: $("message-text").value,
+      recipient: $("message-recipient").value, text: $("message-text").value, quote: quoted?.id,
       kind: $("message-schedule").checked ? "schedule" : "message",
       feedback: uiSources.get($("message-feedback")) ?? $("message-feedback").textContent, feedbackClass: $("message-feedback").className
     });
@@ -390,6 +391,7 @@
     const draft = state.messageDrafts.get(state.selectedId);
     $("message-recipient").value = draft?.recipient ?? "*";
     $("message-text").value = draft?.text ?? "";
+    setQuote(draft?.quote && list(snapshot()?.messages).find(message => message.id === draft.quote));
     $("message-schedule").checked = draft?.kind === "schedule";
     setText("message-feedback", draft?.feedback ?? "");
     $("message-feedback").className = draft?.feedbackClass ?? "form-feedback";
@@ -467,14 +469,14 @@
     const visible = state.projects.filter(project => matches(query, project.name, project.root, project.description));
     setText("project-count", state.projects.length);
     reconcile($("project-list"), visible, () => element("button", "project-button"), (node, project) => {
-      const signal = projectSignal(project);
+      const signal = projectSignal(project), unread = list(state.mentions).filter(item => item.projectId === project.id).length;
       node.type = "button";
       node.dataset.projectId = project.id;
       node.dataset.signal = signal;
       node.title = `${project.name}\n${project.root}\n${t(signalNames[signal])}`;
       if (project.id === state.selectedId) node.setAttribute("aria-current", "page");
       else node.removeAttribute("aria-current");
-      markup(node, `${icon("folder")}<span><strong>${escape(project.name)}</strong><small>${escape(project.root || (online && project.ownerUsername ? t("所有者") + " · " + project.ownerUsername : ""))}</small><i class="project-signal ${signal}" aria-hidden="true"></i><span class="sr-only">${escape(t(signalNames[signal]))}</span></span>`);
+      markup(node, `${icon("folder")}<span><strong>${escape(project.name)}${unread ? `<b class="unread" title="${escape(t("{n} 条消息提到你", {n: unread}))}">${unread}</b>` : ""}</strong><small>${escape(project.root || (online && project.ownerUsername ? t("所有者") + " · " + project.ownerUsername : ""))}</small><i class="project-signal ${signal}" aria-hidden="true"></i><span class="sr-only">${escape(t(signalNames[signal]))}</span></span>`);
     });
     $("project-empty").hidden = visible.length > 0;
     setText("project-empty", state.ownerSignInRequired && !state.projectsLoaded ? (online ? "登录后查看项目" : "等待管理员登录") : !state.projectsLoaded ? (state.syncError ? "项目暂不可用" : "正在加载项目…") : state.projects.length === 0 ? "暂无项目" : "没有匹配的项目");
@@ -644,10 +646,10 @@
   }
   // The declared model decides the name and the character; its table is agent-models.js.
   const models = window.AgentModels || {styles: ["logo"], frames: ["#ff9345"], families: [], clients: {}, marks: {}, words: {}};
-  for (const family of models.families) { family.test = new RegExp(family.match, "i"); for (const tier of family.tiers) tier.test = new RegExp(tier.match, "i"); }
+  for (const family of models.families) { family.test = new RegExp(family.match, "i"); family.isSmall = model => !!family.small && new RegExp(family.small, "i").test(model); }
   function modelLook(model, kind) {
     const family = model ? models.families.find(item => item.test.test(model)) : models.families.find(item => item.id === models.clients[kind]);
-    return {family, tier: model && family ? family.tiers.find(item => item.test.test(model)) : null};
+    return {family, small: !!(model && family?.isSmall(model))};
   }
   // vendor/some-model-5-5-20260101 reads as "Some Model 5.5"; a name written for people stays as it is.
   function modelLabel(model) {
@@ -663,8 +665,8 @@
   function avatarStyle() { const style = (snapshot()?.project || state.projects.find(project => project.id === state.selectedId))?.avatarStyle; return models.styles.includes(style) ? style : "logo"; }
   function picture(who, style = avatarStyle()) {
     if (style === "logo" || !who.family) return "";
-    const chibi = who.tier?.chibi || who.family.chibi, portrait = who.tier?.portrait || who.family.portrait;
-    return style === "chibi" || style === "scale" && who.tier?.small ? chibi : portrait;
+    if (who.family.mark) return "";
+    return `${who.family.id}-${who.family.only || (style === "chibi" || style === "scale" && who.small ? "chibi" : "portrait")}`;
   }
   const identityCache = new WeakMap();
   function identities(data) {
@@ -686,9 +688,9 @@
     const result = new Map(), used = {}, count = key => (used[key] = (used[key] ?? -1) + 1) % 5;
     for (const [id] of [...seen].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))) {
       const model = declared.get(id) || "", guessed = guessKind(id), look = modelLook(model, reported.get(id) || guessed);
-      const kind = reported.get(id) || (guessed !== "other" ? guessed : models.marks[look.family?.id] || "other");
+      const kind = reported.get(id) || (guessed !== "other" ? guessed : models.marks[look.family?.id] || look.family?.mark || "other");
       // Sessions with the same mark differ in colour, sessions with the same character in the ring around it.
-      result.set(id, {id, kind, model, ...look, variant: count(kind), ring: count(`look:${look.family?.id}:${look.tier?.portrait}`), name: shortName(id, kind, model, tags.get(id)), origin: origins.get(id), frame: frame(id), session: latest.get(id)});
+      result.set(id, {id, kind, model, ...look, variant: count(kind), ring: count(`look:${look.family?.id}`), name: shortName(id, kind, model, tags.get(id)), origin: origins.get(id), frame: frame(id), session: latest.get(id)});
     }
     identityCache.set(data, result);
     return result;
@@ -703,6 +705,8 @@
   function identity(id, data = snapshot()) {
     if (id === "*") return {id, all: true, name: t("全体")};
     if (/^user:/.test(id) || id === "owner") {
+      const [, user, deviceId] = /^user:([^:]+)(?::([\w-]+))?$/.exec(id) || [], person = list(data?.people).find(item => item.username === user);
+      if (deviceId) return {id, person: true, name: t("{name}（{device}）", {name: user, device: list(person?.devices).find(device => device.id === deviceId)?.name || t("未知电脑")}), initial: ([...user][0] || "?").toUpperCase()};
       const name = id === "owner" ? t("所有者") : id.slice(5), me = id === myAuthor();
       return {id, person: true, name: me ? t("{name}（你）", {name}) : name, initial: ([...name][0] || "?").toUpperCase()};
     }
@@ -710,7 +714,7 @@
   }
   function myAuthor() { return online ? `user:${state.account.user?.username || ""}` : "owner"; }
   function agentTip(who) {
-    const origin = who.origin, session = who.session, client = clientKinds[who.kind] && who.kind !== "other" ? clientKinds[who.kind].name : "";
+    const origin = who.origin, session = who.session, client = clientKinds[who.kind] && who.kind !== "other" && !clientKinds[who.kind].vendor ? clientKinds[who.kind].name : "";
     return [who.name, origin?.user && t("用户：{name}", {name: origin.user}), origin?.device && t("电脑：{name}", {name: origin.device}) + (origin.online === false ? ` · ${t("离线")}` : ""), client && t("客户端：{name}", {name: client}), who.model && t("模型：{name}", {name: who.model}),
       session && `${t("状态：{name}", {name: t(statusNames[session.status] || "未知状态")})}`, active(session || {}) && session.task && t("任务：{name}", {name: session.task.length > 80 ? `${session.task.slice(0, 80)}…` : session.task}), `ID：${who.id}`].filter(Boolean).join("\n");
   }
@@ -723,12 +727,54 @@
     if (who.person) return `${open}<circle class="avatar-person" cx="20" cy="20" r="20"/><text x="20" y="26" text-anchor="middle">${escape(who.initial)}</text></svg>`;
     const image = picture(who);
     if (image) return `<img class="avatar picture ${frame || `ring-${who.ring}`} ${className}" src="avatars/${image}.jpg" alt="${className === "mini" ? escape(who.name) : ""}" title="${escape(agentTip(who))}" loading="lazy">`;
-    const kind = clientKinds[who.kind] ? who.kind : "other";
+    // A family without a character shows its vendor's mark where others show theirs.
+    const kind = who.family?.mark && avatarStyle() !== "logo" ? who.family.mark : clientKinds[who.kind] ? who.kind : "other";
     return `${open}<circle cx="20" cy="20" r="20" fill="${clientKinds[kind]?.colors[who.variant] || "#52637a"}"/><use href="#glyph-${kind}" x="8.5" y="8.5" width="23" height="23" fill="#fff"/></svg>`;
   }
+  // A person who takes part from several computers is named with the one a message came from.
+  function senderOf(message) {
+    const who = identity(message.fromAgentId), devices = who.person ? list(list(snapshot()?.people).find(item => item.id === message.fromAgentId)?.devices) : [];
+    return message.fromDevice && devices.length > 1 ? {...who, name: t("{name}（{device}）", {name: message.fromAgentId.slice(5), device: message.fromDevice.name})} : who;
+  }
+  // Everyone else who can read the project, and each computer of people who use more than one.
+  function personIds(data) {
+    return list(data?.people).flatMap(person => [...(person.id === myAuthor() ? [] : [person.id]), ...(list(person.devices).length > 1 ? person.devices.map(device => `${person.id}:${device.id}`) : [])]);
+  }
+  const forMe = message => [message.toAgentId, ...list(message.mentions)].some(id => id === myAuthor() || id.startsWith(`${myAuthor()}:`));
   function recipientName(id) { return id === "*" ? t("所有 Agent") : identity(id).name; }
 
   // ---------- chat ----------
+  // A message can quote an earlier one; the quote shows its beginning and leads to the original.
+  let quoted = null;
+  function setQuote(message) {
+    quoted = message ? {id: message.id, name: senderOf(message).name, text: message.text.slice(0, 200)} : null;
+    $("message-quote").hidden = !quoted;
+    if (quoted) { setText("message-quote-name", quoted.name, true); setText("message-quote-text", quoted.text, true); }
+  }
+  function reply(id) {
+    const message = list(snapshot()?.messages).find(item => item.id === id);
+    if (!message) return;
+    setQuote(message);
+    if (message.fromAgentId !== myAuthor()) $("message-recipient").value = message.fromDevice && personIds(snapshot()).includes(`${message.fromAgentId}:${message.fromDevice.id}`) ? `${message.fromAgentId}:${message.fromDevice.id}` : message.fromAgentId;
+    renderRecipient();
+    saveMessageDraft();
+    $("message-text").focus();
+  }
+  function showMessage(id) {
+    const messages = newest(list(snapshot()?.messages)), index = messages.findIndex(item => item.id === id);
+    if (index < 0) return;
+    $("message-search").value = ""; $("message-filter").value = "all";
+    chat.limit = Math.max(chat.limit, index + 10);
+    renderMessages();
+    const node = $("message-list").querySelector(`[data-entry="${CSS.escape(id)}"]`);
+    node?.scrollIntoView({block: "center"});
+    node?.classList.add("found");
+    setTimeout(() => node?.classList.remove("found"), 1600);
+  }
+  function quoteMarkup(message) {
+    const quote = message.replyTo;
+    return quote ? `<button type="button" class="chat-quote" data-action="show-message" data-message-id="${escape(quote.id)}" title="${escape(t("查看原消息"))}"><b>${escape(senderOf(quote).name)}</b><span>${escape(quote.text)}</span></button>` : "";
+  }
   function acknowledgedBy(message) { return list(message.deliveredTo).filter(id => id !== message.fromAgentId); }
   function acknowledgementMarkup(message) {
     const readers = acknowledgedBy(message);
@@ -743,10 +789,10 @@
   }
   function chatMarkup(item) {
     if (item.day) return `<span>${escape(item.day)}</span>`;
-    const {message, grouped} = item, sender = identity(message.fromAgentId), target = identity(message.toAgentId), time = stamp(message.createdAt);
+    const {message, grouped} = item, sender = senderOf(message), target = identity(message.toAgentId), time = stamp(message.createdAt);
     return `${grouped ? `<span class="avatar-space"></span>` : avatar(sender)}<div class="chat-main">${grouped ? "" : `<div class="chat-name"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time title="${escape(date(message.createdAt))}">${escape(time === null ? "" : chatTime.format(time))}</time></div>`}
-      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div><p class="message-body">${escape(message.text)}</p></div>
-      <div class="chat-foot">${acknowledgementMarkup(message)}${reactionMarkup(message)}</div></div>`;
+      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${list(message.mentions).map(id => `<span class="mention" title="${escape(id)}">@${escape(identity(id).name)}</span>`).join("")}${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div>${quoteMarkup(message)}<p class="message-body">${escape(message.text)}</p></div>
+      <div class="chat-foot">${acknowledgementMarkup(message)}${reactionMarkup(message)}${access().edit ? `<button type="button" class="reaction add reply" data-action="reply" data-message-id="${escape(message.id)}" title="${t("引用回复")}" aria-label="${t("引用回复")}">${icon("reply")}</button>` : ""}</div></div>`;
   }
   const chatTime = {format: value => new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {hour: "2-digit", minute: "2-digit"}).format(value)};
   function dayLabel(time) {
@@ -767,19 +813,22 @@
     for (const message of visible.slice(0, chat.limit).reverse()) {
       const time = stamp(message.createdAt) ?? 0, label = dayLabel(time);
       if (label !== day) { items.push({id: `day:${new Date(time).toDateString()}`, day: label}); day = label; previous = null; }
-      items.push({id: message.id, message, grouped: !!previous && previous.fromAgentId === message.fromAgentId && previous.toAgentId === message.toAgentId && time - (stamp(previous.createdAt) ?? 0) < 300000});
+      items.push({id: message.id, message, grouped: !!previous && previous.fromAgentId === message.fromAgentId && previous.toAgentId === message.toAgentId && previous.fromDevice?.id === message.fromDevice?.id && time - (stamp(previous.createdAt) ?? 0) < 300000});
       previous = message;
     }
     const last = visible[0]?.id || "", follow = chat.shown !== last && (chat.shown === "" || log.scrollHeight - log.scrollTop - log.clientHeight < 120 || visible[0]?.fromAgentId === myAuthor());
     reconcile(log, items, item => element(item.message ? "article" : "div"), (node, item) => {
-      node.className = item.more ? "chat-more" : item.day ? "chat-day" : `chat-message${item.message.fromAgentId === myAuthor() ? " mine" : ""}${item.grouped ? " grouped" : ""}`;
+      if (item.message) node.dataset.entry = item.id;
+      node.className = item.more ? "chat-more" : item.day ? "chat-day" : `chat-message${item.message.fromAgentId === myAuthor() ? " mine" : ""}${item.grouped ? " grouped" : ""}${forMe(item.message) ? " for-me" : ""}`;
       markup(node, item.more ? `<button type="button" class="link-button" data-action="more-messages">${t("加载更早的消息")}</button>` : chatMarkup(item));
     });
     if (!$("panel-messages").hidden && follow) { log.scrollTop = log.scrollHeight; chat.shown = last; }
-    reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => { const sender = identity(message.fromAgentId); markup(node, `${avatar(sender)}<div><div class="recent-meta"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time>${escape(relative(message.createdAt))}</time></div><p><span class="mention" title="${escape(message.toAgentId)}">@${escape(identity(message.toAgentId).name)}</span> ${escape(message.text)}</p></div>`); });
+    reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => { const sender = senderOf(message); markup(node, `${avatar(sender)}<div><div class="recent-meta"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time>${escape(relative(message.createdAt))}</time></div><p><span class="mention" title="${escape(message.toAgentId)}">@${escape(identity(message.toAgentId).name)}</span> ${escape(message.text)}</p></div>`); });
     $("message-empty").hidden = visible.length > 0;
     log.hidden = visible.length === 0;
     $("recent-empty").hidden = messages.length > 0;
+    markRead();
+    document.title = `${list(state.mentions).length ? `(${list(state.mentions).length}) ` : ""}${t("Agent 协调台")}`;
     setText("message-empty", !data ? "正在加载消息…" : query || filter !== "all" ? "没有匹配的消息" : "暂无消息");
     renderRecipient();
   }
@@ -789,11 +838,72 @@
     $("recipient-button").setAttribute("aria-label", t("发送给 {name}", {name: who.name}));
     if (!$("recipient-panel").hidden) renderRecipientOptions();
   }
+  // People first, then agents: working ones, those who wrote lately, and the rest.
+  function candidates(query) {
+    const data = snapshot(), live = list(data?.agents).filter(active).map(agent => agent.agentId), recent = newest(list(data?.messages)).flatMap(message => [message.fromAgentId, message.toAgentId]), known = [...identities(data).keys()].reverse();
+    return [...new Set([...personIds(data), ...live, ...recent.filter(id => identities(data).has(id)), ...known])].filter(id => matches(query, id, identity(id).name)).slice(0, 40);
+  }
+  // @ in the text: at the beginning it chooses the recipient, later it mentions someone else as well.
+  const mentioning = {ids: new Map(), options: [], index: 0, start: -1};
+  function mentionQuery() {
+    const box = $("message-text");
+    if (box.selectionStart !== box.selectionEnd) return null;
+    const found = /(^|[^\w.])@([^\s@]{0,40})$/.exec(box.value.slice(0, box.selectionStart));
+    return found && {start: box.selectionStart - found[2].length - 1, query: found[2]};
+  }
+  function updateMentions() {
+    const found = document.activeElement === $("message-text") ? mentionQuery() : null, all = t("全体");
+    if (!found) return closeMentions();
+    const options = [...(matches(found.query, "*", all, "all") ? ["*"] : []), ...candidates(found.query)].slice(0, 8);
+    if (!options.length) return closeMentions();
+    if (mentioning.start !== found.start || options.join() !== mentioning.options.join()) mentioning.index = 0;
+    Object.assign(mentioning, {options, start: found.start});
+    const panel = $("mention-panel"), live = new Set(list(snapshot()?.agents).filter(active).map(agent => agent.agentId));
+    markup(panel, options.map((id, index) => { const who = identity(id); return `<button type="button" id="mention-${index}" class="recipient-option" role="option" tabindex="-1" aria-selected="${index === mentioning.index}" data-mention="${escape(id)}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all || who.person ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; }).join(""));
+    panel.hidden = false;
+    $("message-text").setAttribute("aria-activedescendant", `mention-${mentioning.index}`);
+    const at = $("message-text").getBoundingClientRect(), height = panel.offsetHeight;
+    panel.style.width = `${Math.min(340, at.width)}px`;
+    panel.style.left = `${at.left}px`;
+    panel.style.top = `${at.top - height - 6 > 8 ? at.top - height - 6 : at.bottom + 6}px`;
+    $(`mention-${mentioning.index}`)?.scrollIntoView({block: "nearest"});
+  }
+  function closeMentions() { mentioning.start = -1; mentioning.options = []; $("mention-panel").hidden = true; $("message-text").removeAttribute("aria-activedescendant"); }
+  function pickMention(id) {
+    const box = $("message-text"), start = mentioning.start, first = !box.value.slice(0, start).trim();
+    if (first) box.setRangeText("", start, box.selectionStart, "end");
+    else { const name = identity(id).name; box.setRangeText(`@${name} `, start, box.selectionStart, "end"); if (id !== "*") mentioning.ids.set(id, name); }
+    if (first || id === "*") $("message-recipient").value = id;
+    closeMentions();
+    renderRecipient();
+    saveMessageDraft();
+    box.focus();
+  }
+  function mentionKey(event) {
+    if ($("mention-panel").hidden || event.isComposing) return false;
+    const move = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    if (move) { mentioning.index = (mentioning.index + move + mentioning.options.length) % mentioning.options.length; updateMentions(); }
+    else if (event.key === "Enter" || event.key === "Tab") pickMention(mentioning.options[mentioning.index]);
+    else if (event.key === "Escape") closeMentions();
+    else return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
+  // Messages to me count as read once they are on screen.
+  const reading = new Set();
+  function markRead() {
+    const data = snapshot(), me = myAuthor(), projectId = state.selectedId;
+    if (!online || !state.token || $("panel-messages").hidden || document.hidden || !document.hasFocus()) return;
+    const ids = list(data?.messages).filter(message => forMe(message) && message.fromAgentId !== me && !list(message.deliveredTo).includes(me) && !reading.has(message.id)).map(message => message.id).slice(-500);
+    if (!ids.length) return;
+    for (const id of ids) reading.add(id);
+    api("/api/messages/read", {method: "POST", body: {projectId, messageIds: ids}}).then(() => { state.mentions = list(state.mentions).filter(item => !ids.includes(item.id)); renderProjects(); }, () => { for (const id of ids) reading.delete(id); });
+  }
   function renderRecipientOptions() {
     const data = snapshot(), query = $("recipient-search").value.trim(), live = new Set(list(data?.agents).filter(active).map(agent => agent.agentId));
-    const recent = newest(list(data?.messages)).flatMap(message => [message.fromAgentId, message.toAgentId]), known = [...identities(data).keys()].reverse();
-    const ids = [...new Set([...live, ...recent.filter(id => identities(data).has(id)), ...known])].filter(id => matches(query, id, identity(id).name)).slice(0, 40);
-    const option = id => { const who = identity(id), selected = $("message-recipient").value === id; return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; };
+    const ids = candidates(query);
+    const option = id => { const who = identity(id), selected = $("message-recipient").value === id; return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all || who.person ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; };
     const free = query && /^[\w.:\-]+$/.test(query) && !ids.includes(query) ? [query] : [];
     markup($("recipient-options"), [...(query ? [] : ["*"]), ...ids, ...free].map(option).join(""));
   }
@@ -1046,7 +1156,7 @@
     for (const [field, key] of settingsFields) $("settings-" + field).value = project[key] || "";
     $("settings-members").value = list(project.plannedMembers).join("\n");
     const samples = ["claude-haiku-1", "gpt-1-sol", "gemini-1-pro", "deepseek-1"].map(model => ({name: model, ring: 0, kind: "", ...modelLook(model, "")}));
-    markup($("settings-avatars"), models.styles.map(style => `<label class="avatar-choice"><input type="radio" name="avatarStyle" value="${style}"><span><span class="avatar-samples">${style === "logo" ? ["claude", "codex", "antigravity", "deepseek"].map(kind => avatar({kind, variant: 0, ring: 0, name: "", id: ""}, "small")).join("") : samples.map(who => `<img class="avatar picture small" src="avatars/${picture(who, style)}.jpg" alt="">`).join("")}</span><b>${t({logo: "应用图标", chibi: "Q 版", portrait: "精致立绘", scale: "按模型大小"}[style])}</b><small>${t({logo: "客户端的标志", chibi: "每家模型一个 Q 版形象", portrait: "按型号区分的立绘", scale: "小模型 Q 版，大模型立绘"}[style])}</small></span></label>`).join(""));
+    markup($("settings-avatars"), models.styles.map(style => `<label class="avatar-choice"><input type="radio" name="avatarStyle" value="${style}"><span><span class="avatar-samples">${style === "logo" ? ["claude", "codex", "antigravity", "deepseek"].map(kind => avatar({kind, variant: 0, ring: 0, name: "", id: ""}, "small")).join("") : samples.map(who => `<img class="avatar picture small" src="avatars/${picture(who, style)}.jpg" alt="">`).join("")}</span><b>${t({logo: "应用图标", chibi: "Q 版", portrait: "精致立绘", scale: "按模型大小"}[style])}</b><small>${t({logo: "客户端的标志", chibi: "每家模型一个 Q 版形象", portrait: "每家模型一张精细立绘", scale: "小模型 Q 版，大模型立绘"}[style])}</small></span></label>`).join(""));
     $("settings-form").elements.avatarStyle.value = models.styles.includes(project.avatarStyle) ? project.avatarStyle : "logo";
     fillList("settings-repositories", legacyList(project.repositories, project.repositoryPath, "legacy-repository"));
     fillList("settings-pages", legacyList(project.pageAddresses, project.pageAddress, "legacy-page"));
@@ -1975,6 +2085,10 @@
     if (state.messagePending || !state.token || !snapshot() || !validate(event.currentTarget)) return;
     const projectId = state.selectedId;
     const body = {projectId, toAgentId: $("message-recipient").value.trim(), text: $("message-text").value.trim(), kind: $("message-schedule").checked ? "schedule" : "message"};
+    const mentions = [...mentioning.ids].filter(([id, name]) => id !== body.toAgentId && body.text.includes(`@${name}`)).map(([id]) => id);
+    if (mentions.length) body.mentions = mentions.slice(0, 10);
+    if (quoted) body.replyTo = quoted.id;
+    closeMentions();
     saveMessageDraft();
     state.messagePending = true;
     setPending("message-form", "message-fields", "send-button", true, "发送中…", "message-feedback");
@@ -1982,7 +2096,9 @@
       const {message} = await api("/api/messages", {method: "POST", body});
       if (message?.id) appendSnapshot(projectId, "messages", message);
       const draft = state.messageDrafts.get(projectId);
-      if (draft) { draft.text = ""; draft.feedback = "消息已提交。"; draft.feedbackClass = "form-feedback success"; }
+      mentioning.ids.clear();
+      if (state.selectedId === projectId) setQuote(null);
+      if (draft) { draft.text = ""; draft.quote = undefined; draft.feedback = "消息已提交。"; draft.feedbackClass = "form-feedback success"; }
       if (state.selectedId === projectId) { $("message-text").value = ""; feedback("message-feedback", "消息已提交。", "success"); }
       announce("消息已提交。");
       requestSync();
@@ -2091,6 +2207,9 @@
       case "open-dirs": void openDirs(state.selectedId); break;
       case "close-dirs": closeDirs(); break;
       case "toggle-recipients": toggleRecipients(); break;
+      case "reply": reply(button.dataset.messageId); break;
+      case "show-message": showMessage(button.dataset.messageId); break;
+      case "drop-quote": setQuote(null); saveMessageDraft(); $("message-text").focus(); break;
       case "pick-recipient": pickRecipient(button.dataset.recipient); break;
       case "emoji-insert": openEmoji(button); break;
       case "emoji-react": openEmoji(button, button.dataset.messageId); break;
@@ -2143,8 +2262,12 @@
   document.addEventListener("input", event => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) event.target.setCustomValidity("");
   });
-  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else saveMessageDraft(); });
-  $("message-text").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); $("message-form").requestSubmit(); } });
+  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else { saveMessageDraft(); updateMentions(); } });
+  $("message-text").addEventListener("click", updateMentions);
+  $("message-text").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("message-text")) closeMentions(); }, 150));
+  $("mention-panel").addEventListener("mousedown", event => { const option = event.target.closest("[data-mention]"); event.preventDefault(); if (option) pickMention(option.dataset.mention); });
+  for (const name of ["focus", "visibilitychange"]) (name === "focus" ? window : document).addEventListener(name, markRead);
+  $("message-text").addEventListener("keydown", event => { if (mentionKey(event)) return; if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); $("message-form").requestSubmit(); } });
   $("recipient-search").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("recipient-options").querySelector("button")?.click(); } });
   document.addEventListener("keydown", event => { if (event.key !== "Escape") return; if (!$("emoji-panel").hidden) closeEmoji(true); else if (!$("recipient-panel").hidden) { toggleRecipients(false); $("recipient-button").focus(); } });
   document.addEventListener("pointerdown", event => { if (!$("emoji-panel").hidden && !event.target.closest("#emoji-panel, [data-action^=emoji]")) closeEmoji(); if (!$("recipient-panel").hidden && !event.target.closest("#recipient-panel, #recipient-button")) toggleRecipients(false); });

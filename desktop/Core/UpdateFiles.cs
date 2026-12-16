@@ -19,6 +19,8 @@ namespace AgentDesk.Core
         [DataMember] public string[] Files;
         [DataMember] public int ProcessId;
         [DataMember] public long ProcessStarted;
+        // Started without the user: no message box, and the window stays hidden if it was.
+        [DataMember] public bool Auto, Minimized;
     }
 
     public static class UpdateFiles
@@ -209,6 +211,15 @@ namespace AgentDesk.Core
         {
             try { File.Move(destination, destination + ".old-" + Guid.NewGuid().ToString("N")); return true; }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { return false; }
+        }
+        // Finished update folders. One that is still in use goes next time.
+        public static void RemoveSessions(string root)
+        {
+            var folder = Path.Combine(root, ".updates");
+            if (!Directory.Exists(folder)) return;
+            foreach (var session in Directory.GetDirectories(folder))
+                try { CheckNoLinks(session); if (File.Exists(Path.Combine(session, "result.txt")) || Directory.GetCreationTimeUtc(session) < DateTime.UtcNow.AddDays(-2)) Directory.Delete(session, true); }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { }
         }
         public static void RemoveOldCopies(string root)
         {

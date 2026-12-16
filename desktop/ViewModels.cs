@@ -42,13 +42,14 @@ namespace AgentDesk
 
     public sealed class ProjectItem : Observable
     {
-        string name, subtitle, signal, tip; bool selected;
+        string name, subtitle, signal, tip, unread = ""; bool selected;
+        public string Unread { get => unread; set => Set(ref unread, value); }
         public string Name { get => name; set => Set(ref name, value); }
         public string Subtitle { get => subtitle; set => Set(ref subtitle, value); }
         public string Signal { get => signal; set => Set(ref signal, value); }
         public string Tip { get => tip; set => Set(ref tip, value); }
         public bool Selected { get => selected; set => Set(ref selected, value); }
-        public void CopyFrom(ProjectItem other) { Name = other.Name; Subtitle = other.Subtitle; Signal = other.Signal; Tip = other.Tip; Selected = other.Selected; }
+        public void CopyFrom(ProjectItem other) { Name = other.Name; Subtitle = other.Subtitle; Signal = other.Signal; Tip = other.Tip; Selected = other.Selected; Unread = other.Unread; }
     }
 
     public sealed class AgentRow : Observable
@@ -109,9 +110,18 @@ namespace AgentDesk
     }
     public sealed class MessageItem : ChatEntry
     {
-        Core.Who from, to; string text, time, timeTip, ago, delivery; bool schedule, mine, grouped, canReact; ValueList<Core.Who> readers; ValueList<ReactionItem> reactions;
+        Core.Who from, to; string text, time, timeTip, ago, delivery, others = "", quoteName = "", quoteText = ""; bool schedule, mine, grouped, canReact, forMe; ValueList<Core.Who> readers; ValueList<ReactionItem> reactions;
         public Core.Who From { get => from; set => Set(ref from, value); }
         public Core.Who To { get => to; set => Set(ref to, value); }
+        // Further people and agents mentioned in the text.
+        public string Others { get => others; set => Set(ref others, value); }
+        public bool ForMe { get => forMe; set => Set(ref forMe, value); }
+        // The message this one quotes: its sender and beginning.
+        public string QuoteId { get; set; } = "";
+        public string QuoteName { get => quoteName; set => Set(ref quoteName, value); }
+        public string QuoteText { get => quoteText; set => Set(ref quoteText, value); }
+        public bool Found { get => found; set => Set(ref found, value); }
+        bool found;
         public string Text { get => text; set => Set(ref text, value); }
         public string Time { get => time; set => Set(ref time, value); }
         public string TimeTip { get => timeTip; set => Set(ref timeTip, value); }
@@ -126,7 +136,7 @@ namespace AgentDesk
         public override void Update(ChatEntry entry)
         {
             var o = (MessageItem)entry;
-            From = o.From; To = o.To; Text = o.Text; Time = o.Time; TimeTip = o.TimeTip; Ago = o.Ago; Delivery = o.Delivery; Schedule = o.Schedule;
+            From = o.From; To = o.To; Others = o.Others; ForMe = o.ForMe; QuoteId = o.QuoteId; QuoteName = o.QuoteName; QuoteText = o.QuoteText; Text = o.Text; Time = o.Time; TimeTip = o.TimeTip; Ago = o.Ago; Delivery = o.Delivery; Schedule = o.Schedule;
             Mine = o.Mine; Grouped = o.Grouped; CanReact = o.CanReact; Readers = o.Readers; Reactions = o.Reactions;
         }
     }

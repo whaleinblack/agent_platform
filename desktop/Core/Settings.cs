@@ -14,6 +14,9 @@ namespace AgentDesk.Core
         public string Theme { get; set; } = "dark";
         public string Language { get; set; } = "zh";
         public bool LocalService { get; set; } = true;
+        public bool AutoUpdate { get; set; } = true;
+        // The version an unattended update was started for; it is not tried twice.
+        public string UpdateTried { get; set; } = "";
         public string BaseUrl { get; set; } = "https://chufa.wang/agents";
 
         public static Settings Load()
@@ -25,6 +28,8 @@ namespace AgentDesk.Core
                 if (J.Str(data, "theme") is var theme && (theme == "dark" || theme == "light" || theme == "system")) settings.Theme = theme;
                 if (J.Str(data, "language") is var language && (language == "zh" || language == "ja" || language == "en")) settings.Language = language;
                 if (J.Get(data, "localService") is bool service) settings.LocalService = service;
+                if (J.Get(data, "autoUpdate") is bool update) settings.AutoUpdate = update;
+                settings.UpdateTried = J.Str(data, "updateTried");
                 if (J.Str(data, "baseUrl") is var url && Uri.TryCreate(url, UriKind.Absolute, out _)) settings.BaseUrl = url;
             }
             catch { /* Missing or unreadable preferences fall back to defaults. */ }
@@ -36,7 +41,7 @@ namespace AgentDesk.Core
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(FilePath, Json.Write(new Dictionary<string, object> { ["theme"] = Theme, ["language"] = Language, ["baseUrl"] = BaseUrl, ["localService"] = LocalService }), Encoding.UTF8);
+                File.WriteAllText(FilePath, Json.Write(new Dictionary<string, object> { ["theme"] = Theme, ["language"] = Language, ["baseUrl"] = BaseUrl, ["localService"] = LocalService, ["autoUpdate"] = AutoUpdate, ["updateTried"] = UpdateTried }), Encoding.UTF8);
             }
             catch { /* Preferences are a convenience; never block the app on them. */ }
         }

@@ -34,11 +34,12 @@ namespace AgentDesk
             if (App.Options.ContainsKey("screenshot")) return;
             tray = new Forms.NotifyIcon { Icon = Brand.TrayIcon(), Text = "Agent 协调台", Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) ShowFromTray(); };
-            tray.BalloonTipClicked += (s, e) => ShowFromTray();
+            tray.BalloonTipClicked += (s, e) => OpenNotified();
             BuildTrayMenu();
             I18n.Changed += (s, e) => BuildTrayMenu();
             updateTimer.Tick += async (s, e) => await CheckForUpdates(false);
             updateTimer.Start();
+            InitializeUpdates();
             Dispatcher.BeginInvoke(new Action(async () => { await Task.Delay(4000); await CheckForUpdates(false); }), DispatcherPriority.ApplicationIdle);
         }
 
@@ -135,9 +136,9 @@ namespace AgentDesk
             {
                 var manifest = await UpdateClient.Check();
                 availableUpdate = UpdateClient.IsNewer(manifest) ? manifest : null;
-                UpdateBadge.Visibility = availableUpdate != null ? Visibility.Visible : Visibility.Collapsed;
-                UpdateBadgeText.Text = availableUpdate != null ? I18n.T("发现新版 v{version}", "version", availableUpdate.Version) : "";
-                if (availableUpdate != null && !interactive && tray != null && !IsActive)
+                RenderUpdate();
+                await PrepareUpdate();
+                if (availableUpdate != null && readyUpdate == null && !interactive && tray != null && !IsActive)
                     tray.ShowBalloonTip(6000, "Agent 协调台", I18n.T("发现新版 v{version}", "version", availableUpdate.Version), Forms.ToolTipIcon.Info);
             }
             catch (Exception error) when (!interactive) { Trace.TraceWarning("Update check failed: " + error.Message); }
@@ -199,11 +200,15 @@ namespace AgentDesk
             install.Visibility = Visibility.Collapsed;
             var cancel = new CancellationTokenSource();
             var busy = false;
+            var autoUpdate = new CheckBox { IsChecked = App.Settings.AutoUpdate, IsEnabled = Packaged, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(autoUpdate, "AutoUpdate");
+            autoUpdate.SetResourceReference(StyleProperty, "Switch");
+            autoUpdate.Click += (s, e) => { App.Settings.AutoUpdate = autoUpdate.IsChecked == true; App.Settings.Save(); RenderUpdate(); _ = PrepareUpdate(); };
             void Show(UpdateManifest manifest)
             {
                 var newer = manifest != null && UpdateClient.IsNewer(manifest);
                 status.Text = newer ? I18n.T("发现新版 v{version}", "version", manifest.Version) + " · " + I18n.T("当前版本 {version}", "version", BuildInfo.Version) : I18n.T("当前版本 {version}", "version", BuildInfo.Version);
-                notes.Text = newer ? manifest.Notes : "";
+                notes.Text = !newer ? "" : manifest.Notes + (readyUpdate != null && App.Settings.AutoUpdate ? "\n" + I18n.T("已下载，等这台电脑上的 Agent 空闲后自动更新。") : App.Settings.UpdateTried == manifest.Version ? "\n" + I18n.T("上次自动更新没有完成，可以点“立即更新并重启”。") : "");
                 install.Visibility = newer ? Visibility.Visible : Visibility.Collapsed;
             }
             check.Click += async (s, e) =>
@@ -225,7 +230,14 @@ namespace AgentDesk
             install.Click += async (s, e) =>
             {
                 if (busy || availableUpdate == null) return;
-                busy = true;
+                if (AgentsBusy() && (string)install.Tag != "confirmed")
+                {
+                    // The user may still go ahead; their agents register again by themselves.
+                    install.Tag = "confirmed";
+                    Feedback(feedback, "有 Agent 正在这台电脑上工作，更新会让它们短暂断开。再点一次仍要更新。", "error");
+                    return;
+                }
+                busy = updateDialogBusy = true;
                 check.IsEnabled = install.IsEnabled = false;
                 progress.Visibility = Visibility.Visible;
                 var report = new Progress<(long done, long total)>(p =>
@@ -247,7 +259,7 @@ namespace AgentDesk
                     Feedback(feedback, error.Message, "error", raw: true);
                     progress.Visibility = Visibility.Collapsed;
                     check.IsEnabled = install.IsEnabled = true;
-                    busy = false;
+                    busy = updateDialogBusy = false;
                 }
             };
             Show(availableUpdate);
@@ -259,8 +271,9 @@ namespace AgentDesk
                     new Border { Height = 12 }, Ui.Section("外观"),
                     SettingRow("主题", Mirror(ThemeSelect, "SettingsTheme")), SettingRow("语言", Mirror(LanguageSelect, "SettingsLanguage")),
                     new Border { Height = 12 }, Ui.Section("版本与更新"), new Border { Height = 8 },
+                    SettingRow("自动更新", autoUpdate), new Border { Height = 10 },
                     status, notes, progress, feedback,
-                    Ui.Text(I18n.T("更新会保留你的登录和设置；下载后会校验 SHA-256，再替换程序文件并重启。"), 12, "B.Muted", margin: new Thickness(0, 14, 0, 0))
+                    Ui.Text(I18n.T("自动更新会在后台下载并校验，等这台电脑上没有 Agent 工作、你也没在使用时再替换重启。登录、设置和配对都会保留。"), 12, "B.Muted", margin: new Thickness(0, 14, 0, 0))
                 }
             };
             ShowDialog(DialogCard("设置", "Agent 协调台 · " + I18n.T("桌面客户端"), body, new[] { check, install }), () => !busy, check);

@@ -4,6 +4,7 @@
 <Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <!-- Released files name no folder of the computer that built them. -->
+    <DefineConstants Condition="'$(Configuration)' == 'OldVersion'">OLD_VERSION</DefineConstants>
     <PathMap>$(MSBuildProjectDirectory)=AgentDesk</PathMap>
     <OutputType>WinExe</OutputType>
     <RootNamespace>AgentDesk</RootNamespace>

@@ -9,6 +9,11 @@ namespace AgentDesk
 {
     public static class BuildInfo
     {
-        public const string Version = "0.4.1";
+#if OLD_VERSION
+        // For the check of automatic updates (tests\auto-update.ps1).
+        public const string Version = "0.0.1";
+#else
+        public const string Version = "0.5.0";
+#endif
     }
 }

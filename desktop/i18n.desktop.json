@@ -477,5 +477,11 @@
   "登录请求已过期，请重新点击。": ["ログイン要求の期限が切れました。もう一度クリックしてください。", "The sign-in expired. Click again."],
   "这台电脑不允许程序接收浏览器的返回，请用账号密码登录。": ["このコンピューターではブラウザーからの応答を受け取れません。パスワードでログインしてください。", "This computer does not let the program receive the browser's answer. Sign in with your password."],
   "已登录，可以回到 Agent 协调台了。": ["ログインしました。Agent コーディネーターに戻ってください。", "Signed in. You can return to Agent Coordinator."],
-  "已取消登录。": ["ログインを中止しました。", "Sign-in cancelled."]
+  "已取消登录。": ["ログインを中止しました。", "Sign-in cancelled."],
+  "自动更新": ["自動更新", "Automatic updates"],
+  "自动更新会在后台下载并校验，等这台电脑上没有 Agent 工作、你也没在使用时再替换重启。登录、设置和配对都会保留。": ["バックグラウンドでダウンロードして検証し、この PC の Agent が作業しておらず、あなたも使っていないときに入れ替えて再起動します。ログイン、設定、ペアリングは保持されます。", "Downloads and verifies in the background, then replaces the program and restarts when no agent on this computer is working and you are not using it. Sign-in, settings and pairing are kept."],
+  "已下载，等这台电脑上的 Agent 空闲后自动更新。": ["ダウンロード済み。この PC の Agent が空いたら自動で更新します。", "Downloaded. Installs once the agents on this computer are idle."],
+  "上次自动更新没有完成，可以点“立即更新并重启”。": ["前回の自動更新は完了しませんでした。「今すぐ更新して再起動」を押してください。", "The last automatic update did not finish. You can press “Update and restart now”."],
+  "有 Agent 正在这台电脑上工作，更新会让它们短暂断开。再点一次仍要更新。": ["この PC で Agent が作業中です。更新すると一時的に切断されます。もう一度押すと更新します。", "Agents are working on this computer and will be disconnected briefly. Press again to update anyway."],
+  "已更新到 v{version}": ["v{version} に更新しました", "Updated to v{version}"]
 }

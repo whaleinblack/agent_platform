@@ -128,7 +128,10 @@
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                       <c:Icon x:Name="folder" Kind="folder" Size="16" Foreground="{DynamicResource B.Faint}" VerticalAlignment="Top" Margin="0,2,10,0"/>
                       <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                        <DockPanel>
+                          <Border x:Name="unread" DockPanel.Dock="Right" Background="{DynamicResource B.Orange}" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Top"><TextBlock Text="{Binding Unread}" FontSize="10" FontWeight="Bold" Foreground="#101114" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                        </DockPanel>
                         <TextBlock Text="{Binding Subtitle}" FontSize="10" FontFamily="{StaticResource Mono}" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                         <c:SignalLight Tone="{Binding Signal}" Margin="0,8,0,0"/>
                       </StackPanel>
@@ -136,6 +139,7 @@
                   </Button>
                   <DataTemplate.Triggers>
                     <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="folder" Property="Foreground" Value="{DynamicResource B.Orange}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Unread}" Value=""><Setter TargetName="unread" Property="Visibility" Value="Collapsed"/></DataTrigger>
                   </DataTemplate.Triggers>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -580,8 +584,15 @@
                                         <StackPanel>
                                           <StackPanel Orientation="Horizontal">
                                             <TextBlock x:Name="mention" Text="{Binding To.Mention}" ToolTip="{Binding To.Id}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="others" Text="{Binding Others}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="460" TextTrimming="CharacterEllipsis" ToolTip="{Binding Others}"/>
                                             <c:Badge x:Name="schedule" Text="{l:T '调度'}" Margin="8,0,0,0" Visibility="Collapsed"/>
                                           </StackPanel>
+                                          <Button x:Name="quote" Style="{StaticResource OptionRow}" Margin="0,5,0,2" Padding="0" ToolTip="{l:T '查看原消息'}" AutomationProperties.Name="{l:T '查看原消息'}" Click="OnShowQuoted">
+                                            <Border BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="2,0,0,0" Padding="9,2,6,3"><StackPanel>
+                                              <TextBlock Text="{Binding QuoteName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
+                                              <TextBlock Text="{Binding QuoteText}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="31" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel></Border>
+                                          </Button>
                                           <c:EmojiText Source="{Binding Text}" FontSize="13" LineHeight="21" Margin="0,3,0,0"/>
                                         </StackPanel>
                                       </Border>
@@ -607,10 +618,15 @@
                                           </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <Button x:Name="react" Style="{StaticResource Pill}" Padding="6,0" Opacity=".55" Tag="{Binding Id}" ToolTip="{l:T '贴表情'}" AutomationProperties.Name="{l:T '贴表情'}" Click="OnReactEmoji" Visibility="{Binding CanReact, Converter={StaticResource Visible}}"><c:Icon Kind="smile-plus" Size="14"/></Button>
+                                        <Button x:Name="reply" Style="{StaticResource Pill}" Padding="6,0" Margin="4,0,0,0" Opacity=".55" Tag="{Binding Id}" ToolTip="{l:T '引用回复'}" AutomationProperties.Name="{l:T '引用回复'}" Click="OnReply" Visibility="{Binding CanReact, Converter={StaticResource Visible}}"><c:Icon Kind="reply" Size="13"/></Button>
                                       </WrapPanel>
                                     </StackPanel>
                                   </Grid>
                                   <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding QuoteName}" Value=""><Setter TargetName="quote" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Found}" Value="True"><Setter TargetName="bubble" Property="Background" Value="{DynamicResource B.BlueSoft}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Others}" Value=""><Setter TargetName="others" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding ForMe}" Value="True"><Setter TargetName="bubble" Property="BorderBrush" Value="{DynamicResource B.Orange}"/><Setter TargetName="bubble" Property="BorderThickness" Value="3,0,0,0"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Schedule}" Value="True"><Setter TargetName="schedule" Property="Visibility" Value="Visible"/></DataTrigger>
                                     <DataTrigger Binding="{Binding To.All}" Value="True"><Setter TargetName="mention" Property="Foreground" Value="{DynamicResource B.Orange}"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Grouped}" Value="True"><Setter TargetName="avatar" Property="Visibility" Value="Collapsed"/><Setter TargetName="head" Property="Visibility" Value="Collapsed"/><Setter TargetName="row" Property="Margin" Value="0,5,0,0"/></DataTrigger>
@@ -619,7 +635,7 @@
                                       <Setter TargetName="main" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="head" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="foot" Property="HorizontalAlignment" Value="Right"/>
                                       <Setter TargetName="bubble" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="bubble" Property="CornerRadius" Value="14,4,14,14"/><Setter TargetName="bubble" Property="Background" Value="{DynamicResource B.Blue.16}"/>
                                     </DataTrigger>
-                                    <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="react" Property="Opacity" Value="1"/></Trigger>
+                                    <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="react" Property="Opacity" Value="1"/><Setter TargetName="reply" Property="Opacity" Value="1"/></Trigger>
                                   </DataTemplate.Triggers>
                                 </DataTemplate>
                               </ItemsControl.Resources>
@@ -710,12 +726,43 @@
                               </StackPanel>
                             </Border>
                           </Popup>
+                          <Popup x:Name="MentionPopup" PlacementTarget="{Binding ElementName=MessageText}" Placement="Top" VerticalOffset="-6" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="8">
+                              <StackPanel>
+                                <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto" Margin="0">
+                                  <ItemsControl x:Name="MentionOptions" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate>
+                                        <Button x:Name="option" Style="{StaticResource OptionRow}" Tag="{Binding Id}" AutomationProperties.Name="{Binding Who.Name}" Focusable="False" Click="OnPickMention">
+                                          <DockPanel>
+                                            <c:AgentAvatar Who="{Binding Who}" Size="26" Margin="0,0,9,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Online}" FontSize="11" Foreground="{DynamicResource B.Mint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Who.Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}"/><TextBlock x:Name="full" Text="{Binding Who.Detail}" FontSize="10" FontFamily="{StaticResource Mono}" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis"/></StackPanel>
+                                          </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                          <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="option" Property="Background" Value="{DynamicResource B.Surface3}"/></DataTrigger>
+                                          <DataTrigger Binding="{Binding Who.Detail}" Value=""><Setter TargetName="full" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </ScrollViewer>
+                              </StackPanel>
+                            </Border>
+                          </Popup>
                           <Popup x:Name="EmojiPopup" Placement="Top" VerticalOffset="-6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
                             <Border Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="8">
                               <ScrollViewer MaxHeight="254" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="EmojiGrid" Width="340"/></ScrollViewer>
                             </Border>
                           </Popup>
-                          <TextBox x:Name="MessageText" Style="{StaticResource Area}" Margin="0,8,0,0" MinHeight="110" MaxLength="8000" c:Field.Placeholder="{l:T '输入消息…'}" AutomationProperties.Name="{l:T '内容'}" PreviewKeyDown="OnMessageKey"/>
+                          <Border x:Name="QuoteBar" Background="{DynamicResource B.Surface3}" BorderBrush="{DynamicResource B.Blue}" BorderThickness="2,0,0,0" Padding="9,5,4,5" Margin="0,8,0,0" Visibility="Collapsed">
+                            <DockPanel>
+                              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="{l:T '取消引用'}" AutomationProperties.Name="{l:T '取消引用'}" Click="OnDropQuote"><c:Icon Kind="x" Size="13"/></Button>
+                              <StackPanel><TextBlock x:Name="QuoteBarName" FontSize="11" FontWeight="SemiBold"/><TextBlock x:Name="QuoteBarText" FontSize="11" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis"/></StackPanel>
+                            </DockPanel>
+                          </Border>
+                          <TextBox x:Name="MessageText" Style="{StaticResource Area}" Margin="0,8,0,0" MinHeight="110" MaxLength="8000" c:Field.Placeholder="{l:T '输入消息，@ 可以提到某人…'}" AutomationProperties.Name="{l:T '内容'}" PreviewKeyDown="OnMessageKey"/>
                           <DockPanel Margin="0,8,0,0">
                             <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Center" Click="OnSendMessage">
                               <StackPanel Orientation="Horizontal"><c:Icon Kind="send" Size="15"/><TextBlock x:Name="SendLabel" Text="{l:T '发送'}" Margin="7,0,0,0"/></StackPanel>

@@ -10,24 +10,25 @@ import {createRequire} from 'node:module';
 const root=path.join(import.meta.dirname,'..'),work=path.resolve(process.argv[2]||path.join(root,'desktop/obj/avatars')),out=path.join(root,'public/avatars');
 const F='fuzhu-ai-chan/ai-chan-designs',Z='shuaizenge/ai-girls',SIZE=128;
 // name: [repository, path, centre x, centre y, side]; the crop is in units of a picture 196 wide.
-const variant=(folder,file)=>[F,'衍生差分区/'+folder+'/01_差分立绘/'+file+'_立绘.png'],adult=(name,file)=>[Z,'characters/'+name+'/adult/zipzippipe-pixiv-'+file+'.jpg'],small=(name,second)=>[Z,'characters/'+name+'/chibi/zipzippipe-BV1tE9XBbErS-'+second+'s.png'],own=(name,part,file)=>[F,'角色/'+name+'/'+part+'/'+file+'.png'];
-const WHOLE=[98,98,190];
-const PICTURES={
- 'claude-haiku':[...variant('claude','claude_haiku'),92,37,72],'claude-sonnet':[...variant('claude','claude_sonnet'),93,32,58],'claude-opus':[...variant('claude','claude_opus'),99,28,52],'claude-fable':[...variant('claude','claude_fable'),99,31,56],'claude-mythos':[...variant('claude','claude_mythos'),99,28,52],'claude-original':[...adult('claude','148186519-p02'),100,32,58],'claude-chibi':[...small('claude','17'),97,62,80],
- 'gpt-luna':[...variant('chatgpt','gpt_luna'),105,48,82],'gpt-terra':[...variant('chatgpt','gpt_terra'),86,45,68],'gpt-sol':[...variant('chatgpt','gpt_sol'),96,55,60],'gpt-astra':[...variant('chatgpt','gpt_astra'),99,53,58],'gpt-original':[...adult('gpt','148186519-p03'),95,40,68],'gpt-chibi':[...small('gpt','23'),97,68,84],
- 'codex-portrait':[...own('codex','05_头像','codex 头像 a'),...WHOLE],'codex-chibi':[...own('codex','04_Q版','codex Q版 a'),97,62,122],
- 'gemini-gluon':[...variant('gemini','gemini_gluon'),83,48,92],'gemini-helix':[...variant('gemini','gemini_helix'),99,48,76],'gemini-hydrogen':[...variant('gemini','gemini_hydrogen'),108,40,64],'gemini-neon':[...variant('gemini','gemini_neon'),97,40,64],'gemini-argon':[...variant('gemini','gemini_argon'),97,45,66],'gemini-carbon':[...variant('gemini','gemini_carbon'),90,36,62],'gemini-krypton':[...variant('gemini','gemini_krypton'),97,36,58],'gemini-xenon':[...variant('gemini','gemini_xenon'),94,46,52],'gemini-original':[...adult('gemini','148186519-p04'),93,52,78],'gemini-chibi':[...small('gemini','11'),92,70,94],
- 'gemma-portrait':[...own('gemma','05_头像','gemma 头像 a'),...WHOLE],'gemma-chibi':[...own('gemma','04_Q版','gemma Q版 a'),97,68,124],
- 'deepseek-flash':[...variant('deepseek','deepseek_flash'),103,32,62],'deepseek-original':[...adult('deepseek','148186519-p00'),93,48,80],'deepseek-chibi':[...small('deepseek','05'),90,70,98],
- 'qwen-27b':[...variant('qwen','qwen_27b'),101,45,80],'qwen-flash':[...variant('qwen','qwen_flash'),97,36,62],'qwen-plus':[...variant('qwen','qwen_plus'),93,34,60],'qwen-max':[...variant('qwen','qwen_max'),100,34,58],'qwen-original':[...adult('qwen','148186519-p12'),98,46,70],'qwen-chibi':[...small('qwen','53'),99,68,86],
- 'glm-flash':[...variant('glm','glm_flash'),107,53,74],'glm-base':[...variant('glm','glm_旗舰'),97,32,62],'glm-54':[...variant('glm','glm_5_4'),103,33,64],'glm-55':[...variant('glm','glm_5_5'),103,36,58],'glm-chibi':[...small('glm','35'),100,58,86],
- 'kimi-pro':[...variant('kimi','kimi_k3_1_pro'),88,28,54],'kimi-original':[...adult('kimi','148186519-p05'),102,44,70],'kimi-chibi':[...small('kimi','41'),93,78,90],
- 'doubao-lite':[...variant('doubao','doubao_lite'),99,42,78],'doubao-turbo':[...variant('doubao','doubao_turbo'),77,33,60],'doubao-pro':[...variant('doubao','doubao_pro'),103,30,50],'doubao-evolving':[...variant('doubao','doubao_evolving'),102,31,52],
- 'grok-original':[...adult('grok','148186519-p07'),112,72,74],'grok-chibi':[...small('grok','29'),112,95,88],'mistral-original':[...adult('mistral','148186519-p09'),103,42,80],'llama-original':[...adult('llama','148186519-p13'),95,48,74]
-};
-for(const [name,file] of [['hermes','hermes'],['hunyuan','hunyuan'],['ling','ling'],['longcat','longcat'],['mai','mai'],['mimo','mimo'],['minimax','minimax'],['moss','moss'],['muse','muse'],['nemotron','nemotron']]){
- const chibi={hermes:[98,70,114],hunyuan:[103,85,128],ling:[85,100,150],longcat:[110,100,140],mai:[100,70,128],mimo:[95,75,132],minimax:[95,62,108],moss:[97,95,160],muse:[118,62,100],nemotron:[105,62,106]}[name],portrait={hermes:[98,98,166],hunyuan:[99,106,174],longcat:[98,98,184]}[name]||WHOLE;
- PICTURES[name+'-portrait']=[F,{find:['角色/'+file+'/','/05_头像/']},...portrait];PICTURES[name+'-chibi']=[F,{find:['角色/'+file+'/','/04_Q版/']},...chibi];
+// One character per model family, so that people recognise it: the chibi picture for small models, the detailed one for
+// the others. The two pictures of a family always show the same person.
+const PICTURES={};
+// ZipZipPipe's characters: the second of the chibi in the video, and the page of the detailed picture.
+for(const [name,second,chibi,page,portrait] of [
+ ['claude','17',[97,62,80],'p02',[100,32,58]],['gpt','23',[97,68,84],'p03',[95,40,68]],['deepseek','05',[90,70,98],'p00',[93,48,80]],['gemini','11',[92,70,94],'p04',[93,52,78]],
+ ['qwen','53',[99,68,86],'p12',[98,46,70]],['glm','35',[100,58,86],'p06',[102,48,74]],['kimi','41',[93,78,90],'p05',[102,44,70]],['grok','29',[112,95,88],'p07',[112,72,74]],
+ ['mistral','','','p09',[103,42,80]],['llama','','','p13',[95,48,74]]]){
+ if(second)PICTURES[name+'-chibi']=[Z,'characters/'+name+'/chibi/zipzippipe-BV1tE9XBbErS-'+second+'s.png',...chibi];
+ PICTURES[name+'-portrait']=[Z,'characters/'+name+'/adult/zipzippipe-pixiv-148186519-'+page+'.jpg',...portrait];
+}
+for(const [name,file,crop] of [['doubao-chibi','lite',[99,42,78]],['doubao-portrait','pro',[103,30,50]]])PICTURES[name]=[F,'衍生差分区/doubao/01_差分立绘/doubao_'+file+'_立绘.png',...crop];
+// 甶丶's characters: chibi "a" and the large standing picture "a".
+for(const [name,chibi,portrait] of [
+ ['codex',[97,62,122],[118,62,64]],['gemma',[97,68,124],[100,40,52]],['hermes',[98,70,114],[102,36,50]],['hunyuan',[103,85,128],[100,48,52]],['ling',[85,100,150],[76,44,54]],['longcat',[110,100,140],[106,30,56]],
+ ['mai',[100,70,128],[92,32,50]],['mimo',[95,75,132],[100,46,66]],['minimax',[95,62,108],[95,33,46]],['moss',[97,95,160],[110,42,52]],['muse',[118,62,100],[93,50,50]],['nemotron',[105,62,106],[113,64,46]],
+ ['ergo',[98,72,120],[98,38,56]],['diandian',[98,72,120],[97,36,56]],['mercury',[98,72,120],[96,38,48]],['minicpm',[98,72,120],[97,37,44]],['nanbeige',[98,72,120],[95,38,56]],['nanobanana',[98,72,120],[95,50,52]],
+ ['step',[98,72,120],[94,33,40]],['unisound',[98,72,120],[95,32,52]],['wan',[98,72,120],[100,49,46]]]){
+ PICTURES[name+'-chibi']=[F,{find:['角色/'+name+'/','/04_Q版/']},...chibi];PICTURES[name+'-portrait']=[F,{find:['角色/'+name+'/','/01_立绘/'],large:true},...portrait];
 }
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),known=JSON.parse(await readFile(path.join(work,'sources.json'),'utf8').catch(()=>'{}'));
@@ -36,7 +37,7 @@ let tree;await mkdir(path.join(work,'src'),{recursive:true});await mkdir(out,{re
 const sources={};
 for(const [name,picture] of Object.entries(PICTURES)){
  let [repository,file]=picture;
- if(file.find){if(known[name])file=known[name].path;else{tree??=JSON.parse(await get('https://api.github.com/repos/'+F+'/git/trees/main?recursive=1')).tree.map(item=>item.path);file=tree.filter(item=>item.startsWith(file.find[0])&&item.includes(file.find[1])&&item.endsWith('.png')).sort()[0];}}
+ if(file.find){if(known[name])file=known[name].path;else{tree??=JSON.parse(await get('https://api.github.com/repos/'+F+'/git/trees/main?recursive=1')).tree.map(item=>item.path);file=tree.filter(item=>item.startsWith(file.find[0])&&item.includes(file.find[1])&&item.endsWith('.png')&&(!file.find.large||/ a (大|wonder)\.png$/.test(item))).sort()[0];}}
  const local=path.join(work,'src',name+path.extname(file));let bytes=await readFile(local).catch(()=>null);if(!bytes){bytes=await get('https://raw.githubusercontent.com/'+repository+'/main/'+file.split('/').map(encodeURIComponent).join('/'));await writeFile(local,bytes);}
  sources[name]={repository,path:file,sha256:sha(bytes),local};
 }

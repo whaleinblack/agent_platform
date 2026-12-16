@@ -39,6 +39,11 @@ namespace AgentDesk
             MessageList.ItemsSource = chatItems;
             RecentMessages.ItemsSource = recentItems;
             RecipientOptions.ItemsSource = recipientItems;
+            MentionOptions.ItemsSource = mentionItems;
+            MessageText.TextChanged += OnMessageText;
+            MessageText.SelectionChanged += OnMessageText;
+            MessageText.LostKeyboardFocus += OnMessageBlur;
+            Activated += (s, e) => _ = MarkRead();
             foreach (var emoji in Identities.Emoji)
             {
                 var button = new Button { Tag = emoji, Width = 34, Height = 34, Content = EmojiSprites.Image(emoji, 22) };
@@ -62,7 +67,7 @@ namespace AgentDesk
         }), DispatcherPriority.Loaded);
         async Task CheckCapabilities()
         {
-            if (Supports("avatarStyles") || DateTime.UtcNow - capabilitiesChecked < TimeSpan.FromMinutes(5)) return;
+            if (Supports("people") || DateTime.UtcNow - capabilitiesChecked < TimeSpan.FromMinutes(5)) return;
             capabilitiesChecked = DateTime.UtcNow;
             try { capabilities = J.Obj(await Api.Send(Api.BaseUrl + "/health"), "capabilities"); }
             catch (ApiError) { }
@@ -91,7 +96,8 @@ namespace AgentDesk
             var time = J.Time(m, "createdAt");
             return new MessageItem
             {
-                Id = id, From = Person(from), To = Person(J.Str(m, "toAgentId")), Schedule = J.Str(m, "kind") == "schedule", Text = J.Str(m, "text"),
+                Id = id, From = Identities.SenderOf(Snapshot(), m, MyAuthor()), To = Person(J.Str(m, "toAgentId")), Others = string.Join(" ", J.Strs(m, "mentions").Select(other => Person(other).Mention)), ForMe = ForMe(m) && from != MyAuthor(),
+                QuoteId = J.Str(J.Obj(m, "replyTo"), "id"), QuoteName = J.Obj(m, "replyTo") is Dictionary<string, object> quote ? Identities.SenderOf(Snapshot(), quote, MyAuthor()).Name : "", QuoteText = J.Str(J.Obj(m, "replyTo"), "text"), Schedule = J.Str(m, "kind") == "schedule", Text = J.Str(m, "text"),
                 Time = time is DateTime at ? at.ToLocalTime().ToString("HH:mm", I18n.Culture) : "", TimeTip = Format.Date(time), Ago = Format.Relative(time),
                 Mine = from == MyAuthor(), Grouped = grouped, Readers = readers, Delivery = I18n.T(readers.Count > 0 ? "已确认：" : "等待确认"),
                 Reactions = new ValueList<ReactionItem>(reactions), CanReact = edit
@@ -116,7 +122,7 @@ namespace AgentDesk
                 var time = J.Time(m, "createdAt") ?? DateTime.MinValue.AddYears(2000);
                 var label = DayLabel(time);
                 if (label != day) { items.Add(new ChatDay { Id = "day:" + time.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Label = label }); day = label; previous = null; }
-                items.Add(MessageView(m, previous != null && J.Str(previous, "fromAgentId") == J.Str(m, "fromAgentId") && J.Str(previous, "toAgentId") == J.Str(m, "toAgentId") && time - (J.Time(previous, "createdAt") ?? time) < TimeSpan.FromMinutes(5)));
+                items.Add(MessageView(m, previous != null && J.Str(previous, "fromAgentId") == J.Str(m, "fromAgentId") && J.Str(previous, "toAgentId") == J.Str(m, "toAgentId") && J.Str(J.Obj(previous, "fromDevice"), "id") == J.Str(J.Obj(m, "fromDevice"), "id") && time - (J.Time(previous, "createdAt") ?? time) < TimeSpan.FromMinutes(5)));
                 previous = m;
             }
             var last = visible.Count > 0 ? J.Str(visible[0], "id") : "";
@@ -129,6 +135,7 @@ namespace AgentDesk
             RecentEmpty.Visibility = messages.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             MessageEmpty.Text = I18n.T(data == null ? "正在加载消息…" : query.Trim() != "" || filter != "all" ? "没有匹配的消息" : "暂无消息");
             RenderRecipient();
+            _ = MarkRead();
         }
         void OnMoreMessages(object sender, RoutedEventArgs e)
         {
@@ -173,12 +180,9 @@ namespace AgentDesk
         }
         void RenderRecipientOptions()
         {
-            var data = Snapshot();
             var query = RecipientSearch.Text.Trim();
-            var known = Identities.Of(data);
-            var live = new HashSet<string>(J.Objs(data, "agents").Where(Active).Select(a => J.Str(a, "agentId")));
-            var recent = Newest(J.Objs(data, "messages")).SelectMany(m => new[] { J.Str(m, "fromAgentId"), J.Str(m, "toAgentId") }).Where(known.ContainsKey);
-            var ids = live.Concat(recent).Concat(known.Keys.Reverse()).Distinct().Where(id => Matches(query, id, Person(id).Name)).Take(40).ToList();
+            var live = new HashSet<string>(J.Objs(Snapshot(), "agents").Where(Active).Select(a => J.Str(a, "agentId")));
+            var ids = Candidates(query);
             if (query == "") ids.Insert(0, "*");
             else if (Regex.IsMatch(query, @"^[\w.:\-]+$") && !ids.Contains(query)) ids.Add(query);
             Collections.Reconcile(recipientItems, ids.Select(id => new RecipientItem { Id = id, Who = Person(id), Online = live.Contains(id) ? I18n.T("在线") : "", Selected = id == recipientId }).ToList(), (current, incoming) => current.CopyFrom(incoming));
@@ -208,6 +212,7 @@ namespace AgentDesk
         // ---------- emoji ----------
         void OnMessageKey(object sender, KeyEventArgs e)
         {
+            if (MentionKey(e)) return;
             // An input method reports Key.ImeProcessed while composing, so its Enter never sends.
             if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
             e.Handled = true;

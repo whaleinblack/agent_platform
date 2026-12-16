@@ -24,10 +24,21 @@ const clients={
  kiro:['Kiro','kiro',['#7c3aed','#0369a1','#b45309','#047857','#be123c']],
  opencode:['OpenCode','opencode',['#44403c','#1d4ed8','#047857','#b45309','#a21caf']]
 };
+// Marks of model vendors, for models without a character of their own (public/agent-models.js). Not clients.
+const vendors={
+ cohere:['Cohere','cohere','#39594d'],ernie:['ERNIE','wenxin','#1f5fd6'],yi:['Yi','yi','#1b5e3f'],baichuan:['Baichuan','baichuan','#c2410c'],internlm:['InternLM','internlm','#1b3882'],perplexity:['Perplexity','perplexity','#20717d'],
+ jamba:['AI21','ai21','#be185d'],reka:['Reka','reka','#4c1d95'],granite:['Granite','ibm','#0f62fe'],falcon:['Falcon','tii','#6d28d9'],solar:['Upstage','upstage','#5b4bd6'],exaone:['EXAONE','lg','#a50034'],skywork:['Skywork','skywork','#1d4ed8'],
+ sensenova:['SenseNova','sensenova','#4a3fd0'],spark:['Spark','spark','#0b5ed7'],pangu:['Pangu','huawei','#c7000b'],windsurf:['SWE','windsurf','#0b6e5f'],kwai:['KAT','kwaipilot','#111827'],rwkv:['RWKV','rwkv','#1e40af'],olmo:['Ai2','ai2','#b4236a'],
+ dbrx:['DBRX','dbrx','#b42318'],liquid:['Liquid','liquid','#18181b'],sakana:['Sakana','sakana','#b91c1c'],poolside:['Poolside','poolside','#3f3f46'],arcee:['Arcee','arcee','#0e7490'],inflection:['Inflection','inflection','#065f46'],stability:['Stability','stability','#7e22ce'],
+ reflection:['Reflection','reflection','#27272a'],vercel:['v0','v0','#171717'],morph:['Morph','morph','#166534'],huggingface:['Hugging Face','huggingface','#92400e'],yandex:['Yandex','yandex','#b91c1c'],apple:['Apple','apple','#3f3f46'],trae:['Trae','trae','#15803d'],codebuddy:['CodeBuddy','codebuddy','#5b3fd6'],jetbrains:['Mellum','junie','#7c2d92'],
+ openrouter:['OpenRouter','openrouter','#4f46e5']
+};
 const generic={factory:['Droid',['#c2410c','#0369a1','#15803d','#7c3aed','#be185d']],other:['Agent',['#52637a','#0f766e','#6d4aad','#a1560f','#a83256']]};
 const robot='M11 2h2v3h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4V2Z M9 9.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z M15 9.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3Z M9 14.8h6v1.4H9Z M1 10h2v4H1Z M21 10h2v4h-2Z M8 20.5h8V22H8Z';
 const kinds={};
+const spare=['#0f766e','#6d4aad','#a1560f','#a83256','#52637a','#1d4ed8','#3f6212','#111827'],apart=(a,b)=>Math.hypot(...[1,3,5].map(i=>parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16)))>=60;
 for(const [id,[name,icon,colors]] of Object.entries(clients))kinds[id]={name,path:glyph(icon),colors};
+for(const [id,[name,icon,color]] of Object.entries(vendors))kinds[id]={name,path:glyph(icon),colors:spare.reduce((all,c)=>all.length<5&&all.every(x=>apart(x,c))?[...all,c]:all,[color]),vendor:true};
 for(const [id,[name,colors]] of Object.entries(generic))kinds[id]={name,path:robot,colors};
 // Contrast of the white glyph, and difference between a client's own variants.
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),lum=hex=>{const [r,g,b]=rgb(hex).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};

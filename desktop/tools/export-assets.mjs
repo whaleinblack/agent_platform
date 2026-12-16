@@ -162,7 +162,10 @@ vm.createContext(marks);
 vm.runInContext(fs.readFileSync(path.join(pub, 'agent-icons.js'), 'utf8'), marks);
 vm.runInContext(fs.readFileSync(path.join(pub, 'agent-models.js'), 'utf8'), marks);
 const {kinds, emoji} = marks.window.AgentIcons;
-for (const family of marks.window.AgentModels.families) for (const name of [family.chibi, family.portrait, ...family.tiers.flatMap(tier => [tier.chibi, tier.portrait].filter(Boolean))]) if (!fs.existsSync(path.join(pub, 'avatars', name + '.jpg'))) throw Error('Missing avatar ' + name);
+for (const family of marks.window.AgentModels.families) {
+  if (family.mark) { if (!kinds[family.mark]) throw Error('Missing mark ' + family.mark); continue; }
+  for (const look of family.only ? [family.only] : ['chibi', 'portrait']) if (!fs.existsSync(path.join(pub, 'avatars', `${family.id}-${look}.jpg`))) throw Error(`Missing avatar ${family.id}-${look}`);
+}
 fs.writeFileSync(path.join(out, 'agent-icons.json'), JSON.stringify({kinds: Object.fromEntries(Object.entries(kinds).map(([kind, entry]) => [kind, {...entry, path: 'F0 ' + normalisePath(entry.path)}])), emoji, models: marks.window.AgentModels}));
 
 // Translations: the web catalog plus desktop-only strings (same [ja, en, zh?] format).

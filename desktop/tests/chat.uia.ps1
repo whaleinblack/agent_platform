@@ -68,6 +68,35 @@ try {
   Press (Find-Text ('ann (you) reacted with ' + [char]::ConvertFromUtf32(0x1F680)))
   Wait-Until { -not (Server-State)[1].reactions } 'removed reaction' | Out-Null
   Check $true 'a second click takes the reaction back'
+  # Quote the message before the own one: the bar shows it, the sender becomes the recipient, the server stores the quote.
+  $quoted = (Server-State)[1]
+  Press (@(Find-All $automation::NameProperty 'Reply with quote')[-4])
+  $name = (Wait-Until { Find 'QuoteBarName' } 'quote bar').Current.Name
+  Fill 'MessageText' 'About this'; Press (Find 'SendButton')
+  $state = Wait-Until { $now = Server-State; if ($now[0].text -eq 'About this') { $now } } 'quoting message'
+  Check ([bool]$state[0].replyTo.id -and $state[0].replyTo.text.Length -gt 0) 'the message quotes the earlier one'
+  Wait-Until { -not (Find 'QuoteBar') -and -not (Find 'QuoteBarName') } 'quote bar gone' | Out-Null
+  Wait-Until { Find-Text 'Show the original message' } 'quote in the chat' | Out-Null
+  Check $true 'the quote is shown and the bar is gone'
+  # @ in the text: needs the keyboard focus, which Windows may refuse to a window in the background.
+  $field = Find 'MessageText'; $field.SetFocus(); Start-Sleep -Milliseconds 300
+  function Type-End([string]$text) {
+    Fill 'MessageText' $text
+    $range = (Find 'MessageText').GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.Clone()
+    $range.MoveEndpointByRange([Windows.Automation.Text.TextPatternRangeEndpoint]::Start, $range, [Windows.Automation.Text.TextPatternRangeEndpoint]::End); $range.Select()
+  }
+  if ((Find 'MessageText').Current.HasKeyboardFocus) {
+    Type-End '@c924'
+    Press (Wait-Until { @(Find-All $automation::AutomationIdProperty 'option' | Where-Object { $_.Current.Name -eq 'Claude Opus 5.5 c924' })[0] } '@ list')
+    Wait-Until { (Find 'RecipientName').Current.Name -eq '@Claude Opus 5.5 c924' } 'recipient chosen with @' | Out-Null
+    Check ((Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq '') '@ at the beginning chooses the recipient'
+    Type-End 'Ask @b402'
+    Press (Wait-Until { @(Find-All $automation::AutomationIdProperty 'option' | Where-Object { $_.Current.Name -eq 'GPT-6 Luna b402' })[0] } 'second @ list')
+    Wait-Until { (Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'Ask @GPT-6 Luna b402 ' } 'mention in the text' | Out-Null
+    Press (Find 'SendButton')
+    $state = Wait-Until { $now = Server-State; if ($now[0].text -like 'Ask @GPT*') { $now } } 'message with a mention'
+    Check ($state[0].toAgentId -like '*c924' -and $state[0].mentions[0] -like '*b402') 'a later @ mentions someone else as well'
+  } else { 'skip @ completion: the window has no keyboard focus' }
   # Characters for the whole project, chosen in its settings.
   Press (Find 'SettingsButton'); $card = Wait-Until { Find 'Avatar-scale' } 'avatar styles'
   $card.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 300

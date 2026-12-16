@@ -90,6 +90,11 @@ once they are there. `LET_AI_README.md` in the package tells an AI assistant how
 
 `AgentDesk.Updater.exe` then swaps the program files after the app exits, rolling back on failure.
 
+Updates install themselves unless the user turns that off: the app checks at start and every six hours, downloads in the
+background, and replaces itself after a minute in which no agent of this computer worked and the user was not busy in the
+app (`MainWindow.Updates.cs`). A version is tried once this way. Development builds are never replaced.
+`tests\auto-update.ps1` checks all of it with a build that calls itself 0.0.1.
+
 To release a new version, bump `BuildInfo.Version` in `Properties/BuildInfo.cs`.
 
 ## Not yet done

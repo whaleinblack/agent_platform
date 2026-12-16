@@ -161,7 +161,8 @@
                   <label class="schedule-toggle" title="标为调度"><input id="message-schedule" name="kind" type="checkbox" value="schedule"><span><i data-lucide="list-checks" aria-hidden="true"></i>调度</span></label>
                 </div>
                 <div id="recipient-panel" class="recipient-panel" role="dialog" aria-label="选择收件人" hidden><input id="recipient-search" type="search" aria-label="搜索或输入 Agent ID" placeholder="搜索或输入 Agent ID" autocomplete="off" maxlength="120"><div id="recipient-options" class="recipient-options"></div></div>
-                <label for="message-text" class="sr-only">内容</label><textarea id="message-text" name="text" rows="3" required placeholder="输入消息…"></textarea>
+                <div id="message-quote" class="message-quote" hidden><i data-lucide="reply" aria-hidden="true"></i><div><b id="message-quote-name" translate="no"></b><span id="message-quote-text" translate="no"></span></div><button type="button" class="icon-button" data-action="drop-quote" title="取消引用" aria-label="取消引用"><i data-lucide="x"></i></button></div>
+                <label for="message-text" class="sr-only">内容</label><textarea id="message-text" name="text" rows="3" required placeholder="输入消息，@ 可以提到某人…"></textarea>
                 <div class="compose-actions"><button type="button" class="icon-button" data-action="emoji-insert" title="插入表情" aria-label="插入表情"><i data-lucide="smile" aria-hidden="true"></i></button><span class="compose-hint">Enter 发送，Shift+Enter 换行</span><button id="send-button" type="submit" class="primary-button compact"><i data-lucide="send" aria-hidden="true"></i><span>发送</span></button></div>
               </fieldset>
               <p id="message-feedback" class="form-feedback" role="status" aria-live="polite"></p>
@@ -174,6 +175,7 @@
     </main>
   </div>
 
+  <div id="mention-panel" class="mention-panel" role="listbox" aria-label="选择要提到的人" hidden></div>
   <div id="emoji-panel" class="emoji-panel" role="dialog" aria-label="表情" hidden></div>
   <dialog id="project-dialog" aria-labelledby="project-dialog-title">
     <form id="project-form">
@@ -615,6 +617,8 @@
     "电脑“{name}”上的程序请求用这个账号登录。如果不是你刚刚点的，请取消。": ["コンピューター「{name}」のプログラムがこのアカウントでのログインを求めています。心当たりがなければキャンセルしてください。", "The program on “{name}” wants to sign in with this account. If you did not just start this, cancel."],
     "正在回到程序…": ["プログラムに戻っています…", "Returning to the program…"], "已登录的客户端": ["ログイン中のクライアント", "Signed-in clients"], "登录于 {time}": ["{time} にログイン", "Signed in {time}"], "最近使用 {time}": ["最終使用 {time}", "Last used {time}"],
     "通过浏览器登录的 Agent 协调台客户端。退出后，那台电脑上的程序需要重新登录。": ["ブラウザーでログインしたクライアントです。ログアウトすると、そのコンピューターで再度ログインが必要になります。", "Clients that signed in through the browser. After signing one out, the program on that computer has to sign in again."], "让它退出": ["ログアウトさせる", "Sign it out"],
+    "{name}（{device}）": ["{name}（{device}）", "{name} ({device})"], "未知电脑": ["不明な PC", "unknown computer"], "{n} 条消息提到你": ["あなた宛てのメッセージ {n} 件", "{n} messages mention you"], "选择要提到的人": ["メンションする相手を選択", "Choose who to mention"],
+    "引用回复": ["引用して返信", "Reply with quote"], "取消引用": ["引用を外す", "Remove quote"], "查看原消息": ["元のメッセージを見る", "Show the original message"],
     "我的电脑": ["マイコンピューター", "My computers"], "关闭我的电脑": ["マイコンピューターを閉じる", "Close my computers"],
     "已配对的电脑上，Agent 可按你的项目权限直接接入。": ["ペアリング済みのコンピューターでは、Agent があなたのプロジェクト権限で直接接続できます。", "Agents on paired computers join directly with your project permissions."],
     "配对新电脑": ["新しいコンピューターをペアリング", "Pair a new computer"],
@@ -691,7 +695,7 @@
     "表情": ["絵文字", "Emoji"],
     "加载更早的消息": ["以前のメッセージを表示", "Show earlier messages"],
     "Enter 发送，Shift+Enter 换行": ["Enter で送信、Shift+Enter で改行", "Enter sends, Shift+Enter adds a line"],
-    "输入消息…": ["メッセージを入力…", "Write a message…"],
+    "输入消息，@ 可以提到某人…": ["メッセージを入力（@ でメンション）…", "Write a message, @ to mention someone…"], "输入消息…": ["メッセージを入力…", "Write a message…"],
     "{name}（你）": ["{name}（あなた）", "{name} (you)"],
     "{names} 贴了 {emoji}": ["{names} が {emoji} を追加", "{names} reacted with {emoji}"],
     "在线": ["オンライン", "Active"],
@@ -709,7 +713,7 @@
     "按模型大小": ["モデルの大きさ別", "By model size"],
     "客户端的标志": ["クライアントのロゴ", "The client's logo"],
     "每家模型一个 Q 版形象": ["モデルごとのちびキャラ", "One chibi per model family"],
-    "按型号区分的立绘": ["モデルの型番ごとのイラスト", "A portrait for each model tier"],
+    "每家模型一张精细立绘": ["モデル系列ごとに 1 枚の立ち絵", "One detailed picture per model family"],
     "小模型 Q 版，大模型立绘": ["小型はちび、大型はイラスト", "Chibi for small models, portraits for large ones"],
     "对项目所有成员生效。角色为社区同人作品，仅限非商业使用：设计 ZipZipPipe、甶丶、上善无形，": ["プロジェクトの全員に適用されます。キャラクターはファン作品で、非営利利用に限ります。デザイン：ZipZipPipe、甶丶、上善无形。", "Applies to everyone in the project. The characters are fan art for non-commercial use only, designed by ZipZipPipe, 甶丶 and 上善无形. "],
     "署名与许可": ["クレジットとライセンス", "Credits and licence"]

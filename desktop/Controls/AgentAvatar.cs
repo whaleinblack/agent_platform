@@ -78,7 +78,7 @@ namespace AgentDesk.Controls
                 else if (Who.Ring > 0 && TryFindResource(new[] { "B.Orange", "B.Mint", "B.Blue", "B.Danger" }[Who.Ring - 1]) is Brush ring) context.DrawEllipse(null, new Pen(ring, Math.Max(1.5, Size / 18)), center, radius, radius);
                 return;
             }
-            var kind = Identities.Kinds.ContainsKey(Who.Kind) ? Who.Kind : "other";
+            var kind = Identities.Kinds.ContainsKey(Who.Mark) ? Who.Mark : "other";
             context.DrawEllipse(Fill(Identities.Kinds[kind].Colors[Who.Variant]), null, center, radius, radius);
             var scale = Size * 23 / 40 / 24;
             context.PushTransform(new MatrixTransform(scale, 0, 0, scale, center.X - 12 * scale, center.Y - 12 * scale));

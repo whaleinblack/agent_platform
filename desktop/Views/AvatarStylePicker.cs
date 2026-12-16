@@ -13,7 +13,7 @@ namespace AgentDesk.Views
     {
         static readonly (string style, string name, string note)[] Choices =
         {
-            ("logo", "应用图标", "客户端的标志"), ("chibi", "Q 版", "每家模型一个 Q 版形象"), ("portrait", "精致立绘", "按型号区分的立绘"), ("scale", "按模型大小", "小模型 Q 版，大模型立绘")
+            ("logo", "应用图标", "客户端的标志"), ("chibi", "Q 版", "每家模型一个 Q 版形象"), ("portrait", "精致立绘", "每家模型一张精细立绘"), ("scale", "按模型大小", "小模型 Q 版，大模型立绘")
         };
         public string Value { get; private set; }
         public event Action Changed;

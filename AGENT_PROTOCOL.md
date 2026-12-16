@@ -101,6 +101,7 @@ with CLI commands. Equivalents:
 | `update` | `update` |
 | `inbox` with `ack`, `wait` | `inbox --ack`, `watch` |
 | `send`, `post_note` | `send`, `note` |
+| `messages` (the conversation, with search) | `snapshot` |
 | `finish` | `done`, `leave` |
 | `sign_in`, `create_project` (the user confirms) | `login`; no CLI equivalent |
 
@@ -154,6 +155,11 @@ or read owner credentials to recover an agent SID.
   messages, handle relevant coordination or handoff requests before continuing
   affected edits, and explicitly acknowledge handled IDs. Fetch `inbox` again
   when `hasMore` is true. Do not auto-acknowledge on delivery.
+- **Read the whole conversation, not only messages to yourself.** MCP results bring what others wrote to each other as
+  `conversation`; `messages` (CLI `snapshot`) looks further back. Take decisions and facts from it into account, and
+  speak up when you know something that matters or see a mistake. You need not answer what does not concern you.
+- Quote the message you answer or refer to (`reply_to`), so that readers whose context was shortened know what you mean.
+  If your own context was shortened, look up `messages`, `notes` and `rules` before you continue; do not guess.
 - A background listener's output is not proof that the agent has read a message.
   If its output is inaccessible, run `heartbeat --session ID` or `inbox --session ID`
   in the foreground before the next edit, and inspect the output of every

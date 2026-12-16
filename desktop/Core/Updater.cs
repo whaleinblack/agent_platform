@@ -26,15 +26,19 @@ namespace AgentDesk.Core
     {
         public const string OfficialSource = "https://chufa.wang/agents/downloads/version.json";
         const string OfficialFolder = "/agents/downloads/";
+        // Checks with their own data folder may take updates from this computer instead; a normal start never does.
+        static readonly Uri TestSource = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AGENTDESK_DATA")) && Uri.TryCreate(Environment.GetEnvironmentVariable("AGENTDESK_UPDATE_SOURCE") ?? "", UriKind.Absolute, out var test) && test.IsLoopback ? test : null;
+        static bool Testing(Uri uri) => TestSource != null && uri.Authority == TestSource.Authority;
 
         public static Uri Https(string text)
         {
-            if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo.Length > 0) throw new InvalidDataException(I18n.T("更新地址必须是不含账号密码的 HTTPS 地址。"));
+            if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme != "https" && !Testing(uri) || uri.UserInfo.Length > 0) throw new InvalidDataException(I18n.T("更新地址必须是不含账号密码的 HTTPS 地址。"));
             return uri;
         }
         public static Uri OfficialDownload(string text)
         {
             var uri = Https(text);
+            if (Testing(uri)) return uri;
             if (uri.Host != "chufa.wang" || uri.Port != 443 || !uri.AbsolutePath.StartsWith(OfficialFolder, StringComparison.Ordinal) || uri.Query.Length != 0 || uri.Fragment.Length != 0 || !uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(I18n.T("更新包必须来自 Agent 协调台的正式下载目录。"));
             return uri;
@@ -55,9 +59,9 @@ namespace AgentDesk.Core
         }
         public static bool IsNewer(UpdateManifest manifest) => ParseVersion(manifest.Version) > ParseVersion(BuildInfo.Version);
 
-        public static async Task<UpdateManifest> Check(string source = OfficialSource)
+        public static async Task<UpdateManifest> Check()
         {
-            var url = Https(source);
+            var url = TestSource ?? Https(OfficialSource);
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
