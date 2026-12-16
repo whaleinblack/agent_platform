@@ -1,5 +1,5 @@
 # Builds the desktop client: exports shared web assets, then compiles with Visual Studio Build Tools' MSBuild.
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Package')
 $ErrorActionPreference = 'Stop'
 node (Join-Path $PSScriptRoot 'tools\export-assets.mjs')
 if ($LASTEXITCODE) { throw 'Asset export failed.' }

@@ -195,9 +195,27 @@ namespace AgentDesk
             "other account" => I18n.T("未唤起：发送者属于其他账户"),
             var other => I18n.T("唤起失败：{error}", "error", other)
         };
-        static UIElement DotRow(string tone, string title, string detail, Who who = null)
+        // The bell next to an agent of this computer: whether messages to everyone wake it. Direct messages always may.
+        Button QuietButton(string agentId)
+        {
+            if (bridge?.State != "running" || J.Get(bridge.Status, "quietAgents") == null || !J.Bool(bridge.Status, "wakeAll")) return null;
+            var quiet = J.Strs(bridge.Status, "quietAgents").Contains(agentId);
+            var button = new Button { Content = new Icon { Kind = quiet ? "bell-off" : "bell", Size = 14 }, VerticalAlignment = VerticalAlignment.Top, ToolTip = I18n.T(quiet ? "@全体 不唤起它，点击恢复" : "@全体 会唤起它，点击关闭") };
+            button.SetResourceReference(StyleProperty, "IconButton");
+            System.Windows.Automation.AutomationProperties.SetAutomationId(button, "Quiet-" + agentId);
+            System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
+            button.Click += async (s, e) =>
+            {
+                button.IsEnabled = false;
+                try { await bridge.Send("/settings", new Dictionary<string, object> { ["quiet"] = new Dictionary<string, object> { ["agentId"] = agentId, ["on"] = !quiet } }); }
+                catch (ApiError) { button.IsEnabled = true; }
+            };
+            return button;
+        }
+        static UIElement DotRow(string tone, string title, string detail, Who who = null, Button action = null)
         {
             var row = new DockPanel();
+            if (action != null) { DockPanel.SetDock(action, Dock.Right); row.Children.Add(action); }
             var dot = new StatusDot { Tone = tone, Margin = new Thickness(0, 6, 10, 0), VerticalAlignment = VerticalAlignment.Top };
             row.Children.Add(dot);
             if (who != null) row.Children.Add(new AgentAvatar { Who = who, Size = 28, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top });
@@ -276,12 +294,16 @@ namespace AgentDesk
             autoWake.SetResourceReference(StyleProperty, "Switch");
             var wakeMembers = new CheckBox { Content = I18n.T("也允许项目其他成员的 Agent 唤起"), ToolTip = I18n.T("开启后，同一项目里其他成员的 Agent 发来消息时，也会在这台电脑上唤起对话并消耗你的额度。"), Margin = new Thickness(20, 0, 0, 14) };
             wakeMembers.SetResourceReference(StyleProperty, "Switch");
+            var wakeAll = new CheckBox { Content = I18n.T("@全体 也唤起"), ToolTip = I18n.T("发给全体的消息也让最近 3 天在该项目工作过的 Agent 看一眼并确认，不要求回复。会消耗额度；单个 Agent 可以用它旁边的铃铛关掉。"), Margin = new Thickness(20, 0, 0, 8) };
+            wakeAll.SetResourceReference(StyleProperty, "Switch");
+            System.Windows.Automation.AutomationProperties.SetAutomationId(wakeAll, "WakeAll");
             async Task SaveWake()
             {
-                try { await bridge.Send("/settings", new Dictionary<string, object> { ["autoWake"] = autoWake.IsChecked == true, ["wakeMembers"] = wakeMembers.IsChecked == true }); }
+                try { await bridge.Send("/settings", new Dictionary<string, object> { ["autoWake"] = autoWake.IsChecked == true, ["wakeMembers"] = wakeMembers.IsChecked == true, ["wakeAll"] = wakeAll.IsChecked == true }); }
                 catch (ApiError error) { Feedback(feedback, CleanError(error), "error", raw: true); }
             }
-            autoWake.Click += (s, e) => { wakeMembers.IsEnabled = autoWake.IsChecked == true; _ = SaveWake(); };
+            autoWake.Click += (s, e) => { wakeMembers.IsEnabled = wakeAll.IsEnabled = autoWake.IsChecked == true; _ = SaveWake(); };
+            wakeAll.Click += (s, e) => _ = SaveWake();
             wakeMembers.Click += (s, e) => _ = SaveWake();
             // Filled once the service has answered; a later answer must not undo a choice in progress.
             var reports = new DockPanel { Margin = new Thickness(0, 0, 0, 14), ToolTip = I18n.T("协调台和本地服务出错时，把去除个人信息的报错发给所选 Agent 并唤起它排查。会消耗它的额度。") };
@@ -343,9 +365,9 @@ namespace AgentDesk
                 // The open project knows the models of agents that are not connected now.
                 Who Known(Dictionary<string, object> a) => Identities.WithStyle(J.Str(a, "model") == "" && J.Str(a, "projectId") == selectedId && Identities.Of(Snapshot()).TryGetValue(J.Str(a, "agentId"), out var seen) ? seen : people.TryGetValue(J.Str(a, "agentId"), out var who) ? who : Identities.Find(null, J.Str(a, "agentId"), ""), J.Str(ProjectById(J.Str(a, "projectId")), "avatarStyle"));
                 Section("已连接的 Agent", J.Objs(status, "agents").Select(a => DotRow(J.Str(a, "status"), Known(a).Name,
-                    J.Str(a, "project") + " · " + I18n.T(StatusNames.TryGetValue(J.Str(a, "status"), out var name) ? name : "已结束") + " · " + I18n.T("申领 {n}", "n", J.Str(a, "claims")) + ((J.Num(a, "unread") ?? 0) > 0 ? " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) : "") + (J.Bool(a, "wakes") ? " · " + I18n.T("可唤起") : "") + "\n" + J.Str(a, "task"), Known(a))), "还没有 Agent 通过本地服务连接。");
+                    J.Str(a, "project") + " · " + I18n.T(StatusNames.TryGetValue(J.Str(a, "status"), out var name) ? name : "已结束") + " · " + I18n.T("申领 {n}", "n", J.Str(a, "claims")) + ((J.Num(a, "unread") ?? 0) > 0 ? " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) : "") + (J.Bool(a, "wakes") ? " · " + I18n.T("可唤起") : "") + "\n" + J.Str(a, "task"), Known(a), QuietButton(J.Str(a, "agentId")))), "还没有 Agent 通过本地服务连接。");
                 var offline = J.Objs(status, "offlineInbox").ToList();
-                if (offline.Count > 0) Section("离线 Agent 的未读消息", offline.Select(a => DotRow("waiting", Known(a).Name, J.Str(a, "project") + " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) + (WakeProblem(a) is var why && why != "" ? "\n" + why : ""), Known(a))), "");
+                if (offline.Count > 0) Section("离线 Agent 的未读消息", offline.Select(a => DotRow("waiting", Known(a).Name, J.Str(a, "project") + " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) + (WakeProblem(a) is var why && why != "" ? "\n" + why : ""), Known(a), QuietButton(J.Str(a, "agentId")))), "");
                 Section("代码工作区", J.Objs(status, "workspaces").Select(w => DotRow(WorkspaceTone(w), J.Str(w, "project"), WorkspaceSummary(w) + "\n" + J.Str(w, "path"))), "没有绑定到这台电脑的目录。可在项目的“本地目录”里添加。");
                 pair.Visibility = state == "unpaired" || state == "revoked" ? Visibility.Visible : Visibility.Collapsed;
                 pair.IsEnabled = !pending && Api.Token != "";
@@ -355,7 +377,8 @@ namespace AgentDesk
                 if (bridge?.State == "running") FillReports(status);
                 if (bridge?.State == "running" && !autoWake.IsMouseCaptured) autoWake.IsChecked = J.Bool(status, "autoWake");
                 if (bridge?.State == "running" && !wakeMembers.IsMouseCaptured) wakeMembers.IsChecked = J.Bool(status, "wakeMembers");
-                wakeMembers.IsEnabled = autoWake.IsEnabled && autoWake.IsChecked == true;
+                if (bridge?.State == "running" && !wakeAll.IsMouseCaptured) wakeAll.IsChecked = J.Bool(status, "wakeAll");
+                wakeMembers.IsEnabled = wakeAll.IsEnabled = autoWake.IsEnabled && autoWake.IsChecked == true;
                 PaintClients(J.Objs(status, "clients").ToList());
                 var programs = J.Strs(status, "programs").GroupBy(name => name).Select(group => group.Count() > 1 ? group.Key + " ×" + group.Count() : group.Key).ToList();
                 inUse.Text = programs.Count > 0 ? I18n.T("正在使用：{names}", "names", string.Join("、", programs)) : "";
@@ -427,6 +450,7 @@ namespace AgentDesk
 
             body.Children.Add(enabled);
             body.Children.Add(autoWake);
+            body.Children.Add(wakeAll);
             body.Children.Add(wakeMembers);
             body.Children.Add(reports);
             body.Children.Add(summary);

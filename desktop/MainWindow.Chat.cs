@@ -40,6 +40,8 @@ namespace AgentDesk
             RecentMessages.ItemsSource = recentItems;
             RecipientOptions.ItemsSource = recipientItems;
             MentionOptions.ItemsSource = mentionItems;
+            RecipientMore.ItemsSource = extraItems;
+            InitializeFiles();
             MessageText.TextChanged += OnMessageText;
             MessageText.SelectionChanged += OnMessageText;
             MessageText.LostKeyboardFocus += OnMessageBlur;
@@ -67,10 +69,12 @@ namespace AgentDesk
         }), DispatcherPriority.Loaded);
         async Task CheckCapabilities()
         {
-            if (Supports("people") || DateTime.UtcNow - capabilitiesChecked < TimeSpan.FromMinutes(5)) return;
+            if (Supports("attachments") || DateTime.UtcNow - capabilitiesChecked < TimeSpan.FromMinutes(5)) return;
             capabilitiesChecked = DateTime.UtcNow;
             try { capabilities = J.Obj(await Api.Send(Api.BaseUrl + "/health"), "capabilities"); }
             catch (ApiError) { }
+            AttachButton.Visibility = Supports("attachments") ? Visibility.Visible : Visibility.Collapsed;
+            if (App.Options.TryGetValue("attach", out var path) && CanAttach && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AGENTDESK_DATA"))) { App.Options.Remove("attach"); AddFiles(path.Split('|')); }
         }
 
         static string DayLabel(DateTime time)
@@ -100,7 +104,8 @@ namespace AgentDesk
                 QuoteId = J.Str(J.Obj(m, "replyTo"), "id"), QuoteName = J.Obj(m, "replyTo") is Dictionary<string, object> quote ? Identities.SenderOf(Snapshot(), quote, MyAuthor()).Name : "", QuoteText = J.Str(J.Obj(m, "replyTo"), "text"), Schedule = J.Str(m, "kind") == "schedule", Text = J.Str(m, "text"),
                 Time = time is DateTime at ? at.ToLocalTime().ToString("HH:mm", I18n.Culture) : "", TimeTip = Format.Date(time), Ago = Format.Relative(time),
                 Mine = from == MyAuthor(), Grouped = grouped, Readers = readers, Delivery = I18n.T(readers.Count > 0 ? "已确认：" : "等待确认"),
-                Reactions = new ValueList<ReactionItem>(reactions), CanReact = edit
+                Reactions = new ValueList<ReactionItem>(reactions), CanReact = edit,
+                Files = new ValueList<AttachmentItem>(J.Objs(m, "attachments").Select(file => new AttachmentItem { Id = J.Str(file, "id"), Name = J.Str(file, "name"), Size = Format.Size((long)(J.Num(file, "size") ?? 0)), IsImage = J.Str(file, "type").StartsWith("image/", StringComparison.Ordinal) && J.Str(file, "type") != "image/webp" }))
             };
         }
         void RenderMessages()
@@ -176,6 +181,7 @@ namespace AgentDesk
             RecipientAvatar.Who = who;
             RecipientName.Text = who.Mention;
             AutomationProperties.SetName(RecipientButton, I18n.T("发送给 {name}", "name", who.Name));
+            RenderExtras();
             if (RecipientPopup.IsOpen) RenderRecipientOptions();
         }
         void RenderRecipientOptions()
@@ -183,12 +189,16 @@ namespace AgentDesk
             var query = RecipientSearch.Text.Trim();
             var live = new HashSet<string>(J.Objs(Snapshot(), "agents").Where(Active).Select(a => J.Str(a, "agentId")));
             var ids = Candidates(query);
-            if (query == "") ids.Insert(0, "*");
-            else if (Regex.IsMatch(query, @"^[\w.:\-]+$") && !ids.Contains(query)) ids.Add(query);
-            Collections.Reconcile(recipientItems, ids.Select(id => new RecipientItem { Id = id, Who = Person(id), Online = live.Contains(id) ? I18n.T("在线") : "", Selected = id == recipientId }).ToList(), (current, incoming) => current.CopyFrom(incoming));
+            var chosen = new HashSet<string>(Mentions(MessageText.Text, recipientId)) { recipientId };
+            if (addingRecipient) ids.RemoveAll(chosen.Contains);
+            else if (query == "") ids.Insert(0, "*");
+            if (query != "" && Regex.IsMatch(query, @"^[\w.:\-]+$") && !ids.Contains(query)) ids.Add(query);
+            Collections.Reconcile(recipientItems, ids.Select(id => new RecipientItem { Id = id, Who = Person(id), Online = live.Contains(id) ? I18n.T("在线") : "", Selected = chosen.Contains(id) }).ToList(), (current, incoming) => current.CopyFrom(incoming));
         }
-        void OnRecipientButton(object sender, RoutedEventArgs e)
+        void OnRecipientButton(object sender, RoutedEventArgs e) => OpenRecipients(false);
+        void OpenRecipients(bool adding)
         {
+            addingRecipient = adding;
             RecipientSearch.Text = "";
             RecipientPopup.IsOpen = true;
             RenderRecipientOptions();
@@ -204,7 +214,12 @@ namespace AgentDesk
         void PickRecipient(string id)
         {
             RecipientPopup.IsOpen = false;
-            SetRecipient(id);
+            if (addingRecipient && id != "*") { if (!extras.Contains(id)) extras.Add(id); }
+            else if (id == "*") extras.Clear();
+            else extras.Remove(id);
+            SetRecipient(addingRecipient && id != "*" ? recipientId : id);
+            addingRecipient = false;
+            freshRecipient = false;
             SaveMessageDraft();
             MessageText.Focus();
         }
@@ -212,7 +227,7 @@ namespace AgentDesk
         // ---------- emoji ----------
         void OnMessageKey(object sender, KeyEventArgs e)
         {
-            if (MentionKey(e)) return;
+            if (MentionKey(e) || PasteFiles(e)) return;
             // An input method reports Key.ImeProcessed while composing, so its Enter never sends.
             if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
             e.Handled = true;

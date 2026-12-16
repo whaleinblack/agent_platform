@@ -133,11 +133,13 @@ namespace AgentDesk
         public bool CanReact { get => canReact; set => Set(ref canReact, value); }
         public ValueList<Core.Who> Readers { get => readers; set => Set(ref readers, value); }
         public ValueList<ReactionItem> Reactions { get => reactions; set => Set(ref reactions, value); }
+        public ValueList<AttachmentItem> Files { get => files; set => Set(ref files, value); }
+        ValueList<AttachmentItem> files;
         public override void Update(ChatEntry entry)
         {
             var o = (MessageItem)entry;
             From = o.From; To = o.To; Others = o.Others; ForMe = o.ForMe; QuoteId = o.QuoteId; QuoteName = o.QuoteName; QuoteText = o.QuoteText; Text = o.Text; Time = o.Time; TimeTip = o.TimeTip; Ago = o.Ago; Delivery = o.Delivery; Schedule = o.Schedule;
-            Mine = o.Mine; Grouped = o.Grouped; CanReact = o.CanReact; Readers = o.Readers; Reactions = o.Reactions;
+            Mine = o.Mine; Grouped = o.Grouped; CanReact = o.CanReact; Readers = o.Readers; Reactions = o.Reactions; Files = o.Files;
         }
     }
     public sealed class RecipientItem : Observable

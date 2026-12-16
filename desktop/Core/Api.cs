@@ -129,6 +129,49 @@ namespace AgentDesk.Core
             return result;
         }
 
+        // Files travel as bytes in small parts; a part that gets no answer is repeated. Returns the ID for the message.
+        public async Task<string> Upload(string projectId, string name, byte[] content, Action<double> progress, Func<bool> cancelled)
+        {
+            var begun = await Send("/api/uploads", "POST", new Dictionary<string, object> { ["projectId"] = projectId, ["name"] = name, ["size"] = content.Length });
+            var id = J.Str(begun, "id");
+            var chunk = Math.Max(1024, (int)(J.Num(begun, "chunk") ?? 65536));
+            for (var offset = 0; offset < content.Length; offset += chunk)
+            {
+                if (cancelled()) { try { await Send("/api/uploads/" + id + "/remove", "POST", new Dictionary<string, object>()); } catch (ApiError) { } return ""; }
+                var length = Math.Min(chunk, content.Length - offset);
+                for (var attempt = 0; ; attempt++)
+                {
+                    var (status, data) = await Raw(HttpMethod.Put, BaseUrl + "/api/uploads/" + id + "?offset=" + offset, new ByteArrayContent(content, offset, length));
+                    if (status >= 200 && status < 300) break;
+                    if (status != 0 && status < 500 || attempt >= 3) throw new ApiError(status == 0 ? "无法连接本地服务，请检查服务是否已启动。" : J.Str(Parse(data), "error"), status, J.Str(Parse(data), "code"));
+                    await Task.Delay(600 << attempt);
+                }
+                progress((offset + length) / (double)content.Length);
+            }
+            return id;
+        }
+        public async Task<byte[]> Download(string id)
+        {
+            var (status, data) = await Raw(HttpMethod.Get, BaseUrl + "/api/files/" + Uri.EscapeDataString(id), null);
+            if (status < 200 || status >= 300) throw new ApiError(status == 0 ? "无法连接本地服务，请检查服务是否已启动。" : J.Str(Parse(data), "error"), status, J.Str(Parse(data), "code"));
+            return data;
+        }
+        static object Parse(byte[] data) { try { return Json.Parse(Encoding.UTF8.GetString(data)); } catch { return null; } }
+        async Task<(int status, byte[] data)> Raw(HttpMethod method, string url, HttpContent content)
+        {
+            using var request = new HttpRequestMessage(method, url) { Content = content };
+            request.Headers.TryAddWithoutValidation("Origin", Origin);
+            var credential = string.IsNullOrEmpty(Token) ? appToken : Token;
+            if (!string.IsNullOrEmpty(credential)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
+            if (content != null) content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            try
+            {
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(true);
+                return ((int)response.StatusCode, await response.Content.ReadAsByteArrayAsync().ConfigureAwait(true));
+            }
+            catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is System.IO.IOException) { return (0, new byte[0]); }
+        }
+
         // Central sign-in, the same request as the account page. Errors carry the service's code.
         public async Task Login(string identifier, string password)
         {

@@ -12,7 +12,7 @@ namespace AgentDesk.Views
     // Session detail card (.session-detail): header, task, progress, times, declared/claimed files, conflicts, handoff.
     public static class DetailView
     {
-        public static FrameworkElement Build(Dictionary<string, object> agent, Func<string, Who> person, string statusName, string origin, string progress, Action close)
+        public static FrameworkElement Build(Dictionary<string, object> agent, Func<string, Who> person, string statusName, string origin, string progress, Action close, Button extra = null)
         {
             var who = person(J.Str(agent, "agentId"));
             var root = new Grid();
@@ -30,6 +30,7 @@ namespace AgentDesk.Views
             DockPanel.SetDock(closeButton, Dock.Right);
             closeButton.VerticalAlignment = VerticalAlignment.Top;
             header.Children.Add(closeButton);
+            if (extra != null) { DockPanel.SetDock(extra, Dock.Right); header.Children.Add(extra); }
             var title = new StackPanel();
             var name = new WrapPanel();
             name.Children.Add(new AgentAvatar { Who = who, Size = 26, Margin = new Thickness(0, 0, 9, 0) });

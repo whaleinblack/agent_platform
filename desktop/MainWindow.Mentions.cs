@@ -20,6 +20,11 @@ namespace AgentDesk
         readonly ObservableCollection<RecipientItem> mentionItems = new ObservableCollection<RecipientItem>();
         readonly Dictionary<string, string> mentioned = new Dictionary<string, string>();
         readonly HashSet<string> reading = new HashSet<string>(), mentionsSeen = new HashSet<string>();
+        // Besides the first recipient: those added with the plus, and those mentioned in the text as long as they are in it.
+        readonly ObservableCollection<RecipientItem> extraItems = new ObservableCollection<RecipientItem>();
+        readonly List<string> extras = new List<string>();
+        readonly Dictionary<string, (string[] extras, Dictionary<string, string> mentioned)> extraDrafts = new Dictionary<string, (string[], Dictionary<string, string>)>();
+        bool addingRecipient, freshRecipient = true;
         List<Dictionary<string, object>> mentionsForMe = new List<Dictionary<string, object>>();
         bool mentionsKnown;
         string notifiedProject = "";
@@ -41,7 +46,7 @@ namespace AgentDesk
             return Identities.People(data, MyAuthor()).Concat(live).Concat(recent).Concat(known.Keys.Reverse()).Distinct().Where(id => Matches(query, id, Person(id).Name)).Take(40).ToList();
         }
 
-        void OnMessageText(object sender, RoutedEventArgs e) => UpdateMentions();
+        void OnMessageText(object sender, RoutedEventArgs e) { if (mentioned.Count > 0) RenderExtras(); UpdateMentions(); }
         void OnMessageBlur(object sender, KeyboardFocusChangedEventArgs e) => CloseMentions();
         void CloseMentions() { mentionStart = -1; if (MentionPopup != null) MentionPopup.IsOpen = false; }
         void UpdateMentions()
@@ -78,7 +83,10 @@ namespace AgentDesk
             CloseMentions();
             MessageText.Text = text.Substring(0, start) + insert + text.Substring(end);
             MessageText.CaretIndex = start + insert.Length;
-            if (first || id == "*") SetRecipient(id);
+            // A second @ before any text adds someone; the first one chooses the recipient.
+            if (id == "*") { extras.Clear(); SetRecipient(id); }
+            else if (first) { if (recipientId == "*" || freshRecipient) SetRecipient(id); else if (!extras.Contains(id)) extras.Add(id); freshRecipient = false; }
+            RenderExtras();
             SaveMessageDraft();
             MessageText.Focus();
             CloseMentions();
@@ -98,7 +106,40 @@ namespace AgentDesk
             e.Handled = true;
             return true;
         }
-        string[] Mentions(string text, string recipient) => mentioned.Where(pair => pair.Key != recipient && text.Contains("@" + pair.Value)).Select(pair => pair.Key).Take(10).ToArray();
+        string[] Mentions(string text, string recipient) => extras.Concat(mentioned.Where(pair => text.Contains("@" + pair.Value)).Select(pair => pair.Key)).Where(id => id != recipient).Distinct().Take(10).ToArray();
+        void RenderExtras()
+        {
+            var ids = Mentions(MessageText.Text, recipientId);
+            Collections.Reconcile(extraItems, ids.Select(id => new RecipientItem { Id = id, Who = Person(id), Online = I18n.T("去掉 {name}", "name", Person(id).Name) }).ToList(), (current, incoming) => current.CopyFrom(incoming));
+            RecipientAdd.Visibility = recipientId == "*" || ids.Length >= 10 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        void SaveExtras() { if (selectedId != "") extraDrafts[selectedId] = (extras.ToArray(), new Dictionary<string, string>(mentioned)); }
+        void LoadExtras(bool empty)
+        {
+            extras.Clear();
+            mentioned.Clear();
+            if (extraDrafts.TryGetValue(selectedId, out var draft)) { extras.AddRange(draft.extras); foreach (var pair in draft.mentioned) mentioned[pair.Key] = pair.Value; }
+            freshRecipient = empty && extras.Count == 0;
+            RenderExtras();
+        }
+        void ClearExtras(string projectId)
+        {
+            extraDrafts.Remove(projectId);
+            if (selectedId != projectId) return;
+            extras.Clear();
+            mentioned.Clear();
+            freshRecipient = true;
+            RenderExtras();
+        }
+        void OnAddRecipient(object sender, RoutedEventArgs e) { OpenRecipients(true); }
+        void OnDropRecipient(object sender, RoutedEventArgs e)
+        {
+            var id = (string)((FrameworkElement)sender).Tag;
+            extras.Remove(id);
+            mentioned.Remove(id);
+            RenderExtras();
+            MessageText.Focus();
+        }
 
         // ---------- quotes ----------
         Dictionary<string, object> quoted;

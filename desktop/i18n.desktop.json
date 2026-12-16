@@ -483,5 +483,13 @@
   "已下载，等这台电脑上的 Agent 空闲后自动更新。": ["ダウンロード済み。この PC の Agent が空いたら自動で更新します。", "Downloaded. Installs once the agents on this computer are idle."],
   "上次自动更新没有完成，可以点“立即更新并重启”。": ["前回の自動更新は完了しませんでした。「今すぐ更新して再起動」を押してください。", "The last automatic update did not finish. You can press “Update and restart now”."],
   "有 Agent 正在这台电脑上工作，更新会让它们短暂断开。再点一次仍要更新。": ["この PC で Agent が作業中です。更新すると一時的に切断されます。もう一度押すと更新します。", "Agents are working on this computer and will be disconnected briefly. Press again to update anyway."],
-  "已更新到 v{version}": ["v{version} に更新しました", "Updated to v{version}"]
+  "已更新到 v{version}": ["v{version} に更新しました", "Updated to v{version}"],
+  "@全体 也唤起": ["@全員 でも起動", "Also wake for @everyone"],
+  "发给全体的消息也让最近 3 天在该项目工作过的 Agent 看一眼并确认，不要求回复。会消耗额度；单个 Agent 可以用它旁边的铃铛关掉。": ["全員宛てのメッセージでも、過去 3 日間にそのプロジェクトで作業した Agent を起動して確認させます（返信は不要）。利用枠を消費します。個別の Agent は横のベルでオフにできます。", "Messages to everyone also wake agents that worked in the project during the last three days, for a look and an acknowledgement, not a reply. This uses quota; the bell next to an agent turns it off for that one."],
+  "@全体 不唤起它，点击恢复": ["@全員 では起動しません。クリックで戻す", "@everyone does not wake it. Click to turn on"],
+  "@全体 会唤起它，点击关闭": ["@全員 で起動します。クリックでオフ", "@everyone wakes it. Click to turn off"],
+  "截图": ["スクリーンショット", "Screenshot"],
+  "不能添加文件夹，请先压缩成一个文件。": ["フォルダーは追加できません。1 つのファイルに圧縮してください。", "Folders cannot be added. Compress them into one file first."],
+  "已保存到 {path}": ["{path} に保存しました", "Saved to {path}"],
+  "无法显示图片": ["画像を表示できません", "The picture cannot be shown"]
 }

@@ -1,7 +1,7 @@
 # End-to-end check of in-app sign-in, driving the real window through UI Automation against the local dev server
 # (fake identity, throwaway password, temporary settings folder). Nothing touches production.
 # Run after Build.ps1:  powershell -ExecutionPolicy Bypass -File desktop\tests\sign-in.uia.ps1
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Package')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $desktop = Split-Path $PSScriptRoot

@@ -6,7 +6,7 @@
 param([string]$Notes = '', [string]$Node = (Get-Command node.exe).Source)
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'Build.ps1')
-$bin = Join-Path $PSScriptRoot 'bin\Release'
+$bin = Join-Path $PSScriptRoot 'bin\Package'
 $version = (Get-Item (Join-Path $bin 'AgentDesk.exe')).VersionInfo.FileVersion
 $dist = Join-Path $PSScriptRoot 'dist'
 $stage = Join-Path $dist "stage-$version"

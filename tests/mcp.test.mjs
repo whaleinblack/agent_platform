@@ -342,6 +342,19 @@ test('direct messages from the same account wake agents that are not listening',
  hub.wakeMembers=true;await f.tool(bob,'send',{to:ids.asleep,text:'from another computer'},'stranger');await until(()=>count('asleep')===2,'wake by another member');
  hub.autoWake=false;await f.tool(hub,'send',{to:ids.asleep,text:'off'},'asker');await new Promise(r=>setTimeout(r,200));assert.equal(count('asleep'),2);assert.equal((await f.tool(hub,'status',{},'asker')).agents.find(a=>a.agent===ids.busy).wakes,undefined);
 });
+test('messages to everyone wake recent agents for a look, unless that is turned off',async t=>{
+ const f=await fixture(t),p=await f.project(),woken=[],center=new WakeCenter({adapters:{codex:async(record,text)=>{woken.push([record.target,text]);}}}),id=n=>'01a27bac-4542-7e70-babf-d4ac2d58a5'+n;
+ await f.c.mutate(()=>{});const hub=await f.hub(await f.pair(),{start:true,wakeCenter:center,autoWake:true,wakeAll:true,wakeAllSince:Date.now(),timings:{workspaceMs:60_000,outboxMs:50,retryMs:20,wakeDelayMs:20,wakeActiveMs:5000,wakeGapMs:20,wakeSpreadMs:40}}),count=n=>woken.filter(w=>w[0]===id(n)).length,pause=ms=>new Promise(r=>setTimeout(r,ms));
+ for(const n of ['01','02','03']){center.remember(id(n),{kind:'codex'});await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:id(n),task:'Work',files:[]},n);await f.tool(hub,'finish',{reason:'idle'},n);}
+ // 02 is quiet, 03 has not worked here for a while.
+ hub.quietAgents=[id('02')];await f.c.mutate(state=>{for(const s of state.sessions)if(s.agentId===id('03'))s.endedAt=s.lastHeartbeatAt=s.joinedAt=new Date(Date.now()-4*24*3600_000).toISOString();});
+ await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'asker',task:'Ask',files:[]},'asker');await f.tool(hub,'send',{to:'*',text:'secret plan'},'asker');await until(()=>count('01')===1,'wake');await pause(300);assert.equal(count('02')+count('03'),0);
+ assert.match(woken[0][1],/发给全体/);assert.match(woken[0][1],/不要求回复/);assert.match(woken[0][1],/ack/);assert.doesNotMatch(woken[0][1],/secret plan/);
+ // From a person it asks for more care. A direct message still wakes the quiet one.
+ await f.call('/api/messages',{user:'ann',method:'POST',body:{projectId:p.id,toAgentId:'*',text:'please read'}});await until(()=>count('01')===2,'wake by a person');assert.match(woken.at(-1)[1],/认真读完/);await f.tool(hub,'send',{to:id('02'),text:'direct'},'asker');await until(()=>count('02')===1,'direct wake');assert.doesNotMatch(woken.at(-1)[1],/发给全体/);
+ // Older announcements and a computer that turned it off.
+ hub.wakeAll=false;await f.tool(hub,'send',{to:'*',text:'off'},'asker');await pause(300);assert.equal(count('01'),2);hub.wakeAll=true;hub.wakeAllSince=Date.now()+60_000;await f.tool(hub,'send',{to:'*',text:'too old'},'asker');await pause(300);assert.equal(count('01'),2);
+});
 test('a message that was read before the agent left does not wake it afterwards',async t=>{
  const f=await fixture(t),p=await f.project(),id='01a27bac-4542-7e70-babf-d4ac2d58a401',woken=[],center=new WakeCenter({adapters:{codex:async record=>{woken.push(record.target);}}});
  const hub=await f.hub(await f.pair(),{start:true,wakeCenter:center,autoWake:true,timings:{workspaceMs:60_000,outboxMs:50,retryMs:20,wakeDelayMs:300,wakeActiveMs:300,wakeGapMs:10}});center.remember(id,{kind:'codex',target:id});
@@ -382,7 +395,7 @@ test('a message wakes the Claude conversation that owns the MCP process',async t
  const linked=spawn(process.execPath,[path.join(ROOT,'mcp.mjs'),'link','--agent','dsh-agent'],{env:{...process.env,ANTIGRAVITY_LS_ADDRESS:'',CODEX_THREAD_ID:'',AGENT_BRIDGE_DATA:data,DSH_SESSION_ID:'session-11111111'},stdio:'ignore'});assert.equal(await new Promise(r=>linked.once('exit',r)),0);
  const next=post('/wake/next',{kind:'deepseek'});await until(()=>service.hub.canWake({agentId:'dsh-agent',projectId:p.id}),'harness listener');await claude.tool('register',{project:p.id,model:'Test Model 1',agent_id:'claude-agent',task:'Answer',files:[]});await claude.tool('send',{to:'dsh-agent',text:'answer'});
  const item=await (await next).json();assert.equal(item.target,'session-11111111');await post('/wake/done',{id:item.id});await until(()=>service.hub.lastWakes.get('dsh-agent')&&!service.hub.lastWakes.get('dsh-agent').problem,'harness wake');
- assert.equal((await post('/settings',{autoWake:false})).status,200);assert.equal((await loadConfig(data)).autoWake,false);assert.equal((await loadConfig(data)).token,config.token);assert.equal((await post('/link',{agentId:'x',kind:'shell',target:'12345678'})).status,400);
+ assert.equal((await post('/settings',{autoWake:false})).status,200);assert.ok((await loadConfig(data)).wakeAllSince>0);assert.equal((await (await post('/settings',{quiet:{agentId:'dsh-agent',on:true}})).json()).quietAgents[0],'dsh-agent');assert.deepEqual((await loadConfig(data)).quietAgents,['dsh-agent']);assert.equal((await post('/settings',{wakeAll:false})).status,200);assert.equal((await loadConfig(data)).wakeAll,false);assert.equal((await loadConfig(data)).autoWake,false);assert.equal((await loadConfig(data)).token,config.token);assert.equal((await post('/link',{agentId:'x',kind:'shell',target:'12345678'})).status,400);
 });
 
 test('a restarted service gets the shared connection back from the client and delivers what waited',async t=>{
@@ -466,4 +479,12 @@ test('agents follow the whole conversation and quote messages',async t=>{
  const all=await f.tool(hub,'messages',{},'c');assert.deepEqual(all.messages.map(m=>m.to),['agent-b','agent-a']);assert.equal(all.messages[1].replies_to.id,first);assert.equal((await f.tool(hub,'messages',{search:'PORT 4100'},'c')).messages.length,1);assert.equal((await f.tool(hub,'messages',{limit:1},'c')).older,true);assert.equal((await f.tool(hub,'messages',{before:all.messages[1].at},'c')).messages.length,1);
  // People who may only develop see messages that are not addressed to them, too.
  const seen=(await f.call('/api/projects/'+p.id,{user:'bob'})).data;assert.equal(seen.messages.length,2);
+});
+
+test('agents attach files from their computer and open those of others',async t=>{
+ const f=await fixture(t),p=await f.project(),hub=await f.hub(await f.pair(),{start:true}),join=(agent_id,who)=>f.tool(hub,'register',{project:p.id,agent_id,model:'Test Model 1',task:'Work',files:[]},who),file=path.join(f.dir,'报告 1.txt'),secret=path.join(f.dir,'.env');
+ await join('agent-a','a');await join('agent-b','b');const content=Buffer.alloc(250_000,'x');await writeFile(file,content);await writeFile(secret,'KEY=1');
+ assert.match((await f.tool(hub,'send',{to:'agent-b',text:'?',attachments:[secret]},'a',{raw:true})).content[0].text,/credentials/);assert.equal((await f.tool(hub,'send',{to:'agent-b',text:'?',attachments:['relative.txt']},'a',{raw:true})).isError,true);assert.equal(f.c.state.messages.length,0);
+ await f.tool(hub,'send',{to:'agent-b',text:'See the report',attachments:[file]},'a');const got=(await f.tool(hub,'inbox',{},'b')),message=got.messages[0],[attached]=message.attachments;assert.equal(attached.name,'报告 1.txt');assert.equal(attached.size,250_000);
+ const saved=await f.tool(hub,'attachment',{id:attached.id},'b');assert.deepEqual(await readFile(saved.path),content);assert.ok(saved.path.endsWith('报告 1.txt'));assert.match(saved.note,/never run/);assert.equal((await f.tool(hub,'attachment',{project:p.id,id:attached.id},'x')).size,250_000,'also without a session');assert.equal((await f.tool(hub,'attachment',{id:'missing'},'b',{raw:true})).isError,true);
 });

@@ -23,7 +23,7 @@ The web page stays the way to check progress from other devices.
 Requires Visual Studio Build Tools (MSBuild) and Node.js. No targeting pack is needed.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bin\Release\AgentDesk.exe
+powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bin\Package\AgentDesk.exe
 ```
 
 ## Develop against a local server
@@ -38,7 +38,7 @@ It never touches production.
 
 ```powershell
 node scripts\desktop-dev-server.mjs --port 48793     # prints {"base": …, "cookie": …}
-desktop\bin\Release\AgentDesk.exe --base http://127.0.0.1:48793/agents --dev-cookie <cookie>
+desktop\bin\Package\AgentDesk.exe --base http://127.0.0.1:48793/agents --dev-cookie <cookie>
 ```
 
 Check options:

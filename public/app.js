@@ -382,7 +382,7 @@
   function saveMessageDraft() {
     if (!state.selectedId) return;
     state.messageDrafts.set(state.selectedId, {
-      recipient: $("message-recipient").value, text: $("message-text").value, quote: quoted?.id,
+      recipient: $("message-recipient").value, text: $("message-text").value, quote: quoted?.id, extras: [...extra.ids], mentions: [...mentioning.ids],
       kind: $("message-schedule").checked ? "schedule" : "message",
       feedback: uiSources.get($("message-feedback")) ?? $("message-feedback").textContent, feedbackClass: $("message-feedback").className
     });
@@ -391,8 +391,10 @@
     const draft = state.messageDrafts.get(state.selectedId);
     $("message-recipient").value = draft?.recipient ?? "*";
     $("message-text").value = draft?.text ?? "";
+    extra.ids = new Set(draft?.extras); mentioning.ids = new Map(draft?.mentions); mentioning.fresh = !draft?.text && !draft?.extras?.length;
     setQuote(draft?.quote && list(snapshot()?.messages).find(message => message.id === draft.quote));
     $("message-schedule").checked = draft?.kind === "schedule";
+    renderFiles();
     setText("message-feedback", draft?.feedback ?? "");
     $("message-feedback").className = draft?.feedbackClass ?? "form-feedback";
     clearValidation($("message-form"));
@@ -743,6 +745,62 @@
   const forMe = message => [message.toAgentId, ...list(message.mentions)].some(id => id === myAuthor() || id.startsWith(`${myAuthor()}:`));
   function recipientName(id) { return id === "*" ? t("所有 Agent") : identity(id).name; }
 
+  // ---------- files in messages ----------
+  const MAX_FILE = 10 * 1024 * 1024, MAX_FILES = 10, uploads = new Map();
+  const pendingFiles = (projectId = state.selectedId) => uploads.get(projectId) || [];
+  const sizeText = bytes => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+  function renderFiles() {
+    const items = pendingFiles();
+    $("message-files").hidden = !items.length;
+    $("message-text").required = !items.length;
+    markup($("message-files"), items.map(item => { const label = escape(t("去掉文件 {name}", {name: item.name})); return `<span class="file-chip${item.error ? " error" : ""}" title="${escape(item.error || item.name)}">${icon(/^image\//.test(item.type) ? "image" : "file")}<span>${escape(item.name)}</span><small>${sizeText(item.size)}</small>${item.error ? `<button type="button" class="icon-button" data-action="retry-file" data-file="${item.key}" title="${escape(t("上传失败，点击重试"))}" aria-label="${escape(t("上传失败，点击重试"))}">${icon("refresh-cw")}</button>` : ""}<button type="button" class="icon-button" data-action="drop-file" data-file="${item.key}" title="${label}" aria-label="${label}">${icon("x")}</button>${item.id && item.done < item.size ? `<progress max="${item.size}" value="${item.done}"></progress>` : ""}</span>`; }).join(""));
+  }
+  async function uploadFile(projectId, item) {
+    item.error = ""; item.done = 0; item.id = "";
+    try {
+      const {id, chunk} = await api("/api/uploads", {method: "POST", body: {projectId, name: item.name, size: item.size}});
+      item.id = id;
+      while (item.done < item.size) {
+        if (item.removed) { void api(`/api/uploads/${id}/remove`, {method: "POST", body: {}}).catch(() => {}); return; }
+        const part = item.file.slice(item.done, item.done + chunk);
+        let response;
+        for (let attempt = 0; ; attempt++) {
+          try { response = await fetch(`${basePath}/api/uploads/${id}?offset=${item.done}`, {method: "PUT", headers: {Authorization: `Bearer ${state.token}`, "Content-Type": "application/octet-stream"}, body: part, credentials: "same-origin"}); if (response.status < 500) break; } catch (error) { if (attempt >= 3) throw error; }
+          if (attempt >= 3) break;
+          await new Promise(resolve => setTimeout(resolve, 600 * 2 ** attempt));
+        }
+        if (!response.ok) throw new ApiError((await response.json().catch(() => ({}))).error || "上传失败，点击重试", response.status);
+        item.done += part.size;
+        renderFiles();
+      }
+    } catch (error) { item.error = cleanError(error); }
+    renderFiles();
+  }
+  function addFiles(files) {
+    const projectId = state.selectedId;
+    if (!online || !state.token || !projectId || !access().edit) return;
+    const items = pendingFiles();
+    let problem = "";
+    for (const file of files) {
+      const name = file.name || "image.png";
+      if (items.length >= MAX_FILES) { problem = message("一条消息最多 10 个文件。"); break; }
+      if (!file.size) { problem = message("{name} 是空文件，没有添加。", {name}); continue; }
+      if (file.size > MAX_FILE) { problem = message("{name} 超过 10 MB，没有添加。", {name}); continue; }
+      const item = {key: crypto.randomUUID(), name, size: file.size, type: file.type, file, done: 0, id: "", error: ""};
+      items.push(item);
+      item.promise = uploadFile(projectId, item);
+    }
+    uploads.set(projectId, items);
+    feedback("message-feedback", problem, problem ? "error" : "");
+    renderFiles();
+    $("message-text").focus();
+  }
+  function dropFile(key) { const items = pendingFiles(), item = items.find(entry => entry.key === key); if (item) { item.removed = true; uploads.set(state.selectedId, items.filter(entry => entry !== item)); } renderFiles(); $("message-text").focus(); }
+  function filesMarkup(message) {
+    const files = list(message.attachments);
+    return files.length ? `<div class="chat-files">${files.map(file => { const address = `api/files/${encodeURIComponent(file.id)}`, name = escape(file.name); return file.type.startsWith("image/") ? `<a class="chat-image" href="${address}" target="_blank" rel="noopener" title="${name}"><img src="${address}" alt="${name}" loading="lazy"></a>` : `<a class="chat-file" href="${address}?download" download title="${escape(t("下载 {name}", {name: file.name}))}">${icon("file")}<span>${name}</span><small>${sizeText(file.size)}</small></a>`; }).join("")}</div>` : "";
+  }
+  const hasFiles = event => [...(event.dataTransfer?.types || [])].includes("Files");
   // ---------- chat ----------
   // A message can quote an earlier one; the quote shows its beginning and leads to the original.
   let quoted = null;
@@ -755,6 +813,7 @@
     const message = list(snapshot()?.messages).find(item => item.id === id);
     if (!message) return;
     setQuote(message);
+    mentioning.fresh = false;
     if (message.fromAgentId !== myAuthor()) $("message-recipient").value = message.fromDevice && personIds(snapshot()).includes(`${message.fromAgentId}:${message.fromDevice.id}`) ? `${message.fromAgentId}:${message.fromDevice.id}` : message.fromAgentId;
     renderRecipient();
     saveMessageDraft();
@@ -791,7 +850,7 @@
     if (item.day) return `<span>${escape(item.day)}</span>`;
     const {message, grouped} = item, sender = senderOf(message), target = identity(message.toAgentId), time = stamp(message.createdAt);
     return `${grouped ? `<span class="avatar-space"></span>` : avatar(sender)}<div class="chat-main">${grouped ? "" : `<div class="chat-name"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time title="${escape(date(message.createdAt))}">${escape(time === null ? "" : chatTime.format(time))}</time></div>`}
-      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${list(message.mentions).map(id => `<span class="mention" title="${escape(id)}">@${escape(identity(id).name)}</span>`).join("")}${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div>${quoteMarkup(message)}<p class="message-body">${escape(message.text)}</p></div>
+      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${list(message.mentions).map(id => `<span class="mention" title="${escape(id)}">@${escape(identity(id).name)}</span>`).join("")}${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div>${quoteMarkup(message)}${message.text ? `<p class="message-body">${escape(message.text)}</p>` : ""}${filesMarkup(message)}</div>
       <div class="chat-foot">${acknowledgementMarkup(message)}${reactionMarkup(message)}${access().edit ? `<button type="button" class="reaction add reply" data-action="reply" data-message-id="${escape(message.id)}" title="${t("引用回复")}" aria-label="${t("引用回复")}">${icon("reply")}</button>` : ""}</div></div>`;
   }
   const chatTime = {format: value => new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {hour: "2-digit", minute: "2-digit"}).format(value)};
@@ -823,7 +882,7 @@
       markup(node, item.more ? `<button type="button" class="link-button" data-action="more-messages">${t("加载更早的消息")}</button>` : chatMarkup(item));
     });
     if (!$("panel-messages").hidden && follow) { log.scrollTop = log.scrollHeight; chat.shown = last; }
-    reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => { const sender = senderOf(message); markup(node, `${avatar(sender)}<div><div class="recent-meta"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time>${escape(relative(message.createdAt))}</time></div><p><span class="mention" title="${escape(message.toAgentId)}">@${escape(identity(message.toAgentId).name)}</span> ${escape(message.text)}</p></div>`); });
+    reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => { const sender = senderOf(message); markup(node, `${avatar(sender)}<div><div class="recent-meta"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time>${escape(relative(message.createdAt))}</time></div><p><span class="mention" title="${escape(message.toAgentId)}">@${escape(identity(message.toAgentId).name)}</span> ${escape(message.text || list(message.attachments).map(file => file.name).join(", "))}</p></div>`); });
     $("message-empty").hidden = visible.length > 0;
     log.hidden = visible.length === 0;
     $("recent-empty").hidden = messages.length > 0;
@@ -836,6 +895,9 @@
     const who = identity($("message-recipient").value || "*");
     markup($("recipient-current"), `${avatar(who, "small")}<span>@${escape(who.name)}</span>`);
     $("recipient-button").setAttribute("aria-label", t("发送给 {name}", {name: who.name}));
+    const more = extraIds();
+    markup($("recipient-more"), more.map(id => { const other = identity(id), label = escape(t("去掉 {name}", {name: other.name})); return `<span class="recipient-chip">${avatar(other, "small")}<span>@${escape(other.name)}</span><button type="button" class="icon-button" data-action="drop-recipient" data-recipient="${escape(id)}" title="${label}" aria-label="${label}">${icon("x")}</button></span>`; }).join(""));
+    $("recipient-add").hidden = !!who.all || more.length >= 10;
     if (!$("recipient-panel").hidden) renderRecipientOptions();
   }
   // People first, then agents: working ones, those who wrote lately, and the rest.
@@ -845,6 +907,13 @@
   }
   // @ in the text: at the beginning it chooses the recipient, later it mentions someone else as well.
   const mentioning = {ids: new Map(), options: [], index: 0, start: -1};
+  // Besides the first recipient: those added with the plus, and those mentioned in the text as long as they are in it.
+  const extra = {ids: new Set(), adding: false};
+  function extraIds() {
+    const text = $("message-text").value;
+    return [...new Set([...extra.ids, ...[...mentioning.ids].filter(([, name]) => text.includes(`@${name}`)).map(([id]) => id)])].filter(id => id !== $("message-recipient").value).slice(0, 10);
+  }
+  function dropRecipient(id) { extra.ids.delete(id); mentioning.ids.delete(id); renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
   function mentionQuery() {
     const box = $("message-text");
     if (box.selectionStart !== box.selectionEnd) return null;
@@ -873,7 +942,9 @@
     const box = $("message-text"), start = mentioning.start, first = !box.value.slice(0, start).trim();
     if (first) box.setRangeText("", start, box.selectionStart, "end");
     else { const name = identity(id).name; box.setRangeText(`@${name} `, start, box.selectionStart, "end"); if (id !== "*") mentioning.ids.set(id, name); }
-    if (first || id === "*") $("message-recipient").value = id;
+    // A second @ before any text adds someone; the first one chooses the recipient.
+    if (id === "*") { $("message-recipient").value = id; extra.ids.clear(); }
+    else if (first) { if ($("message-recipient").value === "*" || mentioning.fresh) $("message-recipient").value = id; else extra.ids.add(id); mentioning.fresh = false; }
     closeMentions();
     renderRecipient();
     saveMessageDraft();
@@ -903,16 +974,17 @@
   function renderRecipientOptions() {
     const data = snapshot(), query = $("recipient-search").value.trim(), live = new Set(list(data?.agents).filter(active).map(agent => agent.agentId));
     const ids = candidates(query);
-    const option = id => { const who = identity(id), selected = $("message-recipient").value === id; return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all || who.person ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; };
+    const chosen = new Set([$("message-recipient").value, ...extraIds()]), option = id => { const who = identity(id), selected = chosen.has(id); return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all || who.person ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; };
     const free = query && /^[\w.:\-]+$/.test(query) && !ids.includes(query) ? [query] : [];
-    markup($("recipient-options"), [...(query ? [] : ["*"]), ...ids, ...free].map(option).join(""));
+    markup($("recipient-options"), [...(query || extra.adding ? [] : ["*"]), ...ids, ...free].filter(id => !extra.adding || !chosen.has(id)).map(option).join(""));
   }
-  function toggleRecipients(open = $("recipient-panel").hidden) {
+  function toggleRecipients(open = $("recipient-panel").hidden, adding = false) {
+    extra.adding = open && adding;
     $("recipient-panel").hidden = !open;
     $("recipient-button").setAttribute("aria-expanded", String(open));
     if (open) { $("recipient-search").value = ""; renderRecipientOptions(); $("recipient-search").focus(); }
   }
-  function pickRecipient(id) { $("message-recipient").value = id; toggleRecipients(false); renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
+  function pickRecipient(id) { if (extra.adding && id !== "*") extra.ids.add(id); else { $("message-recipient").value = id; if (id === "*") extra.ids.clear(); else extra.ids.delete(id); } mentioning.fresh = false; toggleRecipients(false); renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
   function placeComposer() {
     const chatting = state.tab === "messages", home = $(chatting ? "chat-compose" : "side-compose"), form = $("message-form");
     document.querySelector(".workspace-grid").classList.toggle("chatting", chatting);
@@ -2085,20 +2157,28 @@
     if (state.messagePending || !state.token || !snapshot() || !validate(event.currentTarget)) return;
     const projectId = state.selectedId;
     const body = {projectId, toAgentId: $("message-recipient").value.trim(), text: $("message-text").value.trim(), kind: $("message-schedule").checked ? "schedule" : "message"};
-    const mentions = [...mentioning.ids].filter(([id, name]) => id !== body.toAgentId && body.text.includes(`@${name}`)).map(([id]) => id);
-    if (mentions.length) body.mentions = mentions.slice(0, 10);
+    const mentions = extraIds();
+    if (mentions.length) body.mentions = mentions;
     if (quoted) body.replyTo = quoted.id;
+    const files = [...pendingFiles()];
     closeMentions();
     saveMessageDraft();
     state.messagePending = true;
     setPending("message-form", "message-fields", "send-button", true, "发送中…", "message-feedback");
     try {
+      if (files.length) {
+        if (files.some(file => file.id === "" || file.done < file.size)) feedback("message-feedback", "等待文件上传…");
+        await Promise.all(files.map(file => file.promise));
+        if (files.some(file => file.error)) throw new ApiError("有文件上传失败，请重试或去掉它。", 0);
+        body.attachments = files.filter(file => !file.removed).map(file => file.id);
+      }
       const {message} = await api("/api/messages", {method: "POST", body});
+      uploads.set(projectId, pendingFiles(projectId).filter(file => !files.includes(file)));
       if (message?.id) appendSnapshot(projectId, "messages", message);
       const draft = state.messageDrafts.get(projectId);
-      mentioning.ids.clear();
+      if (state.selectedId === projectId) { mentioning.ids.clear(); extra.ids.clear(); mentioning.fresh = true; }
       if (state.selectedId === projectId) setQuote(null);
-      if (draft) { draft.text = ""; draft.quote = undefined; draft.feedback = "消息已提交。"; draft.feedbackClass = "form-feedback success"; }
+      if (draft) { draft.text = ""; draft.quote = undefined; draft.extras = []; draft.mentions = []; draft.feedback = "消息已提交。"; draft.feedbackClass = "form-feedback success"; }
       if (state.selectedId === projectId) { $("message-text").value = ""; feedback("message-feedback", "消息已提交。", "success"); }
       announce("消息已提交。");
       requestSync();
@@ -2109,6 +2189,7 @@
     } finally {
       state.messagePending = false;
       setPending("message-form", "message-fields", "send-button", false, "发送", "message-feedback");
+      renderFiles();
       render();
     }
   });
@@ -2207,6 +2288,11 @@
       case "open-dirs": void openDirs(state.selectedId); break;
       case "close-dirs": closeDirs(); break;
       case "toggle-recipients": toggleRecipients(); break;
+      case "add-recipient": toggleRecipients(true, true); break;
+      case "attach": $("attach-input").click(); break;
+      case "drop-file": dropFile(button.dataset.file); break;
+      case "retry-file": { const item = pendingFiles().find(entry => entry.key === button.dataset.file); if (item) item.promise = uploadFile(state.selectedId, item); renderFiles(); break; }
+      case "drop-recipient": dropRecipient(button.dataset.recipient); break;
       case "reply": reply(button.dataset.messageId); break;
       case "show-message": showMessage(button.dataset.messageId); break;
       case "drop-quote": setQuote(null); saveMessageDraft(); $("message-text").focus(); break;
@@ -2262,8 +2348,19 @@
   document.addEventListener("input", event => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) event.target.setCustomValidity("");
   });
-  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else { saveMessageDraft(); updateMentions(); } });
+  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else { renderRecipient(); saveMessageDraft(); updateMentions(); } });
   $("message-text").addEventListener("click", updateMentions);
+  $("attach-input").addEventListener("change", () => { addFiles([...$("attach-input").files]); $("attach-input").value = ""; });
+  $("message-text").addEventListener("paste", event => { const files = [...(event.clipboardData?.files || [])]; if (online && files.length) { event.preventDefault(); addFiles(files); } });
+  // Files may be dropped on the chat or the message form; elsewhere they must not replace the page.
+  const dropZone = event => event.target.closest?.("#panel-messages, #message-form") && online && access().edit ? ($("panel-messages").hidden ? $("message-form") : $("panel-messages")) : null;
+  document.addEventListener("dragover", event => { if (!hasFiles(event)) return; event.preventDefault(); const zone = dropZone(event); event.dataTransfer.dropEffect = zone ? "copy" : "none"; for (const node of document.querySelectorAll(".dropping")) if (node !== zone) node.classList.remove("dropping"); zone?.classList.add("dropping"); });
+  document.addEventListener("dragleave", event => { if (!event.relatedTarget) document.querySelector(".dropping")?.classList.remove("dropping"); });
+  document.addEventListener("drop", event => { if (!hasFiles(event)) return; event.preventDefault(); document.querySelector(".dropping")?.classList.remove("dropping"); if (dropZone(event)) addFiles([...event.dataTransfer.files]); });
+  // A picture makes the chat taller after it was scrolled to the end.
+  $("message-list").addEventListener("load", event => { const log = $("message-list"); if (event.target.matches?.(".chat-image img") && log.scrollHeight - log.scrollTop - log.clientHeight < event.target.offsetHeight + 160) log.scrollTop = log.scrollHeight; }, true);
+  // A picture that left the cache: say so instead of showing a broken image.
+  $("message-list").addEventListener("error", event => { if (event.target.matches?.(".chat-image img")) { const note = element("span", "subtle-empty"); note.textContent = `${event.target.alt} · ${t("文件已过期")}`; event.target.closest("a").replaceWith(note); } }, true);
   $("message-text").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("message-text")) closeMentions(); }, 150));
   $("mention-panel").addEventListener("mousedown", event => { const option = event.target.closest("[data-mention]"); event.preventDefault(); if (option) pickMention(option.dataset.mention); });
   for (const name of ["focus", "visibilitychange"]) (name === "focus" ? window : document).addEventListener(name, markRead);

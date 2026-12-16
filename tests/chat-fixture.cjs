@@ -24,4 +24,7 @@ async function chatFixture({downloads=false}={}){
  return {c,ids,origin,cookie,close:async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await fs.rm(dir,{recursive:true,force:true});}};
 }
 module.exports={chatFixture};
-if(require.main===module)void chatFixture().then(f=>{console.log(JSON.stringify({origin:f.origin,cookie:f.cookie}));process.stdin.on('data',()=>{console.log(JSON.stringify(f.c.state.messages.slice(-1).concat(f.c.state.messages.filter(m=>m.id==='m3'))));});process.stdin.on('end',()=>void f.close().then(()=>process.exit(0)));});
+if(require.main===module)void chatFixture().then(async f=>{
+ // With FILES=1 the conversation ends with a picture and a document, for screenshots.
+ if(process.env.FILES){await fs.mkdir(f.c.uploads.folder,{recursive:true});await fs.copyFile(path.resolve(__dirname,'../public/avatars/gemini-portrait.jpg'),f.c.uploads.file('pic'));await fs.writeFile(f.c.uploads.file('doc'),'x'.repeat(2048));await f.c.mutate(state=>{state.messages.push({id:'m9',projectId:'p1',fromAgentId:f.ids.google,toAgentId:'user:ann',text:'贴图做好了，说明在附件里。',kind:'message',createdAt:new Date().toISOString(),deliveredTo:[],attachments:[{id:'pic',name:'预览.jpg',size:9000,type:'image/jpeg'},{id:'doc',name:'贴图说明.txt',size:2048,type:'application/octet-stream'}]});});}
+ console.log(JSON.stringify({origin:f.origin,cookie:f.cookie}));process.stdin.on('data',()=>{console.log(JSON.stringify(f.c.state.messages.slice(-1).concat(f.c.state.messages.filter(m=>m.id==='m3'))));});process.stdin.on('end',()=>void f.close().then(()=>process.exit(0)));});

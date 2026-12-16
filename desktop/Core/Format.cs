@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace AgentDesk.Core
 {
@@ -6,6 +7,7 @@ namespace AgentDesk.Core
     public static class Format
     {
         public static string Date(DateTime? value) => value is DateTime time ? time.ToLocalTime().ToString("MM/dd HH:mm:ss", I18n.Culture) : I18n.T("未知时间");
+        public static string Size(long bytes) => bytes < 1024 ? bytes + " B" : bytes < 1048576 ? Math.Round(bytes / 1024.0) + " KB" : (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
         public static string Time(DateTime value) => value.ToLocalTime().ToString("HH:mm:ss", I18n.Culture);
 
         public static string Relative(DateTime? value)

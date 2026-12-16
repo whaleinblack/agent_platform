@@ -11,6 +11,7 @@ namespace AgentDesk
     //   --dev-cookie VALUE  sign in to a local dev server (scripts/desktop-dev-server.mjs)
     //   --theme dark|light|system, --lang zh|ja|en, --tab NAME, --select-agent AGENT_ID, --dialog NAME
     //   --bridge-port PORT  run the local service in checks (needs AGENTDESK_DATA)
+    //   --attach PATH       add this file to the message form after the first sync, in checks (needs AGENTDESK_DATA)
     //   --screenshot PATH   render the window to PNG after the first sync, then exit
     //   --minimized         start hidden in the tray (used by "start with Windows")
     //   --export-icon PATH  write the brand icon (.ico) and exit

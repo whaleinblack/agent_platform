@@ -198,6 +198,7 @@ namespace AgentDesk
         void SaveMessageDraft()
         {
             if (selectedId == "") return;
+            SaveExtras();
             messageDrafts[selectedId] = (recipientId, MessageText.Text, KindSchedule.IsChecked == true, MessageFeedback.Text, (string)MessageFeedback.Tag ?? "");
         }
         void LoadMessageDraft()
@@ -206,6 +207,8 @@ namespace AgentDesk
             SetRecipient(draft.recipient);
             MessageText.Text = draft.text ?? "";
             KindSchedule.IsChecked = draft.schedule;
+            LoadExtras((draft.text ?? "") == "");
+            ShowFiles();
             SetQuote(quoteDrafts.TryGetValue(selectedId, out var quote) && quote != "" ? MessageById(quote) : null);
             Feedback(MessageFeedback, draft.feedback ?? "", draft.tone ?? "", raw: true);
         }
@@ -377,7 +380,7 @@ namespace AgentDesk
             var selected = agents.FirstOrDefault(a => J.Str(a, "id") == selectedSession);
             if (selected == null) selectedSession = "";
             SessionDetail.Visibility = selected != null ? Visibility.Visible : Visibility.Collapsed;
-            if (selected != null) SessionDetail.Content = DetailView.Build(selected, Person, StatusName(J.Str(selected, "status")), Origin(selected), Progress(selected), CloseDetail);
+            if (selected != null) SessionDetail.Content = DetailView.Build(selected, Person, StatusName(J.Str(selected, "status")), Origin(selected), Progress(selected), CloseDetail, MyDevice() is var here && here != "" && J.Str(selected, "deviceId") == here ? QuietButton(J.Str(selected, "agentId")) : null);
         }
 
         void CloseDetail() { selectedSession = ""; RenderAgents(); }
@@ -575,7 +578,8 @@ namespace AgentDesk
             var recipient = recipientId;
             var text = MessageText.Text.Trim();
             if (messagePending || Api.Token == "" || Snapshot() == null) return;
-            if (text == "") { Feedback(MessageFeedback, "请填写此字段。", "error"); MessageText.Focus(); return; }
+            var files = Files(selectedId).ToList();
+            if (text == "" && files.Count == 0) { Feedback(MessageFeedback, "请填写此字段。", "error"); MessageText.Focus(); return; }
             var projectId = selectedId;
             SaveMessageDraft();
             messagePending = true;
@@ -585,11 +589,13 @@ namespace AgentDesk
             try
             {
                 var body = new Dictionary<string, object> { ["projectId"] = projectId, ["toAgentId"] = recipient, ["text"] = text, ["kind"] = KindSchedule.IsChecked == true ? "schedule" : "message" };
+                if (files.Count > 0) body["attachments"] = await FinishUploads(files);
                 if (Mentions(text, recipient) is var mentions && mentions.Length > 0) body["mentions"] = mentions;
                 if (MyDevice() is var device && device != "") body["deviceId"] = device;
                 if (quoted != null) body["replyTo"] = J.Str(quoted, "id");
                 var result = await Api.Send("/api/messages", "POST", body);
-                mentioned.Clear();
+                ClearExtras(projectId);
+                foreach (var file in files) Files(projectId).Remove(file);
                 quoteDrafts.Remove(projectId);
                 if (selectedId == projectId) SetQuote(null);
                 if (J.Obj(result, "message") is Dictionary<string, object> message) AppendSnapshot(projectId, "messages", message);

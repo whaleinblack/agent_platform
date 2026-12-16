@@ -1,14 +1,14 @@
 {
-  "release": "20261216T112602JST",
-  "previousRelease": "20261216T103029JST",
+  "release": "20261216T120635JST",
+  "previousRelease": "20261216T112602JST",
   "url": "https://chufa.wang/agents/",
-  "buildId": "3194c7f3caa01308802739af",
-  "archiveSha256": "ba4a9685eb1c0bb52c2cd1aeb94400c484af8a4b3df606dfff042b5f4c5c229c",
-  "releaseFileCount": 162,
-  "unitAndApiTests": 160,
-  "browserSuites": 14,
-  "sourceHead": "03a5cbd179d93b7303661c7f9035a1165ca354df",
-  "sourceState": "built just before the 0.4.1 commit on top of sourceHead; differences: this record and the previous status glow lines kept on the live site",
+  "buildId": "ef32cdc6f7366ce93d8bf5eb",
+  "archiveSha256": "bf061f552426fe30ae5ac352a055006cb1fac32f58621fa89570cde6bff2211d",
+  "releaseFileCount": 153,
+  "unitAndApiTests": 163,
+  "browserSuites": 15,
+  "sourceHead": "dc274d1",
+  "sourceState": "built from sourceHead (0.5.0); the live site keeps the previous status glow lines",
   "capabilities": [
     "deviceSync",
     "projectRequests",
@@ -19,7 +19,9 @@
     "clientKinds",
     "agentModels",
     "avatarStyles",
-    "appSignIn"
+    "appSignIn",
+    "people",
+    "quotes"
   ],
   "liveDataRehearsal": true,
   "identityServiceChanged": false,
@@ -28,8 +30,8 @@
   "pendingLocalVisual": "wider brighter status glow; current production CSS retained",
   "centralIdentitySource": "332b7177c92235ea1d197a9026964c4e3b323d9f",
   "client": {
-    "version": "0.4.1",
-    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.4.1-Portable.zip",
-    "sha256": "ef247c3ec620ac2510681d0d714966873391daafb409f03b7761107863768403"
+    "version": "0.5.0",
+    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.5.0-Portable.zip",
+    "sha256": "e9eb106f7d67d0d1952d8789943b597a1cc4d43c44c5657201262a5edc933abb"
   }
 }

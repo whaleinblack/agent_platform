@@ -76,7 +76,7 @@ def main():
    except (OSError,ValueError,urllib.error.URLError):pass
    time.sleep(.25)
   if not health:raise RuntimeError('Candidate health/build verification failed.')
-  missing=[c for c in ('deviceSync','projectRequests','mcp','idempotentWrites','sessionLease','reactions','clientKinds','agentModels','avatarStyles','appSignIn','people','quotes') if not health.get('capabilities',{}).get(c)]
+  missing=[c for c in ('deviceSync','projectRequests','mcp','idempotentWrites','sessionLease','reactions','clientKinds','agentModels','avatarStyles','appSignIn','people','quotes','attachments') if not health.get('capabilities',{}).get(c)]
   if missing:raise RuntimeError('Candidate lacks capabilities: '+', '.join(missing))
   status,body=request('/agents/')
   if status!=200 or b'data-auth-mode="online"' not in body:raise RuntimeError('Hosted shell failed.')

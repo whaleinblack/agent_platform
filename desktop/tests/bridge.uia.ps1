@@ -1,7 +1,7 @@
 # End-to-end check of the local service: the real window pairs a computer, an MCP client joins through stdio, Git state
 # reaches the platform, and the service recovers from a crash. Uses the local dev server and temporary data only.
 # Run after Build.ps1:  powershell -ExecutionPolicy Bypass -File desktop\tests\bridge.uia.ps1
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Package')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $desktop = Split-Path $PSScriptRoot
@@ -96,6 +96,14 @@ try {
   Wait-Until { Find-Text ('Test Model 1 ' + $joined.session.Substring($joined.session.Length - 4)) } 'agent in dialog' | Out-Null
   Check $true 'the app lists the connected agent by its client name'
   Check ([bool](Find 'ReportTarget') -and -not (Service-Status).reports) 'problem reports are off until an agent is chosen'
+  # Messages to everyone: on for the computer, and the bell turns them off for one agent.
+  Check ((Service-Status).wakeAll -eq $true -and (Find 'WakeAll').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On') 'messages to everyone wake by default'
+  Invoke-Control 'Quiet-uia-agent'
+  Wait-Until { @((Service-Status).quietAgents) -contains 'uia-agent' } 'quiet agent' | Out-Null
+  Wait-Until { (Find 'Quiet-uia-agent').Current.Name -like '@everyone does not*' -or (Find 'Quiet-uia-agent').Current.Name -like '*不唤起它*' } 'struck-out bell' | Out-Null
+  Invoke-Control 'Quiet-uia-agent'
+  Wait-Until { @((Service-Status).quietAgents) -notcontains 'uia-agent' } 'agent no longer quiet' | Out-Null
+  Check $true 'the bell turns messages to everyone off and on for one agent'
 
   Invoke-Control 'Connect-codex'
   Wait-Until { -not (Find 'Connect-codex') } 'codex connected' | Out-Null

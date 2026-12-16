@@ -593,7 +593,25 @@
                                               <TextBlock Text="{Binding QuoteText}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="31" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel></Border>
                                           </Button>
-                                          <c:EmojiText Source="{Binding Text}" FontSize="13" LineHeight="21" Margin="0,3,0,0"/>
+                                          <c:EmojiText x:Name="words" Source="{Binding Text}" FontSize="13" LineHeight="21" Margin="0,3,0,0"/>
+                                          <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                              <DataTemplate>
+                                                <Button x:Name="attachment" Style="{StaticResource OptionRow}" Padding="0" Margin="0,6,8,0" VerticalAlignment="Top" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}" Click="OnOpenAttachment">
+                                                  <Grid>
+                                                    <c:AttachmentImage x:Name="picture" MaxWidth="280" MaxHeight="220" Visibility="Collapsed"/>
+                                                    <Border x:Name="card" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="8" Padding="10,7">
+                                                      <StackPanel Orientation="Horizontal"><c:Icon Kind="file" Size="15" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="200" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" Margin="8,0,8,0"/><TextBlock Text="{Binding Size}" FontSize="11" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center"/></StackPanel>
+                                                    </Border>
+                                                  </Grid>
+                                                </Button>
+                                                <DataTemplate.Triggers>
+                                                  <DataTrigger Binding="{Binding IsImage}" Value="True"><Setter TargetName="picture" Property="Visibility" Value="Visible"/><Setter TargetName="picture" Property="FileId" Value="{Binding Id}"/><Setter TargetName="card" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                </DataTemplate.Triggers>
+                                              </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                          </ItemsControl>
                                         </StackPanel>
                                       </Border>
                                       <WrapPanel x:Name="foot" Margin="0,5,0,0" HorizontalAlignment="Left">
@@ -623,6 +641,7 @@
                                     </StackPanel>
                                   </Grid>
                                   <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Text}" Value=""><Setter TargetName="words" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                     <DataTrigger Binding="{Binding QuoteName}" Value=""><Setter TargetName="quote" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Found}" Value="True"><Setter TargetName="bubble" Property="Background" Value="{DynamicResource B.BlueSoft}"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Others}" Value=""><Setter TargetName="others" Property="Visibility" Value="Collapsed"/></DataTrigger>
@@ -696,9 +715,26 @@
                             <ToggleButton x:Name="KindSchedule" DockPanel.Dock="Right" Style="{StaticResource Pill}" MinHeight="28" Padding="10,0" ToolTip="{l:T '标为调度'}">
                               <StackPanel Orientation="Horizontal"><c:Icon Kind="list-checks" Size="13"/><TextBlock Text="{l:T '调度'}" Margin="6,0,0,0"/></StackPanel>
                             </ToggleButton>
-                            <Button x:Name="RecipientButton" Style="{StaticResource Pill}" MinHeight="32" Padding="4,3,10,3" HorizontalAlignment="Left" Margin="0,0,8,0" Click="OnRecipientButton">
+                            <WrapPanel Margin="0,0,8,0">
+                            <Button x:Name="RecipientButton" Style="{StaticResource Pill}" MinHeight="32" Padding="4,3,10,3" HorizontalAlignment="Left" Margin="0,0,6,4" Click="OnRecipientButton">
                               <DockPanel><c:AgentAvatar x:Name="RecipientAvatar" Size="24"/><c:Icon DockPanel.Dock="Right" Kind="chevron-down" Size="14" Foreground="{DynamicResource B.Muted}" Margin="7,0,0,0"/><TextBlock x:Name="RecipientName" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="7,0,0,0"/></DockPanel>
                             </Button>
+                              <ItemsControl x:Name="RecipientMore" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="1" CornerRadius="16" Padding="4,3" Margin="0,0,6,4" MinHeight="32">
+                                      <StackPanel Orientation="Horizontal">
+                                        <c:AgentAvatar Who="{Binding Who}" Size="22"/>
+                                        <TextBlock Text="{Binding Who.Mention}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
+                                        <Button x:Name="dropRecipient" Style="{StaticResource IconButton}" Width="22" Height="22" Tag="{Binding Id}" ToolTip="{Binding Online}" AutomationProperties.Name="{Binding Online}" Click="OnDropRecipient"><c:Icon Kind="x" Size="11"/></Button>
+                                      </StackPanel>
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <Button x:Name="RecipientAdd" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="0,0,0,4" ToolTip="{l:T '添加收件人'}" AutomationProperties.Name="{l:T '添加收件人'}" Click="OnAddRecipient" Visibility="Collapsed"><c:Icon Kind="at-sign" Size="15"/></Button>
+                            </WrapPanel>
                           </DockPanel>
                           <Popup x:Name="RecipientPopup" PlacementTarget="{Binding ElementName=RecipientButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
                             <Border Width="320" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="8">
@@ -763,10 +799,35 @@
                             </DockPanel>
                           </Border>
                           <TextBox x:Name="MessageText" Style="{StaticResource Area}" Margin="0,8,0,0" MinHeight="110" MaxLength="8000" c:Field.Placeholder="{l:T '输入消息，@ 可以提到某人…'}" AutomationProperties.Name="{l:T '内容'}" PreviewKeyDown="OnMessageKey"/>
+                          <TextBlock x:Name="DropHint" Text="{l:T '松开即可添加'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Orange}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed"/>
+                          <ItemsControl x:Name="MessageFiles" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Border x:Name="chip" BorderBrush="{DynamicResource B.Line}" BorderThickness="1" CornerRadius="8" Padding="9,3,4,3" Margin="0,8,6,0" ToolTip="{Binding Name}">
+                                  <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                      <c:Icon Kind="{Binding Kind}" Size="14" Foreground="{DynamicResource B.Blue}"/>
+                                      <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="170" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="7,0,7,0"/>
+                                      <TextBlock Text="{Binding Size}" FontSize="11" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center"/>
+                                      <Button x:Name="retry" Style="{StaticResource IconButton}" Width="24" Height="24" ToolTip="{Binding Error}" AutomationProperties.Name="{l:T '上传失败，点击重试'}" Click="OnRetryFile" Visibility="Collapsed"><c:Icon Kind="refresh-cw" Size="12"/></Button>
+                                      <Button Style="{StaticResource IconButton}" Width="24" Height="24" ToolTip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}" Click="OnDropFile"><c:Icon Kind="x" Size="12"/></Button>
+                                    </StackPanel>
+                                    <ProgressBar x:Name="bar" Height="2" Maximum="1" Value="{Binding Done, Mode=OneWay}" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource B.Mint}"/>
+                                  </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                  <DataTrigger Binding="{Binding Done}" Value="1"><Setter TargetName="bar" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                  <DataTrigger Binding="{Binding Failed}" Value="True"><Setter TargetName="retry" Property="Visibility" Value="Visible"/><Setter TargetName="chip" Property="BorderBrush" Value="{DynamicResource B.Danger}"/></DataTrigger>
+                                </DataTemplate.Triggers>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
                           <DockPanel Margin="0,8,0,0">
                             <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" HorizontalContentAlignment="Center" Click="OnSendMessage">
                               <StackPanel Orientation="Horizontal"><c:Icon Kind="send" Size="15"/><TextBlock x:Name="SendLabel" Text="{l:T '发送'}" Margin="7,0,0,0"/></StackPanel>
                             </Button>
+                            <Button x:Name="AttachButton" Style="{StaticResource IconButton}" ToolTip="{l:T '添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）'}" AutomationProperties.Name="{l:T '添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）'}" Click="OnAttach" Visibility="Collapsed"><c:Icon Kind="plus" Size="18"/></Button>
                             <Button x:Name="EmojiButton" Style="{StaticResource IconButton}" ToolTip="{l:T '插入表情'}" AutomationProperties.Name="{l:T '插入表情'}" Click="OnInsertEmoji"><c:Icon Kind="smile" Size="18"/></Button>
                             <TextBlock Text="{l:T 'Enter 发送，Shift+Enter 换行'}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="6,0,8,0"/>
                           </DockPanel>

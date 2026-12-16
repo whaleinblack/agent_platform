@@ -7,7 +7,7 @@ $version = $zip.Name -replace '^AgentDesk-(.+)-Portable\.zip$', '$1'
 $root = Join-Path $desktop 'obj\update-test'
 if (Test-Path $root) { Remove-Item -Recurse -Force $root }
 Expand-Archive $zip.FullName $root
-[void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $desktop 'bin\Release\AgentDesk.Updater.exe')))
+[void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $desktop 'bin\Package\AgentDesk.Updater.exe')))
 $node = Join-Path $root 'bridge\node.exe'
 $wanted = (Get-FileHash $node).Hash
 # An "older" runtime: same program with one extra byte, currently running.

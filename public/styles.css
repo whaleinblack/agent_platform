@@ -441,6 +441,12 @@ form label.avatar-choice { position: relative; margin: 0; cursor: pointer; }
 #chat-compose .form-feedback:empty { display: none; }
 #message-fields { position: relative; }
 .compose-to { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.recipient-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.recipient-more { display: contents; }
+.recipient-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 2px 4px 2px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); font-size: 12px; font-weight: 600; }
+.recipient-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recipient-chip .icon-button { width: 22px; height: 22px; min-height: 0; padding: 0; }
+.recipient-chip .icon-button svg { width: 12px; height: 12px; }
 .recipient-button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 3px 10px 3px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
 .recipient-button > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .recipient-button > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -457,6 +463,26 @@ form label.schedule-toggle { margin: 0; cursor: pointer; }
 .chat-quote b { display: block; color: var(--text-2); font-weight: 600; }
 .chat-quote span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: pre-line; }
 .chat-message.found .chat-bubble { outline: 2px solid var(--orange); outline-offset: 2px; }
+.message-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.message-files[hidden] { display: none; }
+.file-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 260px; min-height: 30px; padding: 3px 4px 3px 9px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--field); font-size: 12px; }
+.file-chip > svg { flex: none; width: 14px; height: 14px; color: var(--blue); }
+.file-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-chip small { flex: none; color: var(--muted); }
+.file-chip .icon-button { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; }
+.file-chip .icon-button svg { width: 12px; height: 12px; }
+.file-chip progress { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 3px; border: 0; appearance: none; background: transparent; }
+.file-chip progress::-webkit-progress-bar { background: transparent; }
+.file-chip progress::-webkit-progress-value { background: var(--mint); }
+.file-chip.error { border-color: var(--danger); }
+.dropping { outline: 2px dashed var(--orange); outline-offset: 3px; border-radius: var(--radius); }
+.chat-files { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.chat-image img { display: block; max-width: min(280px, 100%); max-height: 220px; border-radius: 8px; background: var(--surface-3); }
+.chat-file { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font-size: 12px; text-decoration: none; }
+.chat-file:hover { border-color: var(--blue); }
+.chat-file svg { flex: none; width: 16px; height: 16px; color: var(--blue); }
+.chat-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-file small { flex: none; color: var(--muted); }
 .message-quote { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 6px 8px; border-left: 2px solid var(--blue); border-radius: 0 6px 6px 0; background: var(--surface-3); font-size: 11px; }
 .message-quote[hidden] { display: none; }
 .message-quote > svg { flex: none; width: 13px; height: 13px; color: var(--blue); }
