@@ -12,11 +12,13 @@
   <script defer src="agent-icons.js"></script>
   <script defer src="agent-models.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="layout.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳转到工作区</a>
   <div class="app-shell">
     <aside class="sidebar" aria-label="项目导航">
+      <div class="resizer resizer-x" data-resize="sidebar" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整侧栏宽度" title="拖动调整大小，双击恢复默认"></div>
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i data-lucide="network"></i></span><div><strong>Agent 协调台</strong><span class="local-only">本地工作区</span><span class="online-only">在线工作区</span></div></div>
       <div class="sidebar-heading"><h2>项目 <span id="project-count" class="count">0</span></h2><button type="button" class="icon-button" data-action="open-project" aria-label="新增项目" title="新增项目"><i data-lucide="plus"></i></button></div>
       <div class="search-wrap sidebar-search"><i data-lucide="search" aria-hidden="true"></i><input id="project-search" type="search" aria-label="搜索项目" placeholder="搜索项目" autocomplete="off"></div>
@@ -56,6 +58,7 @@
           <div><span class="stat-label"><i data-lucide="file-warning" aria-hidden="true"></i>文件冲突</span><strong id="stat-conflicts">0</strong></div>
           <div><span class="stat-label"><i data-lucide="history" aria-hidden="true"></i>全部会话</span><strong id="stat-total">0</strong></div>
         </div>
+        <div class="resizer resizer-y" data-resize="lift" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="调整上方区域高度" title="拖动调整大小，双击恢复默认"></div>
         <div class="workspace-grid">
           <div class="primary-pane">
             <div class="tabs" role="tablist" aria-label="项目内容">
@@ -141,8 +144,9 @@
             </section>
 
             <section id="panel-messages" class="tab-panel" role="tabpanel" aria-labelledby="tab-messages" tabindex="0" hidden>
-              <div class="section-toolbar"><div class="search-wrap"><i data-lucide="search" aria-hidden="true"></i><input id="message-search" type="search" aria-label="搜索消息" placeholder="搜索消息或 Agent ID" autocomplete="off"></div><label class="select-filter"><span class="sr-only">消息类型</span><select id="message-filter"><option value="all">全部类型</option><option value="message">消息</option><option value="schedule">调度</option></select></label></div>
-              <div class="chat"><div id="message-list" class="chat-log" role="log" tabindex="0" aria-label="消息"></div><p id="message-empty" class="empty-state" role="status">暂无消息</p><div id="chat-compose"></div></div>
+              <div class="section-toolbar"><div class="search-wrap"><i data-lucide="search" aria-hidden="true"></i><input id="message-search" type="search" aria-label="搜索消息" placeholder="搜索消息或 Agent ID" autocomplete="off"></div><label class="select-filter"><span class="sr-only">消息类型</span><select id="message-filter"><option value="all">全部类型</option><option value="message">消息</option><option value="schedule">调度</option></select></label><div class="text-size" role="group" aria-label="文字大小"><button type="button" data-font="-1" aria-label="缩小文字" title="缩小文字（Ctrl+滚轮）">A−</button><button type="button" data-font="0" id="chat-font" title="恢复默认文字大小" translate="no">13</button><button type="button" data-font="1" aria-label="放大文字" title="放大文字（Ctrl+滚轮）">A+</button></div></div>
+              <div class="resizer resizer-y" data-resize="lift" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="调整消息窗口高度" title="拖动调整大小，双击恢复默认"></div>
+              <div class="chat"><div id="message-list" class="chat-log" role="log" tabindex="0" aria-label="消息"></div><p id="message-empty" class="empty-state" role="status">暂无消息</p><div class="resizer resizer-y" data-resize="compose" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="调整输入框高度" title="拖动调整大小，双击恢复默认"></div><div id="chat-compose"></div></div>
             </section>
 
             <section id="panel-events" class="tab-panel" role="tabpanel" aria-labelledby="tab-events" tabindex="0" hidden>
@@ -152,6 +156,7 @@
           </div>
 
           <aside class="message-pane" aria-labelledby="compose-title">
+            <div class="resizer resizer-x" data-resize="pane" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整右栏宽度" title="拖动调整大小，双击恢复默认"></div>
             <div class="pane-heading"><i data-lucide="send" aria-hidden="true"></i><h2 id="compose-title">发送消息</h2></div>
             <div id="side-compose"><form id="message-form">
               <fieldset id="message-fields"><legend class="sr-only">消息内容</legend>
@@ -383,6 +388,11 @@
     "搜索消息或 Agent ID": ["メッセージ・Agent ID を検索", "Search messages or agent IDs"],
     "消息类型": ["メッセージの種類", "Message type"],
     "全部类型": ["すべての種類", "All types"],
+    "调整侧栏宽度": ["サイドバーの幅を調整", "Resize the project list"], "调整右栏宽度": ["右側の幅を調整", "Resize the side pane"],
+    "调整上方区域高度": ["上部の高さを調整", "Resize the area above the tabs"], "调整消息窗口高度": ["メッセージ欄の高さを調整", "Resize the chat"], "调整输入框高度": ["入力欄の高さを調整", "Resize the message field"],
+    "拖动调整大小，双击恢复默认": ["ドラッグでサイズ変更、ダブルクリックで元に戻す", "Drag to resize, double-click to reset"],
+    "文字大小": ["文字サイズ", "Text size"], "缩小文字": ["文字を小さく", "Smaller text"], "放大文字": ["文字を大きく", "Larger text"],
+    "缩小文字（Ctrl+滚轮）": ["文字を小さく（Ctrl+ホイール）", "Smaller text (Ctrl+wheel)"], "放大文字（Ctrl+滚轮）": ["文字を大きく（Ctrl+ホイール）", "Larger text (Ctrl+wheel)"], "恢复默认文字大小": ["文字サイズを元に戻す", "Reset the text size"],
     "调度": ["作業調整", "Coordination"],
     "暂无消息": ["メッセージはありません", "No messages yet"],
     "活动记录": ["操作履歴", "Activity log"],

@@ -59,6 +59,13 @@ all local agents, serves MCP, syncs Git workspaces and resumes sessions after a 
 Packages contain the service in `bridge\` with a signed Node.js runtime; development builds use the repository and the
 installed Node.js. `tests\bridge.uia.ps1` covers it end to end.
 
+## Layout
+
+Handles between the parts of the window change the project list, the side pane, the space above the tabs and the
+message field (`MainWindow.Layout.cs`, same behaviour as `public/layout.js`); `A−`/`A+` or Ctrl+wheel change the chat
+text. Sizes are stored under `layout` in `settings.json`, in the browser under `agent-coordinator.layout`. A double
+click on a handle restores its default. `tests\layout.uia.ps1` and `tests/layout.browser.cjs` cover both.
+
 ## Sign-in
 
 The form sends the account and password to `/account/api/login` over HTTPS, the same request the chufa.wang account page makes, and the server verifies them. The app refuses to send a password over plain HTTP, except to a local dev server.

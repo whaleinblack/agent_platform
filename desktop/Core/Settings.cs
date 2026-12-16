@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace AgentDesk.Core
@@ -17,6 +18,8 @@ namespace AgentDesk.Core
         public bool AutoUpdate { get; set; } = true;
         // The version an unattended update was started for; it is not tried twice.
         public string UpdateTried { get; set; } = "";
+        // Sizes changed by dragging (MainWindow.Layout.cs); a missing entry means the default.
+        public Dictionary<string, double> Layout { get; } = new Dictionary<string, double>();
         public string BaseUrl { get; set; } = "https://chufa.wang/agents";
 
         public static Settings Load()
@@ -30,6 +33,7 @@ namespace AgentDesk.Core
                 if (J.Get(data, "localService") is bool service) settings.LocalService = service;
                 if (J.Get(data, "autoUpdate") is bool update) settings.AutoUpdate = update;
                 settings.UpdateTried = J.Str(data, "updateTried");
+                if (J.Obj(data, "layout") is Dictionary<string, object> layout) foreach (var part in layout.Keys) if (J.Num(layout, part) is double size) settings.Layout[part] = size;
                 if (J.Str(data, "baseUrl") is var url && Uri.TryCreate(url, UriKind.Absolute, out _)) settings.BaseUrl = url;
             }
             catch { /* Missing or unreadable preferences fall back to defaults. */ }
@@ -41,7 +45,7 @@ namespace AgentDesk.Core
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(FilePath, Json.Write(new Dictionary<string, object> { ["theme"] = Theme, ["language"] = Language, ["baseUrl"] = BaseUrl, ["localService"] = LocalService, ["autoUpdate"] = AutoUpdate, ["updateTried"] = UpdateTried }), Encoding.UTF8);
+                File.WriteAllText(FilePath, Json.Write(new Dictionary<string, object> { ["theme"] = Theme, ["language"] = Language, ["baseUrl"] = BaseUrl, ["localService"] = LocalService, ["autoUpdate"] = AutoUpdate, ["updateTried"] = UpdateTried, ["layout"] = Layout.ToDictionary(part => part.Key, part => (object)part.Value) }), Encoding.UTF8);
             }
             catch { /* Preferences are a convenience; never block the app on them. */ }
         }

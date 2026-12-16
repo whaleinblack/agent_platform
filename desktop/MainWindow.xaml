@@ -69,6 +69,45 @@
       <Setter Property="Padding" Value="18,16"/>
       <Setter Property="Margin" Value="0,0,12,0"/>
     </Style>
+    <!-- Handles between the parts of the window (MainWindow.Layout.cs). -->
+    <Style x:Key="HandleX" TargetType="Thumb">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="Cursor" Value="SizeWE"/>
+      <Setter Property="Focusable" Value="True"/>
+      <Setter Property="IsTabStop" Value="True"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border Background="Transparent"><Border x:Name="grip" Width="3" Height="44" CornerRadius="2" Background="{DynamicResource B.LineStrong}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Blue}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Blue}"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Blue}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="HandleY" TargetType="Thumb">
+      <Setter Property="Height" Value="12"/>
+      <Setter Property="Cursor" Value="SizeNS"/>
+      <Setter Property="Focusable" Value="True"/>
+      <Setter Property="IsTabStop" Value="True"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border Background="Transparent"><Border x:Name="grip" Width="52" Height="3" CornerRadius="2" Background="{DynamicResource B.LineStrong}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Blue}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Blue}"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Blue}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <Grid>
@@ -307,7 +346,7 @@
 
             <!-- Project workspace -->
             <StackPanel x:Name="Workspace" Visibility="Collapsed">
-              <Grid Margin="0,0,-12,24">
+              <Grid x:Name="Stats" Margin="0,0,-12,6">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <ContentControl Style="{StaticResource StatCard}" Grid.Column="0" Tag="{StaticResource Radius}">
                   <Grid>
@@ -359,6 +398,7 @@
                 </ContentControl>
               </Grid>
 
+              <Thumb x:Name="AboveHandle" Tag="above" Style="{StaticResource HandleY}" AutomationProperties.Name="{l:T '调整上方区域高度'}" ToolTip="{l:T '拖动调整大小，双击恢复默认'}" Margin="0,0,0,6"/>
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="PaneGap" Width="24"/><ColumnDefinition x:Name="PaneColumn" Width="300"/></Grid.ColumnDefinitions>
                 <StackPanel>
@@ -550,6 +590,13 @@
                   <!-- Messages -->
                   <StackPanel x:Name="PanelMessages" Visibility="Collapsed">
                     <DockPanel Margin="0,16" MinHeight="36">
+                      <Border DockPanel.Dock="Right" Margin="12,0,0,0" Height="36" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource RadiusSm}" Background="{DynamicResource B.Field}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button x:Name="FontSmaller" Style="{StaticResource IconButton}" Tag="-1" Content="A−" FontSize="12" ToolTip="{l:T '缩小文字（Ctrl+滚轮）'}" AutomationProperties.Name="{l:T '缩小文字'}" Click="OnFontStep"/>
+                          <Button x:Name="FontReset" Style="{StaticResource IconButton}" Tag="0" Content="13" FontSize="12" ToolTip="{l:T '恢复默认文字大小'}" AutomationProperties.Name="{l:T '恢复默认文字大小'}" Click="OnFontStep"/>
+                          <Button x:Name="FontLarger" Style="{StaticResource IconButton}" Tag="1" Content="A+" FontSize="12" ToolTip="{l:T '放大文字（Ctrl+滚轮）'}" AutomationProperties.Name="{l:T '放大文字'}" Click="OnFontStep"/>
+                        </StackPanel>
+                      </Border>
                       <ComboBox x:Name="MessageFilter" DockPanel.Dock="Right" Style="{StaticResource Select}" Width="120" SelectionChanged="OnFilterChanged" SelectedIndex="0">
                         <ComboBoxItem Tag="all" Content="{l:T '全部类型'}"/><ComboBoxItem Tag="message" Content="{l:T '消息'}"/><ComboBoxItem Tag="schedule" Content="{l:T '调度'}"/>
                       </ComboBox>
@@ -558,9 +605,11 @@
                         <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
                       </Grid>
                     </DockPanel>
+                    <Thumb x:Name="ChatHandle" Tag="above" Style="{StaticResource HandleY}" AutomationProperties.Name="{l:T '调整消息窗口高度'}" ToolTip="{l:T '拖动调整大小，双击恢复默认'}" Margin="0,-13,0,1"/>
                     <Border x:Name="ChatCard" Style="{StaticResource FlatCard}" Height="520">
                       <DockPanel>
                         <Border x:Name="ChatCompose" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0" Padding="14,10,14,12"/>
+                        <Thumb x:Name="ComposeHandle" Tag="compose" Style="{StaticResource HandleY}" AutomationProperties.Name="{l:T '调整输入框高度'}" ToolTip="{l:T '拖动调整大小，双击恢复默认'}" DockPanel.Dock="Bottom" Margin="0,-6" Panel.ZIndex="2"/>
                         <Grid>
                           <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,0,18,14" PreviewMouseWheel="OnChatWheel" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{l:T '消息'}">
                             <ItemsControl x:Name="MessageList" Focusable="False">
@@ -575,25 +624,25 @@
                                   <Grid x:Name="row" Margin="0,14,0,0" Background="Transparent">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
                                     <c:AgentAvatar x:Name="avatar" Who="{Binding From}" Size="36" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                                    <StackPanel x:Name="main" Grid.Column="1" HorizontalAlignment="Left" MaxWidth="720">
+                                    <StackPanel x:Name="main" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left">
                                       <StackPanel x:Name="head" Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBlock Text="{Binding From.Name}" ToolTip="{Binding From.Id}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
+                                        <TextBlock Text="{Binding From.Name}" ToolTip="{Binding From.Id}" FontSize="{DynamicResource Chat.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
                                         <TextBlock Text="{Binding Time}" ToolTip="{Binding TimeTip}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="8,0,0,0" VerticalAlignment="Bottom"/>
                                       </StackPanel>
                                       <Border x:Name="bubble" Background="{DynamicResource B.Surface3}" CornerRadius="4,14,14,14" Padding="13,8,13,9" HorizontalAlignment="Left">
                                         <StackPanel>
                                           <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="mention" Text="{Binding To.Mention}" ToolTip="{Binding To.Id}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="others" Text="{Binding Others}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="460" TextTrimming="CharacterEllipsis" ToolTip="{Binding Others}"/>
+                                            <TextBlock x:Name="mention" Text="{Binding To.Mention}" ToolTip="{Binding To.Id}" FontSize="{DynamicResource Chat.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="others" Text="{Binding Others}" FontSize="{DynamicResource Chat.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="460" TextTrimming="CharacterEllipsis" ToolTip="{Binding Others}"/>
                                             <c:Badge x:Name="schedule" Text="{l:T '调度'}" Margin="8,0,0,0" Visibility="Collapsed"/>
                                           </StackPanel>
                                           <Button x:Name="quote" Style="{StaticResource OptionRow}" Margin="0,5,0,2" Padding="0" ToolTip="{l:T '查看原消息'}" AutomationProperties.Name="{l:T '查看原消息'}" Click="OnShowQuoted">
                                             <Border BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="2,0,0,0" Padding="9,2,6,3"><StackPanel>
-                                              <TextBlock Text="{Binding QuoteName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
-                                              <TextBlock Text="{Binding QuoteText}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="31" TextTrimming="CharacterEllipsis"/>
+                                              <TextBlock Text="{Binding QuoteName}" FontSize="{DynamicResource Chat.Small}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
+                                              <TextBlock Text="{Binding QuoteText}" FontSize="{DynamicResource Chat.Small}" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="{DynamicResource Chat.Quote}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel></Border>
                                           </Button>
-                                          <c:EmojiText x:Name="words" Source="{Binding Text}" FontSize="13" LineHeight="21" Margin="0,3,0,0"/>
+                                          <c:EmojiText x:Name="words" Source="{Binding Text}" FontSize="{DynamicResource Chat.Font}" LineHeight="{DynamicResource Chat.Line}" Margin="0,3,0,0"/>
                                           <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
@@ -651,7 +700,7 @@
                                     <DataTrigger Binding="{Binding Grouped}" Value="True"><Setter TargetName="avatar" Property="Visibility" Value="Collapsed"/><Setter TargetName="head" Property="Visibility" Value="Collapsed"/><Setter TargetName="row" Property="Margin" Value="0,5,0,0"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Mine}" Value="True">
                                       <Setter TargetName="avatar" Property="Grid.Column" Value="2"/><Setter TargetName="avatar" Property="HorizontalAlignment" Value="Right"/>
-                                      <Setter TargetName="main" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="head" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="foot" Property="HorizontalAlignment" Value="Right"/>
+                                      <Setter TargetName="main" Property="Grid.Column" Value="0"/><Setter TargetName="main" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="head" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="foot" Property="HorizontalAlignment" Value="Right"/>
                                       <Setter TargetName="bubble" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="bubble" Property="CornerRadius" Value="14,4,14,14"/><Setter TargetName="bubble" Property="Background" Value="{DynamicResource B.Blue.16}"/>
                                     </DataTrigger>
                                     <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="react" Property="Opacity" Value="1"/><Setter TargetName="reply" Property="Opacity" Value="1"/></Trigger>
@@ -701,6 +750,7 @@
                   </StackPanel>
                 </StackPanel>
 
+                <Thumb x:Name="PaneHandle" Tag="pane" Style="{StaticResource HandleX}" AutomationProperties.Name="{l:T '调整右栏宽度'}" ToolTip="{l:T '拖动调整大小，双击恢复默认'}" Grid.Column="1" HorizontalAlignment="Center"/>
                 <!-- Message pane -->
                 <ContentControl x:Name="SidePane" Grid.Column="2" Style="{StaticResource Card}" Padding="18" VerticalAlignment="Top">
                   <StackPanel>
@@ -850,7 +900,7 @@
                               <StackPanel>
                                 <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding From.Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/><TextBlock Text="{Binding Ago}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="7,0,0,0" VerticalAlignment="Bottom"/></StackPanel>
                                 <TextBlock x:Name="to" Text="{Binding To.Mention}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" Margin="0,3,0,0"/>
-                                <c:EmojiText Source="{Binding Text}" FontSize="12" MaxHeight="52" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                <c:EmojiText Source="{Binding Text}" FontSize="12" MaxHeight="52" ClipToBounds="True" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                               </StackPanel>
                             </DockPanel>
                           </Border>
@@ -868,6 +918,7 @@
           </StackPanel>
         </ScrollViewer>
       </Grid>
+      <Thumb x:Name="SidebarHandle" Tag="sidebar" Style="{StaticResource HandleX}" AutomationProperties.Name="{l:T '调整侧栏宽度'}" ToolTip="{l:T '拖动调整大小，双击恢复默认'}" HorizontalAlignment="Right" Margin="0,0,-5,0" Panel.ZIndex="2"/>
     </Grid>
 
     <!-- Dialog layer (the web's <dialog> with a blurred backdrop). -->

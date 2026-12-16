@@ -54,14 +54,13 @@ namespace AgentDesk
                 button.Click += (s, e) => PickEmoji(emoji);
                 EmojiGrid.Children.Add(button);
             }
-            MainScroll.SizeChanged += (s, e) => FitChat();
-            Header.SizeChanged += (s, e) => FitChat();
+            InitializeLayout();
         }
         // The chat fills the window below its own top edge, which moves when the header wraps.
         void FitChat() => Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (!ChatCard.IsVisible || !(MainScroll.Content is UIElement page)) return;
-            var height = Math.Max(400, Math.Min(1100, MainScroll.ActualHeight - ChatCard.TranslatePoint(new Point(), page).Y - 24));
+            if (!ChatCard.IsVisible) return;
+            var height = Math.Max(400, MainScroll.ActualHeight - ChatCard.TranslatePoint(new Point(), MainScroll).Y - MainScroll.VerticalOffset - 24);
             if (Math.Abs(ChatCard.Height - height) < 1) return;
             var end = ChatScroll.ScrollableHeight - ChatScroll.VerticalOffset < 2;
             ChatCard.Height = height;
@@ -152,6 +151,7 @@ namespace AgentDesk
         // At either end of the chat the wheel moves the page, which can be taller than a small window.
         void OnChatWheel(object sender, MouseWheelEventArgs e)
         {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) { e.Handled = true; StepFont(Math.Sign(e.Delta)); return; }
             if (e.Delta > 0 ? ChatScroll.VerticalOffset > 0 : ChatScroll.VerticalOffset < ChatScroll.ScrollableHeight) return;
             e.Handled = true;
             MainScroll.ScrollToVerticalOffset(MainScroll.VerticalOffset - e.Delta);
@@ -167,10 +167,9 @@ namespace AgentDesk
                 home.Child = Composer;
             }
             SidePane.Visibility = chatting ? Visibility.Collapsed : Visibility.Visible;
-            PaneGap.Width = new GridLength(chatting ? 0 : 24);
-            PaneColumn.Width = new GridLength(chatting ? 0 : 300);
-            MessageText.MinHeight = MessageText.MaxHeight = chatting ? 64 : 110;
-            if (chatting) { chatShown = ""; FitChat(); }
+            PaneHandle.Visibility = SidePane.Visibility;
+            ApplyLayout();
+            if (chatting) chatShown = "";
         }
 
         // ---------- recipients ----------

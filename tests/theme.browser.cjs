@@ -8,7 +8,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 (async () => {
   const publicDirectory = path.resolve(__dirname, '../public');
   const assets = new Map();
-  for (const file of ['index.html', 'styles.css', 'icons.js', 'agent-icons.js', 'agent-models.js', 'roadmap.js', 'app.js']) {
+  for (const file of ['index.html', 'styles.css', 'icons.js', 'agent-icons.js', 'agent-models.js', 'roadmap.js', 'layout.js', 'app.js']) {
     assets.set('/' + file, await fs.readFile(path.join(publicDirectory, file), 'utf8'));
   }
   // Reproduce a browser-injected light body background, including late injection.

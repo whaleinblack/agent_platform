@@ -131,6 +131,8 @@ namespace AgentDesk.Controls
     public sealed class EmojiText : TextBlock
     {
         public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(nameof(Source), typeof(string), typeof(EmojiText), new PropertyMetadata("", (d, e) => ((EmojiText)d).Fill((string)e.NewValue ?? "")));
+        // Emoji are pictures, so they are laid out again when the text size changes.
+        static EmojiText() => FontSizeProperty.OverrideMetadata(typeof(EmojiText), new FrameworkPropertyMetadata((d, e) => { if (d is EmojiText text && !string.IsNullOrEmpty(text.Source)) text.Fill(text.Source); }));
         public EmojiText() { TextWrapping = TextWrapping.Wrap; }
         public string Source { get => (string)GetValue(SourceProperty); set => SetValue(SourceProperty, value); }
         void Fill(string text)
@@ -141,7 +143,7 @@ namespace AgentDesk.Controls
             foreach (Match match in EmojiSprites.Pattern.Matches(text))
             {
                 if (match.Index > from) Inlines.Add(new Run(text.Substring(from, match.Index - from)));
-                Inlines.Add(new InlineUIContainer(EmojiSprites.Image(match.Value, 17)) { BaselineAlignment = BaselineAlignment.Center });
+                Inlines.Add(new InlineUIContainer(EmojiSprites.Image(match.Value, Math.Round(FontSize * 1.3))) { BaselineAlignment = BaselineAlignment.Center });
                 from = match.Index + match.Length;
             }
             if (from < text.Length) Inlines.Add(new Run(text.Substring(from)));

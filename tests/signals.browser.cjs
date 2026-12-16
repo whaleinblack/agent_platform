@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 (async()=>{
  const pub=path.resolve(__dirname,'../public'),assets=new Map();
- for(const file of ['index.html','styles.css','icons.js','agent-icons.js','agent-models.js','roadmap.js','app.js'])assets.set('/'+file,await fs.readFile(path.join(pub,file),'utf8'));
+ for(const file of ['index.html','styles.css','icons.js','agent-icons.js','agent-models.js','roadmap.js','layout.js','app.js'])assets.set('/'+file,await fs.readFile(path.join(pub,file),'utf8'));
  const shots=await fs.mkdtemp(path.join(os.tmpdir(),'signals-shots-')),origin='http://localhost:49241',token='signals-fixture-token',now=()=>new Date().toISOString();
  const project=(id,name,signal)=>({id,name,root:'C:/fixture/'+id,description:'',leaseMs:45000,idleMs:300000,createdAt:now(),...(signal?{activity:{signal}}:{})});
  const projects=[project('p-green','Working project','green'),project('p-yellow','Needs you','yellow'),project('p-red','Has an alert','red'),project('p-off','Quiet project','off'),project('p-live','Live fallback')];
