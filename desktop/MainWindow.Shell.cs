@@ -276,7 +276,7 @@ namespace AgentDesk
                     Ui.Text(I18n.T("自动更新会在后台下载并校验，等这台电脑上没有 Agent 工作、你也没在使用时再替换重启。登录、设置和配对都会保留。"), 12, "B.Muted", margin: new Thickness(0, 14, 0, 0))
                 }
             };
-            ShowDialog(DialogCard("设置", "Agent 协调台 · " + I18n.T("桌面客户端"), body, new[] { check, install }), () => !busy, check);
+            ShowDialog(DialogCard("设置", "Agent 协调台 · " + I18n.T("桌面客户端"), body, new[] { check, install }), () => !busy, check, light: true);
         }
     }
 }

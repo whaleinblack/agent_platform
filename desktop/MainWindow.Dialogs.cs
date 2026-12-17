@@ -19,14 +19,17 @@ namespace AgentDesk
     public partial class MainWindow
     {
         Func<bool> dialogCanClose;
+        bool dialogLight;
         readonly Dictionary<string, (string title, string text, string tags)> noteDrafts = new Dictionary<string, (string, string, string)>();
 
-        public void ShowDialog(FrameworkElement card, Func<bool> canClose = null, FrameworkElement focus = null)
+        // light: a click beside the card closes it. Only for pages that save every change at once, never for a form or a question.
+        public void ShowDialog(FrameworkElement card, Func<bool> canClose = null, FrameworkElement focus = null, bool light = false)
         {
             DialogHost.Content = card;
             DialogLayer.Visibility = Visibility.Visible;
             Shell.Effect = new BlurEffect { Radius = 3 };
             dialogCanClose = canClose;
+            dialogLight = light;
             Dispatcher.BeginInvoke(new Action(() => (focus ?? card).Focus()), System.Windows.Threading.DispatcherPriority.Input);
         }
 
@@ -38,6 +41,7 @@ namespace AgentDesk
             DialogLayer.Visibility = Visibility.Collapsed;
             Shell.Effect = null;
             dialogCanClose = null;
+            dialogLight = false;
             return true;
         }
 
@@ -46,7 +50,7 @@ namespace AgentDesk
             if (e.Key == Key.Escape && DialogLayer.Visibility == Visibility.Visible) { CloseDialog(); e.Handled = true; return; }
             base.OnPreviewKeyDown(e);
         }
-        void OnBackdropClick(object sender, MouseButtonEventArgs e) { /* Like the web dialogs, the backdrop does not close a form. */ }
+        void OnBackdropClick(object sender, MouseButtonEventArgs e) { if (dialogLight) { CloseDialog(); e.Handled = true; } }
 
         // Dialog card: heading with optional context line and close button, body, and a right-aligned action row.
         public FrameworkElement DialogCard(string titleKey, string context, UIElement body, IEnumerable<Button> actions, double width = 480, Button leading = null)

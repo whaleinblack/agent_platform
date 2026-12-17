@@ -465,7 +465,7 @@ namespace AgentDesk
             body.Children.Add(feedback);
             paintBridge = Paint;
             Paint();
-            ShowDialog(DialogCard("本地服务", I18n.T("连接这台电脑上的 Agent、代码目录与协作平台"), body, new[] { sync, pair }, 560), () => { if (pending) return false; paintBridge = null; return true; });
+            ShowDialog(DialogCard("本地服务", I18n.T("连接这台电脑上的 Agent、代码目录与协作平台"), body, new[] { sync, pair }, 560), () => { if (pending) return false; paintBridge = null; return true; }, light: true);
         }
     }
 }
