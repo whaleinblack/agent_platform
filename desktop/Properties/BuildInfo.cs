@@ -13,7 +13,7 @@ namespace AgentDesk
         // For the check of automatic updates (tests\auto-update.ps1).
         public const string Version = "0.0.1";
 #else
-        public const string Version = "0.6.4";
+        public const string Version = "0.6.5";
 #endif
     }
 }

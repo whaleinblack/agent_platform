@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bi
 ## Window tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs pictures bridge sign-in
+powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs pictures roadmap bridge sign-in
 ```
 
 `run.ps1` runs them on a separate, hidden Windows desktop, so they never take the mouse, the keyboard or the focus of
@@ -113,6 +113,10 @@ app (`MainWindow.Updates.cs`). A version is tried once this way. Development bui
 
 To release a new version, bump `BuildInfo.Version` in `Properties/BuildInfo.cs`.
 
-## Not yet done
+## Roadmap page
 
-- **Roadmap preview:** agent-authored HTML opens in the browser. Editing, history and assignment are native.
+`Controls\WebPage.cs` shows the agent-authored HTML with Edge WebView2, which is part of Windows 11 and current Windows 10;
+without it the tab offers the browser. The page runs no scripts of its own, loads nothing from elsewhere and opens links
+only in the browser. Microsoft's libraries (`Libraries\WebView2`, from the NuGet package `Microsoft.Web.WebView2`
+1.0.4402.50) are embedded in `AgentDesk.exe`, because installed versions skip unknown files in an update. The browser's
+profile is in `%LOCALAPPDATA%\AgentDesk\WebView2`; its processes end 30 seconds after the tab is left.

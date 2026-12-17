@@ -58,10 +58,11 @@ namespace AgentDesk
             SourceInitialized += (s, e) => Theme.StyleTitleBar(this);
             Activated += (s, e) => RequestSync();
             I18n.Changed += (s, e) => { Render(); RenderBridge(); };
-            Theme.Changed += (s, e) => RenderThemeControl();
+            Theme.Changed += (s, e) => { RenderThemeControl(); RenderPanels(); };
             SelectByTag(ThemeSelect, Theme.Mode);
             SelectByTag(LanguageSelect, I18n.Language);
             RenderThemeControl();
+            InitializePanels();
             ApplyTab();
             InitializeBridge();
             Render();

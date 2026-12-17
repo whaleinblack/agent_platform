@@ -22,6 +22,8 @@ namespace AgentDesk
         static Mutex instance;
         static EventWaitHandle showSignal;
 
+        static App() => Libraries.Register();
+
         protected override void OnStartup(StartupEventArgs e)
         {
             for (var i = 0; i < e.Args.Length; i++)

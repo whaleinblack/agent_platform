@@ -151,9 +151,11 @@ namespace AgentDesk.Core
             }
             return id;
         }
-        public async Task<byte[]> Download(string id)
+        public Task<byte[]> Download(string id) => Read("/api/files/" + Uri.EscapeDataString(id));
+        // Content that is not JSON: files and the rendered roadmap.
+        public async Task<byte[]> Read(string path)
         {
-            var (status, data) = await Raw(HttpMethod.Get, BaseUrl + "/api/files/" + Uri.EscapeDataString(id), null);
+            var (status, data) = await Raw(HttpMethod.Get, BaseUrl + path, null);
             if (status < 200 || status >= 300) throw new ApiError(status == 0 ? "无法连接本地服务，请检查服务是否已启动。" : J.Str(Parse(data), "error"), status, J.Str(Parse(data), "code"));
             return data;
         }

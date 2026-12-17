@@ -39,6 +39,8 @@
     <Reference Include="System.Xaml"><HintPath>$(FrameworkDir64)\System.Xaml.dll</HintPath></Reference>
     <Reference Include="WindowsBase"><HintPath>$(FrameworkDir64)\WPF\WindowsBase.dll</HintPath></Reference>
     <Reference Include="PresentationCore"><HintPath>$(FrameworkDir64)\WPF\PresentationCore.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Web.WebView2.Core"><HintPath>Libraries\WebView2\Microsoft.Web.WebView2.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Web.WebView2.Wpf"><HintPath>Libraries\WebView2\Microsoft.Web.WebView2.Wpf.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="PresentationFramework"><HintPath>$(FrameworkDir64)\WPF\PresentationFramework.dll</HintPath></Reference>
   </ItemGroup>
   <ItemGroup>
@@ -47,6 +49,7 @@
     <Compile Include="**\*.cs" Exclude="bin\**;obj\**;Updater\**" />
     <EmbeddedResource Include="Generated\i18n.json"><LogicalName>i18n.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Generated\agent-icons.json"><LogicalName>agent-icons.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Libraries\WebView2\*.dll"><LogicalName>%(Filename).dll</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Assets\emoji.png"><LogicalName>emoji.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\public\avatars\*.jpg"><LogicalName>avatars/%(Filename).jpg</LogicalName></EmbeddedResource>
     <None Include="app.manifest" />

@@ -4,13 +4,17 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AgentDesk.Controls;
 using AgentDesk.Core;
 using AgentDesk.Views;
 
 namespace AgentDesk.Panels
 {
     // Roadmap tab (port of public/roadmap.js): responsible agent, HTML/CSS source with history, publish with
-    // revision checks. The agent-authored HTML preview opens in the browser; the desktop app embeds no web view.
+    // revision checks. The agent-authored page is shown by Controls/WebPage.cs, or in the browser
+    // where Windows has no WebView2.
     public sealed class RoadmapPanel : StackPanel
     {
         sealed class Draft { public Dictionary<string, object> Data; public string Html; public object Base; public bool Dirty; }
@@ -21,9 +25,14 @@ namespace AgentDesk.Panels
         bool pending, editMode, canEdit = true, canManage = true, signedIn;
         readonly RadioButton previewTab = new RadioButton { GroupName = "roadmap-view", IsChecked = true }, codeTab = new RadioButton { GroupName = "roadmap-view" };
         readonly Button reload, assign, save, open;
+        readonly WebPage page = new WebPage { Visibility = Visibility.Collapsed };
+        readonly DispatcherTimer rest = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        string pageKey = "";
+        bool noPages;
         readonly TextBox editor = Ui.Field("未指定，可由工作中的 Agent 认领", maxLength: 120);
         readonly TextBlock meta = Ui.Text("", 12, "B.Muted"), feedback = Ui.Text("", 12, "B.Orange", margin: new Thickness(0, 6, 0, 6));
         readonly StackPanel preview = new StackPanel(), code = new StackPanel { Visibility = Visibility.Collapsed };
+        readonly ContentControl note;
         readonly TextBlock empty = Ui.Text("", 12, "B.Muted"), previewHint = Ui.Text("", 12, "B.Muted");
         readonly TextBox html = Ui.Field(area: true, minHeight: 360);
         readonly ComboBox history = Ui.Select(Enumerable.Empty<(string, string)>());
@@ -64,9 +73,17 @@ namespace AgentDesk.Panels
             open = Ui.Button("SecondaryButton", "在浏览器中打开", "external-link", (s, e) => OpenPreview());
             open.HorizontalAlignment = HorizontalAlignment.Left;
             open.Margin = new Thickness(0, 12, 0, 0);
-            var previewCard = new ContentControl { Padding = new Thickness(20, 28, 20, 28), Content = new StackPanel { Children = { empty, previewHint, open } } };
-            previewCard.SetResourceReference(StyleProperty, "Card");
-            preview.Children.Add(previewCard);
+            note = new ContentControl { Padding = new Thickness(20, 28, 20, 28), Content = new StackPanel { Children = { empty, previewHint } } };
+            note.SetResourceReference(StyleProperty, "Card");
+            page.BorderThickness = new Thickness(1);
+            page.SetResourceReference(Border.BorderBrushProperty, "B.Line");
+            foreach (var item in new FrameworkElement[] { note, page, open }) preview.Children.Add(item);
+            page.Failed += () => { noPages = true; Paint(); };
+            page.Beyond += host.ScrollPage;
+            host.PageChanged += Fit;
+            // Unseen for a while, it needs no browser.
+            IsVisibleChanged += (s, e) => { rest.Stop(); if (IsVisible) { Paint(); Fit(); } else rest.Start(); };
+            rest.Tick += (s, e) => { rest.Stop(); page.Close(); pageKey = ""; };
             Children.Add(preview);
 
             html.FontSize = 12;
@@ -145,15 +162,19 @@ namespace AgentDesk.Panels
             html.IsEnabled = !pending && signedIn && draft != null && canEdit;
             editor.IsEnabled = !pending && signedIn && draft != null && canManage;
             Views();
-            if (draft == null || !signedIn) return;
+            if (draft == null || !signedIn) { page.Visibility = Visibility.Collapsed; pageKey = ""; return; }
             var data = draft.Data;
             meta.Text = $"{I18n.T("版本")} {J.Str(data, "revision")} · {(J.Str(data, "editorAgentId") is var who && who != "" ? Identities.Find(shown, who, "").Name : I18n.T("未指定，可由工作中的 Agent 认领"))}" +
                 (J.Str(data, "updatedAt") != "" ? $" · {Format.Date(J.Time(data, "updatedAt"))} · {J.Str(data, "updatedBy")}" : "");
             var hasHtml = J.Str(data, "html") != "";
             empty.Text = I18n.T("暂无路线图");
             empty.Visibility = hasHtml ? Visibility.Collapsed : Visibility.Visible;
-            previewHint.Text = I18n.T("路线图预览在浏览器中打开。");
-            previewHint.Visibility = open.Visibility = hasHtml ? Visibility.Visible : Visibility.Collapsed;
+            previewHint.Text = I18n.T("这台电脑缺少 WebView2，路线图请在浏览器中打开。");
+            previewHint.Visibility = hasHtml && noPages ? Visibility.Visible : Visibility.Collapsed;
+            open.Visibility = hasHtml ? Visibility.Visible : Visibility.Collapsed;
+            note.Visibility = hasHtml && !noPages ? Visibility.Collapsed : Visibility.Visible;
+            if (!hasHtml || noPages) { page.Visibility = Visibility.Collapsed; pageKey = ""; }
+            else if (IsVisible) _ = ShowPage($"/api/projects/{Uri.EscapeDataString(project)}/roadmap/render?v={J.Str(data, "revision")}&theme={Theme.Resolved}");
             var key = project + ":" + J.Str(data, "revision") + I18n.Language;
             if (historyKey != key)
             {
@@ -163,6 +184,36 @@ namespace AgentDesk.Panels
                 history.SelectedIndex = 0;
                 historyKey = key;
             }
+        }
+
+        async Task ShowPage(string address)
+        {
+            if (address == pageKey) return;
+            pageKey = address;
+            try
+            {
+                var content = await host.Api.Read(address);
+                if (address != pageKey) return;
+                page.Visibility = Visibility.Visible;
+                Fit();
+                var back = (Color)FindResource("C.Bg");
+                await page.Show(content, System.Drawing.Color.FromArgb(back.R, back.G, back.B));
+            }
+            catch (ApiError error) { if (address == pageKey) { page.Visibility = Visibility.Collapsed; pageKey = ""; feedback.Text = MainWindow.CleanError(error); } }
+            catch (Exception error) when (WebPage.Unavailable(error))
+            {
+                page.Close();
+                if (address != pageKey) return;
+                noPages = true;
+                Paint();
+            }
+        }
+        // The rest of the window, as the chat. A web view covers whatever WPF draws at its place, so it makes room for dialogs.
+        void Fit()
+        {
+            if (!IsVisible) return;
+            if (page.View != null) page.View.Visibility = host.Covered ? Visibility.Hidden : Visibility.Visible;
+            if (page.IsVisible) page.Height = Math.Max(480, host.RoomBelow(page) - 60);
         }
 
         void Accept(string id, Dictionary<string, object> data)
@@ -182,7 +233,7 @@ namespace AgentDesk.Panels
             var id = project;
             if (id == "" || !signedIn || loading == id) return;
             if (force && Current()?.Dirty == true && !await host.Confirm(I18n.T("放弃当前未保存的修改？"))) return;
-            if (force) drafts.Remove(id);
+            if (force) { drafts.Remove(id); noPages = false; }
             loading = id;
             feedback.Text = I18n.T("正在载入…");
             Paint();

@@ -7,9 +7,9 @@
     "ブラウザで開く",
     "Open in browser"
   ],
-  "路线图预览在浏览器中打开。": [
-    "ロードマップのプレビューはブラウザで開きます。",
-    "The roadmap preview opens in your browser."
+  "这台电脑缺少 WebView2，路线图请在浏览器中打开。": [
+    "このコンピューターには WebView2 がありません。ロードマップはブラウザで開いてください。",
+    "This computer has no WebView2. Open the roadmap in the browser."
   ],
   "检查更新": [
     "アップデートを確認",
