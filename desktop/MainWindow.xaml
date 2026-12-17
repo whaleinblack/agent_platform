@@ -69,6 +69,22 @@
       <Setter Property="Padding" Value="18,16"/>
       <Setter Property="Margin" Value="0,0,12,0"/>
     </Style>
+    <!-- The scroll bar always has its place: with an automatic column WPF lays the content out twice, without and with it. -->
+    <Style x:Key="SteadyScroll" TargetType="ScrollViewer">
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollViewer">
+            <Grid Background="{TemplateBinding Background}">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/></Grid.ColumnDefinitions>
+              <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+              <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" AutomationProperties.AutomationId="VerticalScrollBar"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <!-- Handles between the parts of the window (MainWindow.Layout.cs). -->
     <Style x:Key="HandleX" TargetType="Thumb">
       <Setter Property="Width" Value="10"/>
@@ -224,7 +240,7 @@
             </RadialGradientBrush>
           </Rectangle.Fill>
         </Rectangle>
-        <ScrollViewer x:Name="MainScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="MainScroll" Style="{StaticResource SteadyScroll}">
           <StackPanel Margin="32,28,32,48">
             <!-- Header: actions sit beside the title and wrap below it when there is no room (flex-wrap). -->
             <Grid x:Name="Header" Margin="0,0,0,22" SizeChanged="OnHeaderSize">
@@ -448,6 +464,7 @@
                           </Grid>
                         </Border>
                         <ItemsControl x:Name="AgentRows">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:RowsPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
                               <Border x:Name="row" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Background="Transparent">
@@ -523,6 +540,7 @@
                     </DockPanel>
                     <TextBlock Text="{l:T '按周归档 · 周一至周日（日本时间）'}" Style="{StaticResource Muted}" Margin="0,0,0,12"/>
                     <ItemsControl x:Name="NoteWeeks">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:RowsPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
                           <ContentControl Style="{StaticResource Card}" Margin="0,0,0,12">
@@ -535,7 +553,7 @@
                                         <c:Icon x:Name="chevron" Kind="chevron-right" Size="14" Foreground="{DynamicResource B.Muted}" Margin="0,0,9,0" RenderTransformOrigin=".5,.5"><c:Icon.RenderTransform><RotateTransform Angle="0"/></c:Icon.RenderTransform></c:Icon>
                                         <c:Icon Kind="folder" Size="18" Foreground="{DynamicResource B.Orange}" Margin="0,0,9,0"/>
                                         <Border DockPanel.Dock="Right" Style="{StaticResource Count}"><TextBlock Text="{Binding Count}" Style="{StaticResource CountText}"/></Border>
-                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center"/>
                                       </DockPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -546,6 +564,7 @@
                                 </Button.Template>
                               </Button>
                               <ItemsControl ItemsSource="{Binding Notes}" Margin="14,0,14,4" Visibility="{Binding Open, Converter={StaticResource Visible}}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:RowsPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate>
                                     <Grid Margin="0,0,0,10">
@@ -611,8 +630,9 @@
                         <Border x:Name="ChatCompose" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0" Padding="14,10,14,12"/>
                         <Thumb x:Name="ComposeHandle" Tag="compose" Style="{StaticResource HandleY}" AutomationProperties.Name="{l:T '调整输入框高度'}" ToolTip="{l:T '拖动调整大小，双击恢复默认'}" DockPanel.Dock="Bottom" Margin="0,-6" Panel.ZIndex="2"/>
                         <Grid>
-                          <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,0,18,14" PreviewMouseWheel="OnChatWheel" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{l:T '消息'}">
+                          <ScrollViewer x:Name="ChatScroll" Style="{StaticResource SteadyScroll}" Padding="18,0,18,14" PreviewMouseWheel="OnChatWheel" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{l:T '消息'}">
                             <ItemsControl x:Name="MessageList" Focusable="False">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:RowsPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                               <ItemsControl.Resources>
                                 <DataTemplate DataType="{x:Type a:ChatDay}">
                                   <Border Background="{DynamicResource B.Surface3}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Center" Margin="0,14,0,0"><TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource B.Muted}"/></Border>
@@ -726,6 +746,7 @@
                     </DockPanel>
                     <Border x:Name="EventCard" Style="{StaticResource FlatCard}" Padding="16,4">
                       <ItemsControl x:Name="EventList">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:RowsPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
                             <Grid Margin="0,12">

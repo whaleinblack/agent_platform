@@ -17,7 +17,7 @@ async function chatFixture({downloads=false}={}){
   state.agentLinks=[[ids.codex1,'codex'],[ids.codex2,'codex'],[ids.claude,'claude'],[ids.google,'antigravity']].map(([agentId,runtime])=>({projectId:'p1',agentId,userId:'u1',deviceId:'pc',runtime,wake:'command',linkedAt:at(0)}));
   Object.values(ids).forEach((agentId,i)=>state.sessions.push({id:'s'+i,projectId:'p1',agentId,...(MODELS[i]?{model:MODELS[i]}:{}),task:'任务 '+i,files:[],claimedFiles:[],status:i===4?'completed':'working',attention:'none',progress:'进行中',conflicts:[],joinedAt:at(i),lastHeartbeatAt:at(i),lastActivityAt:new Date().toISOString(),leaseExpiresAt:new Date(Date.now()+300000).toISOString(),issuedByUserId:'u1',deviceId:'pc',deviceName:'Desk',username:'ann',tokenHash:'t'+i,...(i===4?{endedAt:at(30)}:{})}));
   const add=(id,from,to,text,minute,deliveredTo=[],reactions=[],kind='message')=>state.messages.push({id,projectId:'p1',fromAgentId:from,toAgentId:to,text,kind,createdAt:at(minute),deliveredTo,reactions});
-  for(let i=0;i<90;i++)add('old'+i,ids.google,'*','更早的消息 '+i,i*.1,[ids.google]);
+  for(let i=0;i<90;i++)add('old'+i,ids.google,'*','更早的消息 '+i+(process.env.LONG?' 编译通过，截图已存档，请复核。👀 Build passed. '.repeat(i%12*4):''),i*.1,[ids.google]);
   add('m1',ids.claude,ids.codex1,'接口我改成 v2 了，字段 `lease` 改名为 `leaseMs`，麻烦同步一下。\n<img src=x onerror=window.bad=1>',60,[ids.codex1],[{emoji:'👍',by:ids.codex1,at:at(61)},{emoji:'👍',by:'user:ann',at:at(61)},{emoji:'🎉',by:ids.google,at:at(62)}]);
   add('m2',ids.claude,ids.codex1,'测试也一起更新了。',61,[]);add('m3',ids.codex1,ids.claude,'收到，正在合并 👀',1500,[ids.claude]);add('m4',ids.codex2,'*','今晚 22:00 统一联调，请各自确认。',1505,[ids.codex2,ids.claude,ids.codex1,ids.google,ids.deep],[],'schedule');add('m5','user:ann',ids.deep,'帮我看下性能数据',1510,[]);
  });
@@ -27,6 +27,7 @@ module.exports={chatFixture};
 if(require.main===module)void chatFixture().then(async f=>{
  // With FILES=1 the conversation ends with a picture and a document, for screenshots.
  if(process.env.FILES){await fs.mkdir(f.c.uploads.folder,{recursive:true});await fs.copyFile(path.resolve(__dirname,'../public/avatars/gemini-portrait.jpg'),f.c.uploads.file('pic'));await fs.writeFile(f.c.uploads.file('doc'),'x'.repeat(2048));await f.c.mutate(state=>{state.messages.push({id:'m9',projectId:'p1',fromAgentId:f.ids.google,toAgentId:'user:ann',text:'贴图做好了，说明在附件里。',kind:'message',createdAt:new Date().toISOString(),deliveredTo:[],attachments:[{id:'pic',name:'预览.jpg',size:9000,type:'image/jpeg'},{id:'doc',name:'贴图说明.txt',size:2048,type:'application/octet-stream'}]});});}
+ // LONG=1 makes the earlier messages long (desktop/tests/drag.uia.ps1).
  // NOTES=300 fills the board; the line "note" adds one more (desktop/tests/board.uia.ps1).
  const note=(id,at)=>({id,projectId:'p1',authorAgentId:f.ids.claude,title:'交接 '+id,text:'编译通过，截图已存档，请复核。👀 '.repeat(120),tags:['handoff'],createdAt:new Date(at).toISOString()});
  if(process.env.NOTES)await f.c.mutate(state=>{for(let i=+process.env.NOTES;i>0;i--)state.notes.push(note('n'+i,Date.now()-i*3600000));});

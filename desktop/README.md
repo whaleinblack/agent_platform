@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bi
 ## Window tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board dialogs bridge sign-in
+powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs bridge sign-in
 ```
 
 `run.ps1` runs them on a separate, hidden Windows desktop, so they never take the mouse, the keyboard or the focus of
