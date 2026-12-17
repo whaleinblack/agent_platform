@@ -88,7 +88,7 @@ namespace AgentDesk
             // While the service starts or does not answer, nobody knows what the agents are doing.
             return bridge.State != "running" || J.Objs(bridge.Status, "agents").Any(Active) || (J.Num(bridge.Status, "outbox") ?? 0) > 0;
         }
-        bool UserBusy() => DialogHost.Content != null || loginPending || messagePending || browserLogin != null || MessageText.Text.Trim() != "" || uploads.Values.Any(items => items.Count > 0) || messageDrafts.Values.Any(draft => (draft.text ?? "").Trim() != "")
+        bool UserBusy() => DialogHost.Content != null || dictation != null || loginPending || messagePending || browserLogin != null || MessageText.Text.Trim() != "" || uploads.Values.Any(items => items.Count > 0) || messageDrafts.Values.Any(draft => (draft.text ?? "").Trim() != "")
             || noteDrafts.Values.Any(draft => ((draft.title ?? "") + draft.text).Trim() != "") || IsActive && SinceInput() < TimeSpan.FromMinutes(5);
 
         void InstallWhenQuiet()

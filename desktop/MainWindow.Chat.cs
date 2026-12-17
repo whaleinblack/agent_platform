@@ -227,7 +227,7 @@ namespace AgentDesk
         // ---------- emoji ----------
         void OnMessageKey(object sender, KeyEventArgs e)
         {
-            if (MentionKey(e) || PasteFiles(e)) return;
+            if (SpeechKey(e) || MentionKey(e) || PasteFiles(e)) return;
             // An input method reports Key.ImeProcessed while composing, so its Enter never sends.
             if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
             e.Handled = true;

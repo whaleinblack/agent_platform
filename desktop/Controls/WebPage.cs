@@ -29,7 +29,7 @@ namespace AgentDesk.Controls
         static Task<CoreWebView2Environment> Open()
         {
             if (environment != null && !environment.IsFaulted) return environment;
-            var folder = Path.Combine(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AGENTDESK_DATA")) ? Settings.Folder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentDesk"), "WebView2");
+            var folder = Path.Combine(AppFolders.Local, "WebView2");
             var loader = Path.Combine(folder, "loader-" + typeof(CoreWebView2Environment).Assembly.GetName().Version);
             Libraries.Unpack("WebView2Loader.dll", loader);
             CoreWebView2Environment.SetLoaderDllFolderPath(loader);

@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace AgentDesk.Core
 {
-    // Microsoft's WebView2 libraries (desktop\Libraries\WebView2) travel inside AgentDesk.exe: an installed version only
+    // Microsoft's WebView2 libraries and the interface of the speech engine (desktop\Libraries) travel inside AgentDesk.exe: an installed version only
     // takes the program files it already knows from an update, so a library beside the program would never arrive.
     static class Libraries
     {
@@ -14,7 +14,7 @@ namespace AgentDesk.Core
         public static void Register() => AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
         {
             var name = new AssemblyName(e.Name).Name;
-            if (name != "Microsoft.Web.WebView2.Core" && name != "Microsoft.Web.WebView2.Wpf") return null;
+            if (name != "Microsoft.Web.WebView2.Core" && name != "Microsoft.Web.WebView2.Wpf" && name != "sherpa-onnx") return null;
             lock (loaded) return loaded.TryGetValue(name, out var known) ? known : loaded[name] = Assembly.Load(Read(name + ".dll"));
         };
         static byte[] Read(string file)

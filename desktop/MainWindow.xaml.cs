@@ -63,6 +63,8 @@ namespace AgentDesk
             SelectByTag(LanguageSelect, I18n.Language);
             RenderThemeControl();
             InitializePanels();
+            RenderSpeech();
+            IsVisibleChanged += (s, e) => { if (!IsVisible) DropSpeech(); };
             ApplyTab();
             InitializeBridge();
             Render();
@@ -96,6 +98,7 @@ namespace AgentDesk
         // ---------- sync ----------
         void RequireSignIn()
         {
+            DropSpeech();
             timer.Stop();
             queued = false;
             Api.Token = "";
@@ -217,6 +220,7 @@ namespace AgentDesk
         void SelectProject(string id, bool refresh = true)
         {
             if (selectedId == id) return;
+            DropSpeech();
             SaveMessageDraft();
             selectedId = id;
             selectedSession = "";
@@ -571,6 +575,7 @@ namespace AgentDesk
             I18n.SetLanguage((string)item.Tag);
             App.Settings.Language = I18n.Language;
             App.Settings.Save();
+            RenderSpeech();
             RenderThemeControl();
         }
         void OnAccountMenu(object sender, RoutedEventArgs e)
@@ -581,6 +586,7 @@ namespace AgentDesk
 
         async void OnSendMessage(object sender, RoutedEventArgs e)
         {
+            await EndSpeech();
             var recipient = recipientId;
             var text = MessageText.Text.Trim();
             if (messagePending || Api.Token == "" || Snapshot() == null) return;

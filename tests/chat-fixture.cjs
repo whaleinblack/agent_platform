@@ -22,7 +22,7 @@ async function chatFixture({downloads=false}={}){
   add('m1',ids.claude,ids.codex1,'接口我改成 v2 了，字段 `lease` 改名为 `leaseMs`，麻烦同步一下。\n<img src=x onerror=window.bad=1>',60,[ids.codex1],[{emoji:'👍',by:ids.codex1,at:at(61)},{emoji:'👍',by:'user:ann',at:at(61)},{emoji:'🎉',by:ids.google,at:at(62)}]);
   add('m2',ids.claude,ids.codex1,'测试也一起更新了。',61,[]);add('m3',ids.codex1,ids.claude,'收到，正在合并 👀',1500,[ids.claude]);add('m4',ids.codex2,'*','今晚 22:00 统一联调，请各自确认。',1505,[ids.codex2,ids.claude,ids.codex1,ids.google,ids.deep],[],'schedule');add('m5','user:ann',ids.deep,'帮我看下性能数据',1510,[]);
  });
- return {c,ids,origin,cookie,publish,close:async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await fs.rm(dir,{recursive:true,force:true});}};
+ return {c,ids,origin,cookie,publish,folder:dir,close:async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await fs.rm(dir,{recursive:true,force:true});}};
 }
 // A wide picture (PNG, colour from left to right, dark to light downwards) and a photograph whose note says it was held upright.
 function widePicture(width=2400,height=1000){
@@ -40,8 +40,10 @@ async function pictures({c,ids}){
   add(state,'p-two',40,[file('pic-wide','宽图.png','image/png'),file('doc','说明.txt','application/octet-stream'),file('pic-turned','竖拍.jpg','image/jpeg')]);add(state,'p-gone',30,[file('pic-gone','过期.png','image/png')]);add(state,'p-last',20,[file('pic-last','最新.jpg','image/jpeg')]);});
 }
 module.exports={chatFixture,pictures};
+// SPEECH=path also serves that speech archive (desktop/tests/speech.uia.ps1).
 // DOWNLOADS=1 serves client packages; the line "release 9.9.9" publishes one (desktop/tests/release.uia.ps1).
 if(require.main===module)void chatFixture({downloads:process.env.DOWNLOADS&&'later'}).then(async f=>{
+ if(process.env.SPEECH)await fs.copyFile(process.env.SPEECH,path.join(f.folder,path.basename(process.env.SPEECH)));
  // With FILES=1 the conversation ends with a picture and a document, for screenshots.
  if(process.env.FILES){await fs.mkdir(f.c.uploads.folder,{recursive:true});await fs.copyFile(path.resolve(__dirname,'../public/avatars/gemini-portrait.jpg'),f.c.uploads.file('pic'));await fs.writeFile(f.c.uploads.file('doc'),'x'.repeat(2048));await f.c.mutate(state=>{state.messages.push({id:'m9',projectId:'p1',fromAgentId:f.ids.google,toAgentId:'user:ann',text:'贴图做好了，说明在附件里。',kind:'message',createdAt:new Date().toISOString(),deliveredTo:[],attachments:[{id:'pic',name:'预览.jpg',size:9000,type:'image/jpeg'},{id:'doc',name:'贴图说明.txt',size:2048,type:'application/octet-stream'}]});});}
  // PICTURES=1 puts five pictures into four messages, one long ago, one wide, one turned by its camera note and one expired.

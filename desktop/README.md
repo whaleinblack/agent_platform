@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bi
 ## Window tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs pictures roadmap release bridge sign-in
+powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs pictures roadmap release speech bridge sign-in
 ```
 
 `run.ps1` runs them on a separate, hidden Windows desktop, so they never take the mouse, the keyboard or the focus of
@@ -114,6 +114,16 @@ app (`MainWindow.Updates.cs`). A version is tried once this way. Development bui
 `tests\auto-update.ps1` checks all of it with a build that calls itself 0.0.1.
 
 To release a new version, bump `BuildInfo.Version` in `Properties/BuildInfo.cs`.
+
+## Dictation
+
+The microphone beside the message field turns speech into text on the computer itself (`Core\Dictation.cs`,
+`Core\Microphone.cs`, `MainWindow.Speech.cs`): Chinese, English and Japanese, with punctuation, by SenseVoice Small through
+sherpa-onnx on the processor. Sound is never uploaded or stored; the words go into the field and are sent only by the user.
+
+The engine and model (170 MB) are not part of the package. The app offers the download at the first use and keeps the files
+in `%LOCALAPPDATA%\AgentDesk\Speech`; settings can delete them. `Package-Speech.ps1` builds the archive and
+`deploy/publish-speech.py` puts it into the download folder. Its hash is compiled into the app (`Core\SpeechPack.cs`).
 
 ## Roadmap page
 

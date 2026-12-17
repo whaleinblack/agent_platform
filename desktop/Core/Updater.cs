@@ -88,34 +88,42 @@ namespace AgentDesk.Core
             UpdateFiles.CheckNoLinks(root);
             Directory.CreateDirectory(session);
             var zip = Path.Combine(session, "download.zip.part");
+            await Fetch(OfficialDownload(manifest.DownloadUrl), zip, UpdateFiles.MaximumPackageBytes, TimeSpan.FromMinutes(10), progress, cancellation);
+            string hash;
+            using (var sha = SHA256.Create())
+            using (var file = File.OpenRead(zip)) hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+            if (!string.Equals(hash, manifest.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(I18n.T("更新包校验失败，原程序未改动。"));
+            return UpdateFiles.Prepare(zip, session, root, manifest.Version);
+        }
+
+        // Another file of the official download folder.
+        public static Uri Official(string file) => OfficialDownload(new Uri(TestSource ?? new Uri(OfficialSource), file).AbsoluteUri);
+        public static async Task Fetch(Uri source, string target, long maximum, TimeSpan limit, Action<long, long> progress, CancellationToken cancellation)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
-            using (var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(10) })
+            using (var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = limit })
             {
-                timeout.CancelAfter(TimeSpan.FromMinutes(10));
-                using var response = await client.GetAsync(OfficialDownload(manifest.DownloadUrl), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                timeout.CancelAfter(limit);
+                using var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                 response.EnsureSuccessStatusCode();
                 var length = response.Content.Headers.ContentLength ?? -1;
-                if (length > UpdateFiles.MaximumPackageBytes) throw new InvalidDataException(I18n.T("更新包过大。"));
+                if (length > maximum) throw new InvalidDataException(I18n.T("更新包过大。"));
                 using var input = await response.Content.ReadAsStreamAsync();
-                using var output = new FileStream(zip, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true);
+                using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
                 var buffer = new byte[65536];
                 long total = 0;
                 int count;
                 while ((count = await input.ReadAsync(buffer, 0, buffer.Length, timeout.Token)) > 0)
                 {
                     total += count;
-                    if (total > UpdateFiles.MaximumPackageBytes) throw new InvalidDataException(I18n.T("更新包过大。"));
+                    if (total > maximum) throw new InvalidDataException(I18n.T("更新包过大。"));
                     await output.WriteAsync(buffer, 0, count, timeout.Token);
                     progress?.Invoke(total, length);
                 }
                 if (length >= 0 && total != length) throw new InvalidDataException(I18n.T("下载不完整，请重试。"));
             }
             cancellation.ThrowIfCancellationRequested();
-            string hash;
-            using (var sha = SHA256.Create())
-            using (var file = File.OpenRead(zip)) hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
-            if (!string.Equals(hash, manifest.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(I18n.T("更新包校验失败，原程序未改动。"));
-            return UpdateFiles.Prepare(zip, session, root, manifest.Version);
         }
     }
 }

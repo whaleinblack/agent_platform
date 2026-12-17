@@ -898,6 +898,7 @@
                             </Button>
                             <Button x:Name="AttachButton" Style="{StaticResource IconButton}" ToolTip="{l:T '添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）'}" AutomationProperties.Name="{l:T '添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）'}" Click="OnAttach" Visibility="Collapsed"><c:Icon Kind="plus" Size="18"/></Button>
                             <Button x:Name="EmojiButton" Style="{StaticResource IconButton}" ToolTip="{l:T '插入表情'}" AutomationProperties.Name="{l:T '插入表情'}" Click="OnInsertEmoji"><c:Icon Kind="smile" Size="18"/></Button>
+                            <Button x:Name="SpeechButton" Style="{StaticResource IconButton}" Click="OnSpeech"><c:Icon x:Name="SpeechIcon" Kind="mic" Size="18"/></Button>
                             <TextBlock Text="{l:T 'Enter 发送，Shift+Enter 换行'}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="6,0,8,0"/>
                           </DockPanel>
                         </StackPanel>

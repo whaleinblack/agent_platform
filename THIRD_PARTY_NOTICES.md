@@ -151,3 +151,11 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---------------------------------------------------------
 ```
+
+## Speech recognition
+
+AgentDesk contains `sherpa-onnx.dll` (Apache License 2.0) from the NuGet package `org.k2fsa.sherpa.onnx` 2.0.4. The speech
+archive that the app downloads on request holds sherpa-onnx (Apache License 2.0), ONNX Runtime (MIT), Silero VAD (MIT) and
+the model SenseVoice Small by the FunAudioLLM team, Alibaba Group (FunASR Model Open Source License Agreement 1.1),
+converted to ONNX by the sherpa-onnx project. All license texts: `desktop/Libraries/SherpaOnnx/LICENSES.txt`, also in the
+archive.

@@ -263,11 +263,16 @@ namespace AgentDesk
                 }
             };
             Show(availableUpdate);
+            // Only worth a line once the files are there.
+            var forget = Ui.Button("SecondaryButton", "删除模型", "trash-2", compact: true);
+            var speechRow = SettingRow("语音输入模型", forget);
+            speechRow.Visibility = SpeechPack.Installed ? Visibility.Visible : Visibility.Collapsed;
+            forget.Click += (s, e) => { DropSpeech(); SpeechPack.Remove(); speechRow.Visibility = Visibility.Collapsed; Feedback(feedback, "已删除，下次使用语音输入时会重新下载。", "success"); };
             var body = new StackPanel
             {
                 Children = {
                     Ui.Section("通用", true),
-                    SettingRow("开机自启", autostart), SettingRow("随程序运行本地服务", service), SettingRow("Agent 客户端接入、唤起和报错上报", openService),
+                    SettingRow("开机自启", autostart), SettingRow("随程序运行本地服务", service), SettingRow("Agent 客户端接入、唤起和报错上报", openService), speechRow,
                     new Border { Height = 12 }, Ui.Section("外观"),
                     SettingRow("主题", Mirror(ThemeSelect, "SettingsTheme")), SettingRow("语言", Mirror(LanguageSelect, "SettingsLanguage")),
                     new Border { Height = 12 }, Ui.Section("版本与更新"), new Border { Height = 8 },
