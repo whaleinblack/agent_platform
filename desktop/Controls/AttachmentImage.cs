@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using AgentDesk.Core;
 
 namespace AgentDesk.Controls
@@ -28,21 +26,8 @@ namespace AgentDesk.Controls
             while (Order.Count > Kept) Loaded.Remove(Order.Dequeue());
             return Loaded[id] = Decode(id);
         }
-        static async Task<ImageSource> Decode(string id)
-        {
-            using var stream = new MemoryStream(await Load(id));
-            var width = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0].PixelWidth;
-            stream.Position = 0;
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            // Large photographs are decoded small: the chat shows them 280 units wide at most.
-            if (width > 560) image.DecodePixelWidth = 560;
-            image.StreamSource = stream;
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
+        // Large photographs are decoded small: the chat shows them 280 units wide at most.
+        static async Task<ImageSource> Decode(string id) => Pictures.Decode(await Load(id), 560);
         async Task Show(string id)
         {
             Content = null;
@@ -55,7 +40,7 @@ namespace AgentDesk.Controls
                 RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
                 Content = picture;
             }
-            catch (Exception error) when (error is ApiError || error is NotSupportedException || error is IOException || error is ArgumentException || error is FormatException)
+            catch (Exception error) when (Pictures.Unreadable(error))
             {
                 if (id == FileId) Content = new TextBlock { Text = I18n.T(error is ApiError api && api.Code == "FILE_EXPIRED" ? "文件已过期" : "无法显示图片"), FontSize = 12, Opacity = .7 };
             }

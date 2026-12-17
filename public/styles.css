@@ -478,6 +478,25 @@ form label.schedule-toggle { margin: 0; cursor: pointer; }
 .dropping { outline: 2px dashed var(--orange); outline-offset: 3px; border-radius: var(--radius); }
 .chat-files { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 6px; }
 .chat-image img { display: block; max-width: min(280px, 100%); max-height: 220px; border-radius: 8px; background: var(--surface-3); }
+.chat-image { cursor: zoom-in; }
+/* One picture over the whole page, dark in both themes. */
+.picture-dialog { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: 0; border: 0; border-radius: 0; background: #080a0f; color: #e8ecf4; box-shadow: none; overflow: hidden; }
+.picture-dialog[open] { display: flex; flex-direction: column; }
+.picture-bar { display: flex; align-items: center; gap: 4px; padding: 10px 14px 10px 20px; }
+.picture-bar > div { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.picture-bar :is(strong, div > span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.picture-bar div > span { font-size: 12px; color: #98a2b5; }
+#picture-count { margin: 0 12px; font-size: 12px; color: #c3cad8; white-space: nowrap; }
+.picture-dialog .icon-button { flex: none; color: #c3cad8; }
+.picture-dialog .icon-button:hover { background: #222838; color: #fff; }
+.picture-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.picture-stage img { max-width: 100%; max-height: 100%; user-select: none; }
+.picture-stage img.enlarged { cursor: move; touch-action: none; }
+.picture-stage p { position: absolute; font-size: 13px; color: #c3cad8; }
+.picture-stage .icon-button { position: absolute; top: calc(50% - 22px); width: 44px; height: 44px; background: #12161f; color: #fff; }
+.picture-stage .icon-button svg { width: 26px; height: 26px; }
+#picture-previous { left: 14px; }
+#picture-next { right: 14px; }
 .chat-file { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font-size: 12px; text-decoration: none; }
 .chat-file:hover { border-color: var(--blue); }
 .chat-file svg { flex: none; width: 16px; height: 16px; color: var(--blue); }

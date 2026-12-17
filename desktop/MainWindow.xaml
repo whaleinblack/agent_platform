@@ -947,5 +947,7 @@
       <Rectangle Fill="{DynamicResource B.Backdrop}" MouseDown="OnBackdropClick"/>
       <ContentControl x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,20"/>
     </Grid>
+    <!-- Pictures of the chat, over everything (MainWindow.Pictures.cs). -->
+    <ContentControl x:Name="PictureLayer" Focusable="False" Visibility="Collapsed"/>
   </Grid>
 </Window>

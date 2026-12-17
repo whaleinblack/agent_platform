@@ -491,5 +491,6 @@
   "截图": ["スクリーンショット", "Screenshot"],
   "不能添加文件夹，请先压缩成一个文件。": ["フォルダーは追加できません。1 つのファイルに圧縮してください。", "Folders cannot be added. Compress them into one file first."],
   "已保存到 {path}": ["{path} に保存しました", "Saved to {path}"],
-  "无法显示图片": ["画像を表示できません", "The picture cannot be shown"]
+  "无法显示图片": ["画像を表示できません", "The picture cannot be shown"],
+  "用系统的图片程序打开": ["システムの画像アプリで開く", "Open in the system's picture app"]
 }

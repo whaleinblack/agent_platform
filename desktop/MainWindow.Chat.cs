@@ -104,7 +104,7 @@ namespace AgentDesk
                 Time = time is DateTime at ? at.ToLocalTime().ToString("HH:mm", I18n.Culture) : "", TimeTip = Format.Date(time), Ago = Format.Relative(time),
                 Mine = from == MyAuthor(), Grouped = grouped, Readers = readers, Delivery = I18n.T(readers.Count > 0 ? "已确认：" : "等待确认"),
                 Reactions = new ValueList<ReactionItem>(reactions), CanReact = edit,
-                Files = new ValueList<AttachmentItem>(J.Objs(m, "attachments").Select(file => new AttachmentItem { Id = J.Str(file, "id"), Name = J.Str(file, "name"), Size = Format.Size((long)(J.Num(file, "size") ?? 0)), IsImage = J.Str(file, "type").StartsWith("image/", StringComparison.Ordinal) && J.Str(file, "type") != "image/webp" }))
+                Files = new ValueList<AttachmentItem>(J.Objs(m, "attachments").Select(file => new AttachmentItem { Id = J.Str(file, "id"), Name = J.Str(file, "name"), Size = Format.Size((long)(J.Num(file, "size") ?? 0)), IsImage = IsPicture(file) }))
             };
         }
         void RenderMessages()
@@ -139,6 +139,7 @@ namespace AgentDesk
             RecentEmpty.Visibility = messages.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             MessageEmpty.Text = I18n.T(data == null ? "正在加载消息…" : query.Trim() != "" || filter != "all" ? "没有匹配的消息" : "暂无消息");
             RenderRecipient();
+            RefreshPicture();
             _ = MarkRead();
         }
         void OnMoreMessages(object sender, RoutedEventArgs e)

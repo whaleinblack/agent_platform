@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -167,33 +166,31 @@ namespace AgentDesk
         }
 
         // ---------- files of messages ----------
-        async void OnOpenAttachment(object sender, RoutedEventArgs e)
+        void OnOpenAttachment(object sender, RoutedEventArgs e)
         {
             if (!(((FrameworkElement)sender).DataContext is AttachmentItem item)) return;
+            if (item.IsImage) OpenPicture(item.Id);
+            else _ = SaveFile(item.Name, () => Api.Download(item.Id));
+        }
+        async Task SaveFile(string name, Func<Task<byte[]>> content)
+        {
+            var kind = "*" + Path.GetExtension(name);
+            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = name, Filter = kind + "|" + kind + "|*.*|*.*", OverwritePrompt = true };
+            if (dialog.ShowDialog(this) == true && await Store(dialog.FileName, content)) Tell(I18n.T("已保存到 {path}", "path", dialog.FileName), "success");
+        }
+        // Over an open picture the line under the message form cannot be seen.
+        void Tell(string text, string tone) { if (Viewer is Controls.PictureViewer viewer) viewer.Say(text); else Feedback(MessageFeedback, text, tone, raw: true); }
+        async Task<bool> Store(string target, Func<Task<byte[]>> content)
+        {
             try
             {
-                string target;
-                if (item.IsImage)
-                {
-                    var folder = Path.Combine(Path.GetTempPath(), "AgentDesk", item.Id);
-                    Directory.CreateDirectory(folder);
-                    target = Path.Combine(folder, item.Name);
-                }
-                else
-                {
-                    var dialog = new Microsoft.Win32.SaveFileDialog { FileName = item.Name, Filter = "*" + Path.GetExtension(item.Name) + "|*" + Path.GetExtension(item.Name) + "|*.*|*.*", OverwritePrompt = true };
-                    if (dialog.ShowDialog(this) != true) return;
-                    target = dialog.FileName;
-                }
-                var content = await Api.Download(item.Id);
-                File.WriteAllBytes(target, content);
+                File.WriteAllBytes(target, await content());
                 MarkAsDownloaded(target);
-                // Only pictures open by themselves; anything else is for the user to judge.
-                if (item.IsImage) Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-                else Feedback(MessageFeedback, I18n.T("已保存到 {path}", "path", target), "success", raw: true);
+                return true;
             }
-            catch (ApiError error) { Feedback(MessageFeedback, error.Code == "FILE_EXPIRED" ? I18n.T("文件已过期") : CleanError(error), "error", raw: true); }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is System.ComponentModel.Win32Exception) { Feedback(MessageFeedback, error.Message, "error", raw: true); }
+            catch (ApiError error) { Tell(error.Code == "FILE_EXPIRED" ? I18n.T("文件已过期") : CleanError(error), "error"); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { Tell(error.Message, "error"); }
+            return false;
         }
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);

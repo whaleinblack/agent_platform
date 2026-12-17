@@ -326,6 +326,20 @@
       <div class="dialog-actions"><button type="button" class="secondary-button" data-action="close-cancel">保留会话</button><button id="confirm-cancel-button" type="submit" class="danger-button"><i data-lucide="square" aria-hidden="true"></i><span>确认终止</span></button></div>
     </form>
   </dialog>
+  <dialog id="picture-dialog" class="picture-dialog" aria-label="查看图片">
+    <div class="picture-bar">
+      <div translate="no"><strong id="picture-name"></strong><span id="picture-note"></span></div>
+      <span id="picture-count" aria-live="polite"></span>
+      <a id="picture-save" class="icon-button" download><i data-lucide="download" aria-hidden="true"></i></a>
+      <a id="picture-tab" class="icon-button" target="_blank" rel="noopener" title="在新标签页打开" aria-label="在新标签页打开"><i data-lucide="external-link" aria-hidden="true"></i></a>
+      <button type="button" class="icon-button" data-action="close-picture" title="关闭" aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+    <div id="picture-stage" class="picture-stage">
+      <img id="picture" alt="" draggable="false"><p id="picture-status" role="status"></p>
+      <button id="picture-previous" type="button" class="icon-button" data-action="picture-previous" title="上一张" aria-label="上一张"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+      <button id="picture-next" type="button" class="icon-button" data-action="picture-next" title="下一张" aria-label="下一张"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+    </div>
+  </dialog>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
   <noscript><p class="notice error-notice">需要启用 JavaScript 才能连接协调台。</p></noscript>
   <script id="i18n-catalog" type="application/json">
@@ -631,7 +645,7 @@
     "引用回复": ["引用して返信", "Reply with quote"], "取消引用": ["引用を外す", "Remove quote"], "查看原消息": ["元のメッセージを見る", "Show the original message"],
     "添加收件人": ["宛先を追加", "Add a recipient"], "去掉 {name}": ["{name} を外す", "Remove {name}"],
     "添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）": ["ファイルや画像を追加（1 件 10 MB まで。ドラッグや貼り付けも可）", "Add files or pictures (up to 10 MB each; you can also drop or paste them)"], "{name} 超过 10 MB，没有添加。": ["{name} は 10 MB を超えるため追加しませんでした。", "{name} is larger than 10 MB and was not added."], "{name} 是空文件，没有添加。": ["{name} は空のため追加しませんでした。", "{name} is empty and was not added."], "一条消息最多 10 个文件。": ["1 件のメッセージに添付できるのは 10 ファイルまでです。", "A message can have at most 10 files."],
-    "去掉文件 {name}": ["ファイル {name} を外す", "Remove the file {name}"], "上传失败，点击重试": ["アップロードに失敗しました。クリックで再試行", "Upload failed. Click to try again"], "有文件上传失败，请重试或去掉它。": ["アップロードに失敗したファイルがあります。再試行するか外してください。", "A file could not be uploaded. Try again or remove it."], "等待文件上传…": ["アップロードを待っています…", "Waiting for the upload…"], "下载 {name}": ["{name} をダウンロード", "Download {name}"], "文件已过期": ["ファイルの期限が切れました", "The file has expired"], "松开即可添加": ["ドロップして追加", "Drop to add"],
+    "去掉文件 {name}": ["ファイル {name} を外す", "Remove the file {name}"], "上传失败，点击重试": ["アップロードに失敗しました。クリックで再試行", "Upload failed. Click to try again"], "有文件上传失败，请重试或去掉它。": ["アップロードに失敗したファイルがあります。再試行するか外してください。", "A file could not be uploaded. Try again or remove it."], "等待文件上传…": ["アップロードを待っています…", "Waiting for the upload…"], "下载 {name}": ["{name} をダウンロード", "Download {name}"], "文件已过期": ["ファイルの期限が切れました", "The file has expired"], "查看图片": ["画像を表示", "View pictures"], "上一张": ["前の画像", "Previous picture"], "下一张": ["次の画像", "Next picture"], "在新标签页打开": ["新しいタブで開く", "Open in a new tab"], "松开即可添加": ["ドロップして追加", "Drop to add"],
     "我的电脑": ["マイコンピューター", "My computers"], "关闭我的电脑": ["マイコンピューターを閉じる", "Close my computers"],
     "已配对的电脑上，Agent 可按你的项目权限直接接入。": ["ペアリング済みのコンピューターでは、Agent があなたのプロジェクト権限で直接接続できます。", "Agents on paired computers join directly with your project permissions."],
     "配对新电脑": ["新しいコンピューターをペアリング", "Pair a new computer"],

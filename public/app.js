@@ -798,7 +798,97 @@
   function dropFile(key) { const items = pendingFiles(), item = items.find(entry => entry.key === key); if (item) { item.removed = true; uploads.set(state.selectedId, items.filter(entry => entry !== item)); } renderFiles(); $("message-text").focus(); }
   function filesMarkup(message) {
     const files = list(message.attachments);
-    return files.length ? `<div class="chat-files">${files.map(file => { const address = `api/files/${encodeURIComponent(file.id)}`, name = escape(file.name); return file.type.startsWith("image/") ? `<a class="chat-image" href="${address}" target="_blank" rel="noopener" title="${name}"><img src="${address}" alt="${name}" loading="lazy"></a>` : `<a class="chat-file" href="${address}?download" download title="${escape(t("下载 {name}", {name: file.name}))}">${icon("file")}<span>${name}</span><small>${sizeText(file.size)}</small></a>`; }).join("")}</div>` : "";
+    return files.length ? `<div class="chat-files">${files.map(file => { const address = `api/files/${encodeURIComponent(file.id)}`, name = escape(file.name); return file.type.startsWith("image/") ? `<a class="chat-image" data-picture="${escape(file.id)}" href="${address}" target="_blank" rel="noopener" title="${name}"><img src="${address}" alt="${name}" loading="lazy"></a>` : `<a class="chat-file" href="${address}?download" download title="${escape(t("下载 {name}", {name: file.name}))}">${icon("file")}<span>${name}</span><small>${sizeText(file.size)}</small></a>`; }).join("")}</div>` : "";
+  }
+  // ---------- pictures ----------
+  // A picture opens over the page; the arrows go through all pictures of the project in the order they were sent. The
+  // wheel zooms, dragging moves an enlarged picture, a double click changes between fitting and actual size.
+  const viewer = {project: "", id: "", items: [], x: 0, y: 0, scale: 1, held: null};
+  function pictures() {
+    const seen = new Set();
+    return newest(list(snapshot()?.messages)).reverse().flatMap(message => list(message.attachments).filter(file => file.type.startsWith("image/")).map(file => ({...file, message}))).filter(file => !seen.has(file.id) && seen.add(file.id));
+  }
+  function openPicture(id) {
+    viewer.project = state.selectedId;
+    viewer.items = pictures();
+    if (!viewer.items.some(file => file.id === id)) return false;
+    viewer.id = "";
+    $("picture-dialog").showModal();
+    showPicture(id);
+    return true;
+  }
+  function stepPicture(by) { const file = viewer.items[viewer.items.findIndex(item => item.id === viewer.id) + by]; if (file) showPicture(file.id); }
+  function showPicture(id) {
+    if (id === viewer.id) return;
+    viewer.id = id;
+    const address = `api/files/${encodeURIComponent(id)}`, image = $("picture");
+    setText("picture-status", "");
+    image.hidden = false;
+    image.src = address;
+    $("picture-save").href = `${address}?download`;
+    $("picture-tab").href = address;
+    placePicture(1, 0, 0);
+    describePicture();
+  }
+  function describePicture() {
+    const index = viewer.items.findIndex(item => item.id === viewer.id), file = viewer.items[index], title = t("下载 {name}", {name: file.name});
+    setText("picture-name", file.name, true);
+    setText("picture-note", `${senderOf(file.message).name} · ${date(file.message.createdAt)} · ${sizeText(file.size)}`, true);
+    setText("picture-count", `${index + 1} / ${viewer.items.length}`, true);
+    $("picture").alt = file.name;
+    $("picture-save").title = title;
+    $("picture-save").setAttribute("aria-label", title);
+    $("picture-previous").hidden = index === 0;
+    $("picture-next").hidden = index === viewer.items.length - 1;
+  }
+  // New messages arrive while it is open: the same picture stays, its place among the others may change.
+  function refreshPicture() {
+    if (!$("picture-dialog").open) return;
+    const items = viewer.project === state.selectedId ? pictures() : [];
+    if (!items.some(file => file.id === viewer.id)) { $("picture-dialog").close(); return; }
+    viewer.items = items;
+    describePicture();
+  }
+  // x and y move the centre of the picture; an enlarged one leaves no gap at either side.
+  function placePicture(scale, x, y) {
+    const image = $("picture"), stage = $("picture-stage"), keep = (value, size, room) => { const most = Math.max(0, (size * scale - room) / 2); return Math.max(-most, Math.min(most, value)); };
+    Object.assign(viewer, {scale, x: keep(x, image.offsetWidth, stage.clientWidth), y: keep(y, image.offsetHeight, stage.clientHeight)});
+    image.style.transform = scale === 1 ? "" : `translate(${viewer.x}px, ${viewer.y}px) scale(${scale})`;
+    image.classList.toggle("enlarged", scale > 1);
+  }
+  function zoomPicture(factor, event) {
+    const image = $("picture"), box = $("picture-stage").getBoundingClientRect(), actual = image.naturalWidth / devicePixelRatio / image.offsetWidth;
+    if (image.hidden || !Number.isFinite(actual)) return;
+    let scale = Math.max(1, Math.min(Math.max(8, actual * 2), viewer.scale * (factor || Math.max(2, actual))));
+    if (scale < 1.001) scale = 1;
+    const x = event.clientX - box.left - box.width / 2, y = event.clientY - box.top - box.height / 2, grown = scale / viewer.scale;
+    placePicture(scale, x - (x - viewer.x) * grown, y - (y - viewer.y) * grown);
+  }
+  function initializePictures() {
+    const stage = $("picture-stage"), image = $("picture");
+    $("message-list").addEventListener("click", event => {
+      const link = event.target.closest("[data-picture]");
+      if (link && !event.ctrlKey && !event.shiftKey && !event.metaKey && openPicture(link.dataset.picture)) event.preventDefault();
+    });
+    // On the document: an arrow that was clicked disappears at the last picture and leaves the focus nowhere.
+    document.addEventListener("keydown", event => {
+      const by = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+      if (by && $("picture-dialog").open && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); stepPicture(by); }
+    });
+    $("picture-dialog").addEventListener("close", () => { viewer.id = ""; viewer.held = null; image.removeAttribute("src"); });
+    image.addEventListener("load", () => {
+      placePicture(1, 0, 0);
+      const index = viewer.items.findIndex(item => item.id === viewer.id);
+      for (const near of [viewer.items[index + 1], viewer.items[index - 1]]) if (near) new Image().src = `api/files/${encodeURIComponent(near.id)}`;
+    });
+    image.addEventListener("error", () => { if (viewer.id) { image.hidden = true; setText("picture-status", "文件已过期"); } });
+    stage.addEventListener("click", event => { if (event.target === stage) $("picture-dialog").close(); });
+    stage.addEventListener("wheel", event => { event.preventDefault(); zoomPicture(Math.pow(1.2, -Math.sign(event.deltaY)), event); }, {passive: false});
+    image.addEventListener("dblclick", event => { if (viewer.scale > 1) placePicture(1, 0, 0); else zoomPicture(0, event); });
+    image.addEventListener("pointerdown", event => { if (viewer.scale > 1 && event.button === 0) { viewer.held = {x: event.clientX - viewer.x, y: event.clientY - viewer.y}; image.setPointerCapture(event.pointerId); } });
+    image.addEventListener("pointermove", event => { if (viewer.held) placePicture(viewer.scale, event.clientX - viewer.held.x, event.clientY - viewer.held.y); });
+    for (const name of ["pointerup", "pointercancel"]) image.addEventListener(name, () => { viewer.held = null; });
+    window.addEventListener("resize", () => placePicture(1, 0, 0));
   }
   const hasFiles = event => [...(event.dataTransfer?.types || [])].includes("Files");
   // ---------- chat ----------
@@ -890,6 +980,7 @@
     document.title = `${list(state.mentions).length ? `(${list(state.mentions).length}) ` : ""}${t("Agent 协调台")}`;
     setText("message-empty", !data ? "正在加载消息…" : query || filter !== "all" ? "没有匹配的消息" : "暂无消息");
     renderRecipient();
+    refreshPicture();
   }
   function renderRecipient() {
     const who = identity($("message-recipient").value || "*");
@@ -2302,6 +2393,9 @@
       case "pick-emoji": pickEmoji(button.dataset.emoji); break;
       case "react": void react(button.dataset.messageId, button.dataset.emoji); break;
       case "more-messages": { const log = $("message-list"), height = log.scrollHeight; chat.limit += 80; renderMessages(); log.scrollTop += log.scrollHeight - height; break; }
+      case "close-picture": $("picture-dialog").close(); break;
+      case "picture-previous": stepPicture(-1); break;
+      case "picture-next": stepPicture(1); break;
       case "refuse-request": void answerProjectRequest(false); break;
       case "close-devices": closeDialog("devices-dialog", devices.pending); break;
       case "close-members": closeDialog("members-dialog", members.pending); break;
@@ -2350,6 +2444,7 @@
   });
   $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else { renderRecipient(); saveMessageDraft(); updateMentions(); } });
   $("message-text").addEventListener("click", updateMentions);
+  initializePictures();
   $("attach-input").addEventListener("change", () => { addFiles([...$("attach-input").files]); $("attach-input").value = ""; });
   $("message-text").addEventListener("paste", event => { const files = [...(event.clipboardData?.files || [])]; if (online && files.length) { event.preventDefault(); addFiles(files); } });
   // Files may be dropped on the chat or the message form; elsewhere they must not replace the page.

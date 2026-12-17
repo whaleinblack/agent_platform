@@ -25,6 +25,7 @@ namespace AgentDesk
         // light: a click beside the card closes it. Only for pages that save every change at once, never for a form or a question.
         public void ShowDialog(FrameworkElement card, Func<bool> canClose = null, FrameworkElement focus = null, bool light = false)
         {
+            ClosePicture();
             DialogHost.Content = card;
             DialogLayer.Visibility = Visibility.Visible;
             Shell.Effect = new BlurEffect { Radius = 3 };
@@ -47,6 +48,7 @@ namespace AgentDesk
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
+            if (PictureKey(e)) return;
             if (e.Key == Key.Escape && DialogLayer.Visibility == Visibility.Visible) { CloseDialog(); e.Handled = true; return; }
             base.OnPreviewKeyDown(e);
         }
