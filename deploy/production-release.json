@@ -1,14 +1,14 @@
 {
-  "release": "20261217T180703JST",
-  "previousRelease": "20261216T142525JST",
+  "release": "20261217T195209JST",
+  "previousRelease": "20261217T180703JST",
   "url": "https://chufa.wang/agents/",
-  "buildId": "70ce2e531e973d93b9fdd40d",
-  "archiveSha256": "fd4dd76aefa77ffd7ca0d1d58c00979906579d87ef298f24ad616c5346598061",
-  "releaseFileCount": 158,
-  "unitAndApiTests": 166,
+  "buildId": "9ecbd16bb6c737114d0aff72",
+  "archiveSha256": "56b6f48b847308968b7b6dabb8595b07aeebf0dfb5ccb2f52206bb33371e7afe",
+  "releaseFileCount": 160,
+  "unitAndApiTests": 167,
   "browserSuites": 18,
-  "sourceHead": "ec098c2",
-  "sourceState": "built from sourceHead (0.6.4); the live site keeps the previous status glow lines",
+  "sourceHead": "5f7ab76",
+  "sourceState": "built from sourceHead (0.6.5); the live site keeps the previous status glow lines",
   "capabilities": [
     "deviceSync",
     "projectRequests",
@@ -31,8 +31,12 @@
   "pendingLocalVisual": "wider brighter status glow; current production CSS retained",
   "centralIdentitySource": "332b7177c92235ea1d197a9026964c4e3b323d9f",
   "client": {
-    "version": "0.6.4",
-    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.6.4-Portable.zip",
-    "sha256": "383a2dc717b37b9fe575d7b0a6a911a82dfe8908043625fc8f7dcdcc7b3d40bf"
+    "version": "0.6.5",
+    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.6.5-Portable.zip",
+    "sha256": "9dd38e6776512a97a3391cc70b023edab2077af137d1f400f31d066122a0b002"
+  },
+  "speech": {
+    "url": "https://chufa.wang/agents/downloads/AgentDesk-Speech-1.zip",
+    "sha256": "96e6e9a73ce77438d308cbb90f557dcd1c172d75e341a434f08c336444a5a0a6"
   }
 }
