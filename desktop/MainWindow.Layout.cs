@@ -83,11 +83,15 @@ namespace AgentDesk
             PaneColumn.Width = new GridLength(chatting ? 0 : Stored("pane", 300));
             MessageText.MinHeight = MessageText.MaxHeight = chatting ? Stored("compose", 64) : 110;
             var font = Stored("font", DefaultFont);
-            Resources["Chat.Font"] = font;
-            Resources["Chat.Line"] = Math.Round(font * 1.6);
-            Resources["Chat.Name"] = font - 1;
-            Resources["Chat.Small"] = font - 2;
-            Resources["Chat.Quote"] = Math.Round((font - 2) * 2.8);
+            // Every write to the window's resources makes WPF look up the styles of the whole window again.
+            if (!(Resources["Chat.Font"] is double size) || size != font)
+            {
+                Resources["Chat.Font"] = font;
+                Resources["Chat.Line"] = Math.Round(font * 1.6);
+                Resources["Chat.Name"] = font - 1;
+                Resources["Chat.Small"] = font - 2;
+                Resources["Chat.Quote"] = Math.Round((font - 2) * 2.8);
+            }
             if (chatting) MessageText.SetResourceReference(FontSizeProperty, "Chat.Font"); else MessageText.ClearValue(FontSizeProperty);
             FontReset.Content = font.ToString(Core.I18n.Culture);
             // Both keep their natural size and are cut off from below, so that their height can still be measured.

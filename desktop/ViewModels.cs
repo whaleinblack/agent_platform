@@ -153,12 +153,14 @@ namespace AgentDesk
 
     public sealed class NoteItem : Observable
     {
-        public string Title { get; set; }
-        public string Author { get; set; }
-        public string Time { get; set; }
-        public string Text { get; set; }
-        public IList<string> Tags { get; set; }
+        string title, author, time, text; ValueList<string> tags;
+        public string Title { get => title; set => Set(ref title, value); }
+        public string Author { get => author; set => Set(ref author, value); }
+        public string Time { get => time; set => Set(ref time, value); }
+        public string Text { get => text; set => Set(ref text, value); }
+        public ValueList<string> Tags { get => tags; set => Set(ref tags, value); }
         public bool HasTags => Tags?.Count > 0;
+        public void CopyFrom(NoteItem o) { Title = o.Title; Author = o.Author; Time = o.Time; Text = o.Text; Tags = o.Tags; }
     }
 
     public sealed class NoteWeek : Observable

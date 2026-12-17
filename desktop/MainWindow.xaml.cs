@@ -393,6 +393,8 @@ namespace AgentDesk
             var query = NoteSearch.Text;
             var visible = notes.Where(n => Matches(query, J.Str(n, "title"), J.Str(n, "text"), string.Join("\n", J.Strs(n, "tags")), J.Str(n, "authorAgentId"))).ToList();
             NotesCount.Text = notes.Count.ToString(CultureInfo.InvariantCulture);
+            // Lists of tabs that are not shown wait until their tab is opened (ApplyTab).
+            if (tab != "board") return;
             var groups = new List<NoteWeek>();
             var search = query.Trim().ToLowerInvariant();
             foreach (var note in visible)
@@ -410,7 +412,7 @@ namespace AgentDesk
                 var week = groups.FirstOrDefault(g => g.Key == id) ?? new NoteWeek { Key = id, Id = selectedId + ":" + id, Label = label };
                 if (!groups.Contains(week)) groups.Add(week);
                 var time = J.Time(note, "createdAt") is DateTime at ? TimeZoneInfo.ConvertTimeFromUtc(at, Tokyo).ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture) : I18n.T("未知时间");
-                week.Notes.Add(new NoteItem { Id = J.Str(note, "id"), Title = J.Str(note, "title"), Author = Person(J.Str(note, "authorAgentId")).Name, Time = time, Text = J.Str(note, "text"), Tags = J.Strs(note, "tags").ToList() });
+                week.Notes.Add(new NoteItem { Id = J.Str(note, "id"), Title = J.Str(note, "title"), Author = Person(J.Str(note, "authorAgentId")).Name, Time = time, Text = J.Str(note, "text"), Tags = new ValueList<string>(J.Strs(note, "tags")) });
             }
             groups = groups.OrderBy(g => g.Key == "undated").ThenByDescending(g => g.Key, StringComparer.Ordinal).ToList();
             foreach (var week in groups)
@@ -424,8 +426,7 @@ namespace AgentDesk
                 current.Label = incoming.Label;
                 current.Count = incoming.Count;
                 current.Open = incoming.Open;
-                current.Notes.Clear();
-                foreach (var note in incoming.Notes) current.Notes.Add(note);
+                Collections.Reconcile(current.Notes, incoming.Notes, (note, fresh) => note.CopyFrom(fresh));
             });
             NoteEmpty.Visibility = visible.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             NoteEmpty.Text = I18n.T(data == null ? "正在加载公告…" : query.Trim() != "" ? "没有匹配的公告" : "暂无公告");
@@ -441,6 +442,7 @@ namespace AgentDesk
         static string Pretty(object value) => PrettyJson.Format(Json.Write(Redact(value)));
         void RenderEvents()
         {
+            if (tab != "events") return;
             var data = Snapshot();
             var query = EventSearch.Text;
             string Name(Dictionary<string, object> e) => J.Str(e, "type") == "agent.left"
@@ -521,6 +523,8 @@ namespace AgentDesk
                 }
             }
             PlaceComposer();
+            if (tab == "board") RenderNotes();
+            if (tab == "events") RenderEvents();
             RenderPanels();
         }
         // .workspace-header { flex-wrap: wrap }: keep at least ~320px for the title, otherwise move the actions below it.

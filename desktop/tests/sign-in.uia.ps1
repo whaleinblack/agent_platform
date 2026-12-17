@@ -28,7 +28,7 @@ function Check([bool]$condition, [string]$name) { if ($condition) { Pass $name }
 function Start-App {
   $env:AGENTDESK_DATA = Join-Path $work 'data'
   $script:app = Start-Process $exe -ArgumentList '--base', $script:base, '--lang', 'en', '--theme', 'dark' -PassThru
-  $script:root = Wait-Until { $script:app.Refresh(); if ($script:app.MainWindowHandle -ne 0) { [Windows.Automation.AutomationElement]::FromHandle($script:app.MainWindowHandle) } } 'main window'
+  $script:root = Wait-Until { [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, (New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $script:app.Id), (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), 'Window'))) } 'main window'
 }
 function Stop-App { if ($script:app -and -not $script:app.HasExited) { Stop-Process -Id $script:app.Id -Force; $script:app.WaitForExit() } }
 function Find([string]$id) {

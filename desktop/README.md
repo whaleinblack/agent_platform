@@ -26,6 +26,15 @@ Requires Visual Studio Build Tools (MSBuild) and Node.js. No targeting pack is n
 powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bin\Package\AgentDesk.exe
 ```
 
+## Window tests
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board bridge sign-in
+```
+
+`run.ps1` runs them on a separate, hidden Windows desktop, so they never take the mouse, the keyboard or the focus of
+whoever is using the computer. Do not start the `*.uia.ps1` files directly while someone works here.
+
 ## Develop against a local server
 
 `scripts/desktop-dev-server.mjs` runs the real server in online mode with:

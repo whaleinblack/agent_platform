@@ -23,7 +23,8 @@ function Wait-Until([scriptblock]$check, [string]$what, [int]$seconds = 20) {
   throw "Timed out waiting for: $what"
 }
 function Check([bool]$condition, [string]$name) { if ($condition) { Write-Output "ok   $name" } else { $script:failed++; Write-Output "FAIL $name" } }
-function Window { $automation::FromHandle($script:app.MainWindowHandle) }
+# Not Process.MainWindowHandle: on a desktop of its own (run.ps1) that can be the input indicator of Windows.
+function Window { $automation::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, (New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition $automation::ProcessIdProperty, $script:app.Id), (New-Object Windows.Automation.PropertyCondition $automation::ClassNameProperty, 'Window'))) }
 function Find([string]$id) { (Window).FindFirst($all, (New-Object Windows.Automation.PropertyCondition $automation::AutomationIdProperty, $id)) }
 function Box([string]$id) { (Find $id).Current.BoundingRectangle }
 function Press([string]$id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 300 }
@@ -31,7 +32,7 @@ function Stored { (Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json)
 function Open-App([string]$layout, [string]$tab) {
   [IO.File]::WriteAllText($settings, "{`"localService`":false,`"layout`":$layout}")
   $script:app = Start-Process $exe -ArgumentList '--base', "$($dev.origin)/agents", '--dev-cookie', $dev.cookie, '--lang', 'zh', '--theme', 'dark' -PassThru
-  Wait-Until { $script:app.Refresh(); $script:app.MainWindowHandle -ne 0 -and (Find 'SendButton') -and (Find 'SendButton').Current.BoundingRectangle.Width -gt 0 } 'window' | Out-Null
+  Wait-Until { (Window) -and (Find 'SendButton') -and (Find 'SendButton').Current.BoundingRectangle.Width -gt 0 } 'window' | Out-Null
   if ($tab -eq 'messages') {
     $button = Wait-Until { (Window).FindAll($all, (New-Object Windows.Automation.PropertyCondition $automation::ControlTypeProperty, ([Windows.Automation.ControlType]::RadioButton)))[4] } 'tabs'
     $button.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Wait-Until { Find 'FontLarger' } 'chat' | Out-Null
@@ -60,7 +61,7 @@ try {
   Check ((Stored).font -eq 15 -and (Find 'FontReset').Current.Name) 'larger text'
   Press 'FontReset'; Check ($null -eq (Stored).font) 'the default text size again'
   if ($Mouse) {
-    [void][Native.Input]::SetWindowPos($script:app.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x13); Start-Sleep -Milliseconds 300
+    [void][Native.Input]::SetWindowPos([IntPtr](Window).Current.NativeWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x13); Start-Sleep -Milliseconds 300
     Drag 'ChatHandle' 0 -60; Check ((Near ((Stored).above) 60) -or (Stored).above -gt 46) "the chat is pulled up by the mouse ($((Stored).above))"
     Check ((Box 'MessageSearch').Top -lt $tabs.Top - 40 * $script:scale -and (Near (Box 'SendButton').Bottom $send.Bottom)) 'it grows upwards and still ends at the window edge'
     Drag 'ComposeHandle' 0 -80; Check (Near (Box 'MessageText').Height ($field.Height + 80 * $script:scale)) 'the message field is taller'

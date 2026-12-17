@@ -53,7 +53,7 @@ try {
   New-Item -ItemType Directory -Force (Join-Path $data 'home\.codex') | Out-Null
   [IO.File]::WriteAllText((Join-Path $data 'home\.codex\config.toml'), "model = `"keep`"`n")
   $app = Start-Process $exe -ArgumentList '--base', $dev.base, '--dev-cookie', $dev.cookie, '--lang', 'en', '--theme', 'dark', '--bridge-port', $bridgePort -PassThru
-  $script:root = Wait-Until { $app.Refresh(); if ($app.MainWindowHandle -ne 0) { [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle) } } 'main window'
+  $script:root = Wait-Until { [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, (New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Id), (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), 'Window'))) } 'main window'
 
   Wait-Until { (Find 'BridgeText').Current.Name -eq 'This computer is not paired' } 'unpaired state' | Out-Null
   Check $true 'the app starts the service and reports that this computer is not paired'

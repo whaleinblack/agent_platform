@@ -104,7 +104,8 @@ namespace AgentDesk.Core
             {
                 var text = await response.Content.ReadAsStringAsync().ConfigureAwait(true);
                 object data;
-                try { data = Json.Parse(text); } catch { data = null; }
+                // A large project takes a moment to read; the window stays usable meanwhile.
+                try { data = await Task.Run(() => Json.Parse(text)); } catch { data = null; }
                 return ((int)response.StatusCode, data);
             }
         }

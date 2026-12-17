@@ -9,7 +9,8 @@ namespace AgentDesk.Core
     // JSON via the framework's serializer: objects become Dictionary<string, object>, arrays object[].
     public static class Json
     {
-        static readonly JavaScriptSerializer Serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 256 };
+        // One per call: answers are parsed outside the window's thread.
+        static JavaScriptSerializer Serializer => new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 256 };
         public static object Parse(string text) => string.IsNullOrWhiteSpace(text) ? null : Serializer.DeserializeObject(text);
         public static string Write(object value) => Serializer.Serialize(value);
     }
