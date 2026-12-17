@@ -157,6 +157,7 @@ namespace AgentDesk
                 projects = J.Objs(list, "projects").ToList();
                 projectRequests = J.Objs(list, "projectRequests").ToList();
                 TakeMentions(list);
+                TakeRelease(list);
                 projectsLoaded = true;
                 if (selectedId == "" || !projects.Any(p => J.Str(p, "id") == selectedId)) SelectProject(projects.Count > 0 ? J.Str(projects[0], "id") : "", false);
                 Render();

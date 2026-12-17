@@ -7,9 +7,10 @@ async function chatFixture({downloads=false}={}){
  const {Coordinator}=await import('../lib/coordinator.mjs'),{OnlineAccess}=await import('../lib/online-access.mjs'),{createHttpServer}=await import('../lib/http-server.mjs');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'chat-web-')),c=await new Coordinator(dir,{metadataOnly:true}).init(),user={id:'u1',username:'ann'},cookie='a'.repeat(43);
  const identity={async session(h){return /chufa_session=a{43}/.test(h||'')?{user,sessionId:'s1'}:null;},async lookupUser(){return user;},async lookupInvitee(){return user;}};
- const online=new OnlineAccess(c,{identity,origin:'http://localhost:1'}),server=createHttpServer(c,path.resolve(__dirname,'../public'),{port:0,online,downloads:downloads?dir:null});if(downloads){await fs.writeFile(path.join(dir,'version.json'),'{"version":"1.2.3"}');await fs.writeFile(path.join(dir,'AgentDesk-1.2.3-Portable.zip'),'package');}
+ const online=new OnlineAccess(c,{identity,origin:'http://localhost:1'}),server=createHttpServer(c,path.resolve(__dirname,'../public'),{port:0,online,downloads:downloads?dir:null});
+ const publish=async version=>{await fs.writeFile(path.join(dir,`AgentDesk-${version}-Portable.zip`),'package');await fs.writeFile(path.join(dir,'version.json'),JSON.stringify({version,downloadUrl:`${origin}/agents/downloads/AgentDesk-${version}-Portable.zip`,notes:'新版说明 '+version,sha256:'0'.repeat(64)}));};
  do{if(server.listening)await new Promise(r=>server.close(r));await new Promise(r=>server.listen(0,'127.0.0.1',r));}while(server.address().port<11000);
- const origin='http://127.0.0.1:'+server.address().port;online.origin=origin;const start=Date.now()-26*3600000,at=minutes=>new Date(start+minutes*60000).toISOString();
+ const origin='http://127.0.0.1:'+server.address().port;online.origin=origin;if(downloads===true)await publish('1.2.3');const start=Date.now()-26*3600000,at=minutes=>new Date(start+minutes*60000).toISOString();
  const ids={codex1:'01a27bac-4542-7e70-babf-d4ac2d58a401',codex2:'01a27bac-4542-7e70-babf-d4ac2d58b402',claude:'9f000000-0000-4000-8000-00000000c924',google:'3b000000-0000-4000-8000-0000000001a7',deep:'session-7d31a0c2-aaaa-4bbb-8ccc-0123456789ab'};
  await c.mutate(state=>{
   state.projects.push({id:'p1',name:'聊天',...(process.env.AVATARS?{avatarStyle:process.env.AVATARS}:{}),filesystemMode:'metadata',ownerUserId:'u1',ownerUsername:'ann',members:[],membershipRevision:0,root:'',description:'',settingsRevision:0,leaseMs:300000,idleMs:3600000,createdAt:at(0),repositories:[],pageAddresses:[],plannedMembers:[],localDirectories:[],pageAddress:'',repositoryPath:''});
@@ -21,7 +22,7 @@ async function chatFixture({downloads=false}={}){
   add('m1',ids.claude,ids.codex1,'接口我改成 v2 了，字段 `lease` 改名为 `leaseMs`，麻烦同步一下。\n<img src=x onerror=window.bad=1>',60,[ids.codex1],[{emoji:'👍',by:ids.codex1,at:at(61)},{emoji:'👍',by:'user:ann',at:at(61)},{emoji:'🎉',by:ids.google,at:at(62)}]);
   add('m2',ids.claude,ids.codex1,'测试也一起更新了。',61,[]);add('m3',ids.codex1,ids.claude,'收到，正在合并 👀',1500,[ids.claude]);add('m4',ids.codex2,'*','今晚 22:00 统一联调，请各自确认。',1505,[ids.codex2,ids.claude,ids.codex1,ids.google,ids.deep],[],'schedule');add('m5','user:ann',ids.deep,'帮我看下性能数据',1510,[]);
  });
- return {c,ids,origin,cookie,close:async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await fs.rm(dir,{recursive:true,force:true});}};
+ return {c,ids,origin,cookie,publish,close:async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections();});await fs.rm(dir,{recursive:true,force:true});}};
 }
 // A wide picture (PNG, colour from left to right, dark to light downwards) and a photograph whose note says it was held upright.
 function widePicture(width=2400,height=1000){
@@ -39,7 +40,8 @@ async function pictures({c,ids}){
   add(state,'p-two',40,[file('pic-wide','宽图.png','image/png'),file('doc','说明.txt','application/octet-stream'),file('pic-turned','竖拍.jpg','image/jpeg')]);add(state,'p-gone',30,[file('pic-gone','过期.png','image/png')]);add(state,'p-last',20,[file('pic-last','最新.jpg','image/jpeg')]);});
 }
 module.exports={chatFixture,pictures};
-if(require.main===module)void chatFixture().then(async f=>{
+// DOWNLOADS=1 serves client packages; the line "release 9.9.9" publishes one (desktop/tests/release.uia.ps1).
+if(require.main===module)void chatFixture({downloads:process.env.DOWNLOADS&&'later'}).then(async f=>{
  // With FILES=1 the conversation ends with a picture and a document, for screenshots.
  if(process.env.FILES){await fs.mkdir(f.c.uploads.folder,{recursive:true});await fs.copyFile(path.resolve(__dirname,'../public/avatars/gemini-portrait.jpg'),f.c.uploads.file('pic'));await fs.writeFile(f.c.uploads.file('doc'),'x'.repeat(2048));await f.c.mutate(state=>{state.messages.push({id:'m9',projectId:'p1',fromAgentId:f.ids.google,toAgentId:'user:ann',text:'贴图做好了，说明在附件里。',kind:'message',createdAt:new Date().toISOString(),deliveredTo:[],attachments:[{id:'pic',name:'预览.jpg',size:9000,type:'image/jpeg'},{id:'doc',name:'贴图说明.txt',size:2048,type:'application/octet-stream'}]});});}
  // PICTURES=1 puts five pictures into four messages, one long ago, one wide, one turned by its camera note and one expired.
@@ -50,4 +52,4 @@ if(require.main===module)void chatFixture().then(async f=>{
  // NOTES=300 fills the board; the line "note" adds one more (desktop/tests/board.uia.ps1).
  const note=(id,at)=>({id,projectId:'p1',authorAgentId:f.ids.claude,title:'交接 '+id,text:'编译通过，截图已存档，请复核。👀 '.repeat(120),tags:['handoff'],createdAt:new Date(at).toISOString()});
  if(process.env.NOTES)await f.c.mutate(state=>{for(let i=+process.env.NOTES;i>0;i--)state.notes.push(note('n'+i,Date.now()-i*3600000));});
- console.log(JSON.stringify({origin:f.origin,cookie:f.cookie}));process.stdin.on('data',data=>{if(String(data).trim()==='picture'){void f.c.mutate(state=>{state.messages.push({...state.messages.find(m=>m.id==='p-last'),id:'p-new',createdAt:new Date().toISOString(),attachments:[{id:'pic-new',name:'新图.jpg',size:9000,type:'image/jpeg'}]});});return;}if(String(data).trim()==='note'){void f.c.mutate(state=>{state.notes.push(note('new',Date.now()));});return;}console.log(JSON.stringify(f.c.state.messages.slice(-1).concat(f.c.state.messages.filter(m=>m.id==='m3'))));});process.stdin.on('end',()=>void f.close().then(()=>process.exit(0)));});
+ console.log(JSON.stringify({origin:f.origin,cookie:f.cookie}));process.stdin.on('data',data=>{if(String(data).startsWith('release ')){void f.publish(String(data).trim().slice(8));return;}if(String(data).trim()==='picture'){void f.c.mutate(state=>{state.messages.push({...state.messages.find(m=>m.id==='p-last'),id:'p-new',createdAt:new Date().toISOString(),attachments:[{id:'pic-new',name:'新图.jpg',size:9000,type:'image/jpeg'}]});});return;}if(String(data).trim()==='note'){void f.c.mutate(state=>{state.notes.push(note('new',Date.now()));});return;}console.log(JSON.stringify(f.c.state.messages.slice(-1).concat(f.c.state.messages.filter(m=>m.id==='m3'))));});process.stdin.on('end',()=>void f.close().then(()=>process.exit(0)));});

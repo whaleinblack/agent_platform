@@ -54,10 +54,25 @@ namespace AgentDesk
         }
         void RenderUpdate()
         {
-            UpdateBadge.Visibility = availableUpdate != null ? Visibility.Visible : Visibility.Collapsed;
-            if (availableUpdate == null) return;
-            UpdateBadgeText.Text = I18n.T("发现新版 v{version}", "version", availableUpdate.Version);
-            UpdateBadge.ToolTip = readyUpdate != null && App.Settings.AutoUpdate ? I18n.T("已下载，等这台电脑上的 Agent 空闲后自动更新。") : null;
+            UpdateDot.Visibility = availableUpdate != null ? Visibility.Visible : Visibility.Collapsed;
+            var label = I18n.T("设置");
+            if (availableUpdate != null) label += " · " + I18n.T("发现新版 v{version}", "version", availableUpdate.Version) + (readyUpdate != null && App.Settings.AutoUpdate ? "\n" + I18n.T("已下载，等这台电脑上的 Agent 空闲后自动更新。") : "");
+            AppSettingsButton.ToolTip = label;
+            System.Windows.Automation.AutomationProperties.SetName(AppSettingsButton, label);
+        }
+
+        // The server names the published version with every synchronisation. It is only a hint: what is offered and installed
+        // comes from the official manifest, which is asked again after a while if it did not know the version yet.
+        string noticedVersion = "";
+        DateTime noticeAgain;
+        void TakeRelease(System.Collections.Generic.Dictionary<string, object> list)
+        {
+            var version = J.Str(J.Obj(list, "client"), "version");
+            if (!Version.TryParse(version, out var published) || published <= Version.Parse(BuildInfo.Version) || availableUpdate?.Version == version) return;
+            if (noticedVersion == version && DateTime.UtcNow < noticeAgain) return;
+            noticedVersion = version;
+            noticeAgain = DateTime.UtcNow.AddMinutes(5);
+            _ = CheckForUpdates(false);
         }
 
         [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }

@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File desktop\Build.ps1      # → desktop\bi
 ## Window tests
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs pictures roadmap bridge sign-in
+powershell -ExecutionPolicy Bypass -File desktop\tests\run.ps1 chat layout board drag dialogs pictures roadmap release bridge sign-in
 ```
 
 `run.ps1` runs them on a separate, hidden Windows desktop, so they never take the mouse, the keyboard or the focus of
@@ -106,7 +106,9 @@ once they are there. `LET_AI_README.md` in the package tells an AI assistant how
 
 `AgentDesk.Updater.exe` then swaps the program files after the app exits, rolling back on failure.
 
-Updates install themselves unless the user turns that off: the app checks at start and every six hours, downloads in the
+Updates install themselves unless the user turns that off: the server names the
+published version with every synchronisation (an orange dot on the settings button; a client that was off learns of it when
+it is back), and the app also checks at start and every six hours. It downloads in the
 background, and replaces itself after a minute in which no agent of this computer worked and the user was not busy in the
 app (`MainWindow.Updates.cs`). A version is tried once this way. Development builds are never replaced.
 `tests\auto-update.ps1` checks all of it with a build that calls itself 0.0.1.

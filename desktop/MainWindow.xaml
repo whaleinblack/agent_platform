@@ -201,9 +201,6 @@
             </ItemsControl>
           </ScrollViewer>
           <TextBlock x:Name="ProjectEmpty" Grid.Row="4" Style="{StaticResource Muted}" Margin="8,10"/>
-          <Button x:Name="UpdateBadge" Grid.Row="4" Style="{StaticResource SecondaryButton}" Margin="0,0,0,10" Padding="10,6" MinHeight="30" Visibility="Collapsed" Click="OnOpenAppSettings" HorizontalAlignment="Stretch">
-            <StackPanel Orientation="Horizontal"><c:Icon Kind="download" Size="14" Foreground="{DynamicResource B.Mint}"/><TextBlock x:Name="UpdateBadgeText" Margin="7,0,0,0" FontSize="11"/></StackPanel>
-          </Button>
           <Border Grid.Row="5" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0" Margin="-14,0" Padding="18,13">
             <StackPanel>
             <Button x:Name="BridgeButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,8" ToolTip="{l:T '本地服务'}" Click="OnOpenBridge">
@@ -212,7 +209,8 @@
             <DockPanel>
               <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="{l:T '刷新数据'}" Click="OnRefresh"><c:Icon x:Name="RefreshIcon" Kind="refresh-cw" RenderTransformOrigin=".5,.5"><c:Icon.RenderTransform><RotateTransform/></c:Icon.RenderTransform></c:Icon></Button>
               <Button x:Name="AppSettingsButton" Style="{StaticResource IconButton}" Width="Auto" Margin="-8,0,10,0" ToolTip="{l:T '设置'}" AutomationProperties.Name="{l:T '设置'}" Click="OnOpenAppSettings">
-                <StackPanel Orientation="Horizontal" Margin="7,0"><c:Icon Kind="settings" Size="16"/><TextBlock Text="{l:T '设置'}" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="7,0"><c:Icon Kind="settings" Size="16"/><TextBlock Text="{l:T '设置'}" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                  <Ellipse x:Name="UpdateDot" Width="8" Height="8" Margin="6,0,0,0" VerticalAlignment="Center" Fill="{DynamicResource B.Orange}" Visibility="Collapsed"><Ellipse.Effect><DropShadowEffect Color="{DynamicResource C.Orange}" BlurRadius="10" ShadowDepth="0" Opacity="1"/></Ellipse.Effect></Ellipse></StackPanel>
               </Button>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <c:StatusDot x:Name="ConnectionDot"/>
