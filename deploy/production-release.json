@@ -31,8 +31,8 @@
   "pendingLocalVisual": "wider brighter status glow; current production CSS retained",
   "centralIdentitySource": "332b7177c92235ea1d197a9026964c4e3b323d9f",
   "client": {
-    "version": "0.6.1",
-    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.6.1-Portable.zip",
-    "sha256": "fa2aadf204d56c2a86521d131b12cf57438f657d2eb982c7f278699f040bf159"
+    "version": "0.6.2",
+    "url": "https://chufa.wang/agents/downloads/AgentDesk-0.6.2-Portable.zip",
+    "sha256": "7ff3fa734eaf47309f9cfdf7384d2f195d6a3a24c87037f36eae30040e2d7ca1"
   }
 }
