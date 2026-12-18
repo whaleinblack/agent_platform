@@ -513,5 +513,8 @@
   "语音输入模型": ["音声入力モデル", "Dictation model"],
   "已删除，下次使用语音输入时会重新下载。": ["削除しました。次に音声入力を使うときに再度ダウンロードします。", "Deleted. The next dictation downloads it again."],
   "子 Agent：任务结束后无法唤起，消息留在它的收件箱": ["サブ Agent：作業終了後は起動できません。メッセージは受信箱に残ります", "Sub-agent: it cannot be woken once its work is over. Messages stay in its inbox"],
-  "删除模型": ["モデルを削除", "Delete model"]
+  "删除模型": ["モデルを削除", "Delete model"],
+  "未唤起：今天的唤醒次数已用完。可在“本地服务”里把项目设为不限次数": ["未起動：本日の起動回数を使い切りました。「ローカルサービス」でプロジェクトを無制限にできます", "Not woken: today's wakes are used up. A project can be freed from the limit under Local service"],
+  "不限唤醒次数的项目": ["起動回数を制限しないプロジェクト", "Projects without a wake limit"],
+  "默认每个 Agent 每天最多被唤起 {agent} 次，这台电脑每天合计 {computer} 次，用完后消息仍会送达，只是不再唤起对话。打开后，这个项目的消息不受这些限制，也不占用其他项目的次数，会更快消耗各客户端的额度。": ["既定では Agent ごとに 1 日 {agent} 回、このパソコン全体で 1 日 {computer} 回まで起動します。使い切るとメッセージは届きますが、会話は起動されません。オンにすると、このプロジェクトのメッセージは制限を受けず、他のプロジェクトの回数も使いません。各クライアントの利用枠を早く消費します。", "By default an agent is woken at most {agent} times a day and this computer {computer} times a day in total. After that messages still arrive but no longer start a conversation. When on, messages of this project are not limited and do not use up the wakes of other projects. Quotas of the clients are used faster."]
 }

@@ -193,6 +193,7 @@ namespace AgentDesk
             "unknown conversation" => I18n.T("暂时无法唤起：还没识别出它的对话，它下次调用工具后即可"),
             "client cannot be woken" => I18n.T("这个客户端不支持唤起"),
             "sub-agent" => I18n.T("子 Agent：任务结束后无法唤起，消息留在它的收件箱"),
+            "limit" => I18n.T("未唤起：今天的唤醒次数已用完。可在“本地服务”里把项目设为不限次数"),
             "other account" => I18n.T("未唤起：发送者属于其他账户"),
             var other => I18n.T("唤起失败：{error}", "error", other)
         };
@@ -306,6 +307,44 @@ namespace AgentDesk
             autoWake.Click += (s, e) => { wakeMembers.IsEnabled = wakeAll.IsEnabled = autoWake.IsChecked == true; _ = SaveWake(); };
             wakeAll.Click += (s, e) => _ = SaveWake();
             wakeMembers.Click += (s, e) => _ = SaveWake();
+            // Projects whose messages wake agents without the daily limits. Rebuilt when the projects or the choice change.
+            var free = new StackPanel { Margin = new Thickness(20, 0, 0, 14), Visibility = Visibility.Collapsed };
+            var freeKey = "";
+            void FillFree(Dictionary<string, object> status)
+            {
+                if (status == null || J.Get(status, "freeProjects") == null || projects.Count == 0) { free.Visibility = Visibility.Collapsed; freeKey = ""; return; }
+                var chosen = J.Strs(status, "freeProjects").ToList();
+                var key = string.Join("\n", projects.Select(p => J.Str(p, "id") + "\t" + J.Str(p, "name"))) + "\n\n" + string.Join("\n", chosen);
+                if (key == freeKey) return;
+                freeKey = key;
+                free.Children.Clear();
+                var limits = J.Obj(status, "wakeLimits");
+                var tip = I18n.T("默认每个 Agent 每天最多被唤起 {agent} 次，这台电脑每天合计 {computer} 次，用完后消息仍会送达，只是不再唤起对话。打开后，这个项目的消息不受这些限制，也不占用其他项目的次数，会更快消耗各客户端的额度。", "agent", J.Str(limits, "agent"), "computer", J.Str(limits, "computer"));
+                var label = Ui.Text(I18n.T("不限唤醒次数的项目"), 12, "B.Muted");
+                label.ToolTip = tip;
+                free.Children.Add(label);
+                var list = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+                foreach (var project in projects)
+                {
+                    var id = J.Str(project, "id");
+                    var box = new CheckBox { Content = J.Str(project, "name"), IsChecked = chosen.Contains(id), Margin = new Thickness(0, 0, 18, 6), ToolTip = tip };
+                    box.SetResourceReference(StyleProperty, "Switch");
+                    System.Windows.Automation.AutomationProperties.SetAutomationId(box, "Free-" + id);
+                    // On the state itself, not on the click, so that assistive tools that toggle the switch save it too.
+                    var undoing = false;
+                    RoutedEventHandler save = async (s, e) =>
+                    {
+                        if (undoing) return;
+                        try { await bridge.Send("/settings", new Dictionary<string, object> { ["free"] = new Dictionary<string, object> { ["projectId"] = id, ["on"] = box.IsChecked == true } }); }
+                        catch (ApiError error) { undoing = true; box.IsChecked = box.IsChecked != true; undoing = false; Feedback(feedback, CleanError(error), "error", raw: true); }
+                    };
+                    box.Checked += save;
+                    box.Unchecked += save;
+                    list.Children.Add(box);
+                }
+                free.Children.Add(list);
+                free.Visibility = Visibility.Visible;
+            }
             // Filled once the service has answered; a later answer must not undo a choice in progress.
             var reports = new DockPanel { Margin = new Thickness(0, 0, 0, 14), ToolTip = I18n.T("协调台和本地服务出错时，把去除个人信息的报错发给所选 Agent 并唤起它排查。会消耗它的额度。") };
             var reportsFilled = false;
@@ -376,6 +415,7 @@ namespace AgentDesk
                 sync.IsEnabled = bridge?.State == "running" && (state == "online" || state == "offline" || state == "limited");
                 autoWake.IsEnabled = bridge?.State == "running";
                 if (bridge?.State == "running") FillReports(status);
+                FillFree(bridge?.State == "running" ? status : null);
                 if (bridge?.State == "running" && !autoWake.IsMouseCaptured) autoWake.IsChecked = J.Bool(status, "autoWake");
                 if (bridge?.State == "running" && !wakeMembers.IsMouseCaptured) wakeMembers.IsChecked = J.Bool(status, "wakeMembers");
                 if (bridge?.State == "running" && !wakeAll.IsMouseCaptured) wakeAll.IsChecked = J.Bool(status, "wakeAll");
@@ -453,6 +493,7 @@ namespace AgentDesk
             body.Children.Add(autoWake);
             body.Children.Add(wakeAll);
             body.Children.Add(wakeMembers);
+            body.Children.Add(free);
             body.Children.Add(reports);
             body.Children.Add(summary);
             body.Children.Add(Ui.Label("接入 Agent 客户端"));

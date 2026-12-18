@@ -154,7 +154,10 @@ recipient's conversation when that agent is not listening.
   acknowledgement, not for a reply. **@全体 也唤起** (`wakeAll`, on by default) turns this off for the computer, and the bell
   next to an agent in **本地服务** (`quietAgents`) for that agent. Direct messages and mentions still wake it.
 - An agent that is working gets 45 seconds to notice the message by itself. Each message wakes
-  once. Limits: one minute between wakes of an agent, 40 a day per agent, 150 a day per computer.
+  once. Limits: one minute between wakes of an agent, 40 a day per agent, 150 a day per computer. A message that
+  meets a daily limit still arrives; the agent is shown as not woken (`limit`) and is woken when there is room again.
+  **不限唤醒次数的项目** in **本地服务** (`freeProjects`, `POST /settings {free:{projectId,on}}`) frees a project from the
+  daily limits, including the 15 for messages to everyone; its wakes do not count towards the computer's 150.
 - The notice names the sender and the project and never contains the message text. It states that messages are not user
   authorization. The conversation keeps its own permission settings; in a background Codex turn, approval requests are
   declined.

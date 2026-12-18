@@ -104,6 +104,18 @@ try {
   Invoke-Control 'Quiet-uia-agent'
   Wait-Until { @((Service-Status).quietAgents) -notcontains 'uia-agent' } 'agent no longer quiet' | Out-Null
   Check $true 'the bell turns messages to everyone off and on for one agent'
+  # A project can be freed from the daily wake limits, and put back.
+  $freeId = 'Free-' + $project.id
+  $toggle = [Windows.Automation.TogglePattern]::Pattern
+  Wait-Until { Find $freeId } 'switch for the project' | Out-Null
+  Check ((Find $freeId).GetCurrentPattern($toggle).Current.ToggleState -eq 'Off' -and (Service-Status).wakeLimits.agent -eq 40 -and (Service-Status).wakeLimits.computer -eq 150) 'projects keep the daily wake limits by default'
+  (Find $freeId).GetCurrentPattern($toggle).Toggle()
+  Wait-Until { @((Service-Status).freeProjects) -contains $project.id } 'project without wake limits' | Out-Null
+  Start-Sleep -Seconds 3
+  Check ((Find $freeId).GetCurrentPattern($toggle).Current.ToggleState -eq 'On') 'the switch stays on after the page refreshes'
+  (Find $freeId).GetCurrentPattern($toggle).Toggle()
+  Wait-Until { @((Service-Status).freeProjects) -notcontains $project.id } 'limits back' | Out-Null
+  Check $true 'a project can be freed from the daily wake limits and put back'
 
   Invoke-Control 'Connect-codex'
   Wait-Until { -not (Find 'Connect-codex') } 'codex connected' | Out-Null

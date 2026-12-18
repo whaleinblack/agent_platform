@@ -351,6 +351,17 @@ test('a closed Codex sub-agent is tried once and then left alone, also after a r
  const again=new WakeCenter({load:async()=>JSON.parse(saved.at(-1)),adapters:{codex:refuse}});await again.start();assert.equal(again.obstacle(sub),'sub-agent');await assert.rejects(again.wake(sub,'x'),/sub-agent/);assert.equal(tried.length,1);
  again.remember(sub,{kind:'codex',client:'stdio-codex'});assert.equal(again.obstacle(sub),'','its own call shows that it is open again');
 });
+test('the daily wake limits hold messages back, except in projects the user freed from them',async t=>{
+ const f=await fixture(t),p=await f.project(),woken=[],center=new WakeCenter({adapters:{codex:async record=>{woken.push(record.target);}}});
+ const hub=await f.hub(await f.pair(),{start:true,wakeCenter:center,autoWake:true,timings:{workspaceMs:60_000,outboxMs:50,retryMs:20,wakeDelayMs:20,wakeActiveMs:400,wakeGapMs:20,wakePerDay:1,wakeTotalPerDay:5}});
+ const id='01a27bac-4542-7e70-babf-d4ac2d58a411';center.remember(id,{kind:'codex'});
+ await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:id,task:'Work',files:[]},id);await f.tool(hub,'finish',{reason:'idle'},id);await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'asker',task:'Ask',files:[]},'asker');
+ await f.tool(hub,'send',{to:id,text:'one'},'asker');await until(()=>woken.length===1,'first wake');
+ // The limit is visible instead of silent, and the message is not lost.
+ await f.tool(hub,'send',{to:id,text:'two'},'asker');await until(()=>hub.lastWakes.get(id)?.problem==='limit','limit shown');assert.equal(woken.length,1);
+ hub.setFreeProjects([p.id]);await until(()=>woken.length===2,'wake once the project is free');await until(()=>!hub.lastWakes.get(id).problem,'problem cleared');
+ await f.tool(hub,'send',{to:id,text:'three'},'asker');await until(()=>woken.length===3,'no limit in a free project');assert.deepEqual(hub.status().freeProjects,[p.id]);assert.deepEqual(hub.status().wakeLimits,{agent:1,computer:5});
+});
 test('messages to everyone wake recent agents for a look, unless that is turned off',async t=>{
  const f=await fixture(t),p=await f.project(),woken=[],center=new WakeCenter({adapters:{codex:async(record,text)=>{woken.push([record.target,text]);}}}),id=n=>'01a27bac-4542-7e70-babf-d4ac2d58a5'+n;
  await f.c.mutate(()=>{});const hub=await f.hub(await f.pair(),{start:true,wakeCenter:center,autoWake:true,wakeAll:true,wakeAllSince:Date.now(),timings:{workspaceMs:60_000,outboxMs:50,retryMs:20,wakeDelayMs:20,wakeActiveMs:5000,wakeGapMs:20,wakeSpreadMs:40}}),count=n=>woken.filter(w=>w[0]===id(n)).length,pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -404,7 +415,7 @@ test('a message wakes the Claude conversation that owns the MCP process',async t
  const linked=spawn(process.execPath,[path.join(ROOT,'mcp.mjs'),'link','--agent','dsh-agent'],{env:{...process.env,ANTIGRAVITY_LS_ADDRESS:'',CODEX_THREAD_ID:'',AGENT_BRIDGE_DATA:data,DSH_SESSION_ID:'session-11111111'},stdio:'ignore'});assert.equal(await new Promise(r=>linked.once('exit',r)),0);
  const next=post('/wake/next',{kind:'deepseek'});await until(()=>service.hub.canWake({agentId:'dsh-agent',projectId:p.id}),'harness listener');await claude.tool('register',{project:p.id,model:'Test Model 1',agent_id:'claude-agent',task:'Answer',files:[]});await claude.tool('send',{to:'dsh-agent',text:'answer'});
  const item=await (await next).json();assert.equal(item.target,'session-11111111');await post('/wake/done',{id:item.id});await until(()=>service.hub.lastWakes.get('dsh-agent')&&!service.hub.lastWakes.get('dsh-agent').problem,'harness wake');
- assert.equal((await post('/settings',{autoWake:false})).status,200);assert.ok((await loadConfig(data)).wakeAllSince>0);assert.equal((await (await post('/settings',{quiet:{agentId:'dsh-agent',on:true}})).json()).quietAgents[0],'dsh-agent');assert.deepEqual((await loadConfig(data)).quietAgents,['dsh-agent']);assert.equal((await post('/settings',{wakeAll:false})).status,200);assert.equal((await loadConfig(data)).wakeAll,false);assert.equal((await loadConfig(data)).autoWake,false);assert.equal((await loadConfig(data)).token,config.token);assert.equal((await post('/link',{agentId:'x',kind:'shell',target:'12345678'})).status,400);
+ assert.equal((await post('/settings',{autoWake:false})).status,200);assert.ok((await loadConfig(data)).wakeAllSince>0);assert.equal((await (await post('/settings',{quiet:{agentId:'dsh-agent',on:true}})).json()).quietAgents[0],'dsh-agent');assert.deepEqual((await loadConfig(data)).quietAgents,['dsh-agent']);assert.equal((await post('/settings',{wakeAll:false})).status,200);assert.equal((await loadConfig(data)).wakeAll,false);assert.equal((await loadConfig(data)).autoWake,false);assert.equal((await loadConfig(data)).token,config.token);assert.deepEqual((await (await post('/settings',{free:{projectId:p.id,on:true}})).json()).freeProjects,[p.id]);assert.deepEqual((await loadConfig(data)).freeProjects,[p.id]);assert.deepEqual(service.hub.freeProjects,[p.id]);assert.deepEqual((await (await post('/settings',{free:{projectId:p.id,on:false}})).json()).freeProjects,[]);assert.equal((await post('/link',{agentId:'x',kind:'shell',target:'12345678'})).status,400);
 });
 
 test('a restarted service gets the shared connection back from the client and delivers what waited',async t=>{
