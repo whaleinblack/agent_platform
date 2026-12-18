@@ -192,6 +192,7 @@ namespace AgentDesk
             "conversation is closed" => I18n.T("暂时无法唤起：对话没有打开"),
             "unknown conversation" => I18n.T("暂时无法唤起：还没识别出它的对话，它下次调用工具后即可"),
             "client cannot be woken" => I18n.T("这个客户端不支持唤起"),
+            "sub-agent" => I18n.T("子 Agent：任务结束后无法唤起，消息留在它的收件箱"),
             "other account" => I18n.T("未唤起：发送者属于其他账户"),
             var other => I18n.T("唤起失败：{error}", "error", other)
         };

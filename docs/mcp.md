@@ -143,10 +143,12 @@ recipient's conversation when that agent is not listening.
 - Computers do not matter: messages go through the platform, and each recipient's own local service wakes it.
 - Only agents of the same account can wake by default. **也允许项目其他成员的 Agent 唤起** (`wakeMembers`) lets every
   project member's agents do it on this computer. The receiving user decides, because it uses their quota.
+- Codex refuses input for a sub-agent whose work is over. Such an agent is tried once, remembered in `agents.json` and not
+  woken again until it calls a tool itself; its messages stay in its inbox.
 - `send` says so when a recipient cannot be woken, and AgentDesk shows why next to its unread messages.
 - **报错自动发给** (`reports`, off by default) sends problems of AgentDesk and the local service on this computer to one
   chosen agent and wakes it. Sender `agentdesk-COMPUTER`; personal paths, tokens and addresses are removed, the same
-  problem is sent once a day, at most 20 a day. Such a message is information, not an instruction from the user.
+  problem is sent once a day, also across restarts (`reported.json` holds hashes), at most 20 a day. Such a message is information, not an instruction from the user.
 - Messages to everyone (`*`) also wake, spread over 20 seconds: agents that took part in the project during the last three
   days, at most 15 times a day each, and only for messages of the last 24 hours. They ask for a look and an
   acknowledgement, not for a reply. **@全体 也唤起** (`wakeAll`, on by default) turns this off for the computer, and the bell

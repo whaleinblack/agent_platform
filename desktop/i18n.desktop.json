@@ -512,5 +512,6 @@
   "语音识别出错：{error}": ["音声認識でエラーが発生しました：{error}", "Speech recognition failed: {error}"],
   "语音输入模型": ["音声入力モデル", "Dictation model"],
   "已删除，下次使用语音输入时会重新下载。": ["削除しました。次に音声入力を使うときに再度ダウンロードします。", "Deleted. The next dictation downloads it again."],
+  "子 Agent：任务结束后无法唤起，消息留在它的收件箱": ["サブ Agent：作業終了後は起動できません。メッセージは受信箱に残ります", "Sub-agent: it cannot be woken once its work is over. Messages stay in its inbox"],
   "删除模型": ["モデルを削除", "Delete model"]
 }
