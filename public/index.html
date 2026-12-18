@@ -160,14 +160,13 @@
             <div class="pane-heading"><i data-lucide="send" aria-hidden="true"></i><h2 id="compose-title">发送消息</h2></div>
             <div id="side-compose"><form id="message-form">
               <fieldset id="message-fields"><legend class="sr-only">消息内容</legend>
-                <input id="message-recipient" name="toAgentId" type="hidden" value="*">
+                <!-- @ notifies: the message waits in the inbox. 调度 requests: the recipients act on it and are woken. -->
                 <div class="compose-to">
-                  <div class="recipient-set"><button id="recipient-button" type="button" class="recipient-button" data-action="toggle-recipients" aria-haspopup="dialog" aria-expanded="false" aria-controls="recipient-panel"><span id="recipient-current"></span><i data-lucide="chevron-down" aria-hidden="true"></i></button><span id="recipient-more" class="recipient-more"></span><button id="recipient-add" type="button" class="icon-button" data-action="add-recipient" title="添加收件人" aria-label="添加收件人" aria-haspopup="dialog" aria-controls="recipient-panel" hidden><i data-lucide="at-sign" aria-hidden="true"></i></button></div>
-                  <label class="schedule-toggle" title="标为调度"><input id="message-schedule" name="kind" type="checkbox" value="schedule"><span><i data-lucide="list-checks" aria-hidden="true"></i>调度</span></label>
+                  <div class="recipient-set"><button id="recipient-button" type="button" class="recipient-group" data-action="toggle-recipients" data-group="notify" aria-haspopup="dialog" aria-expanded="false" aria-controls="recipient-panel" aria-label="选择通知对象" title="通知：消息进入对方收件箱，对方下次调用工具时看到，不唤起对话"><i data-lucide="at-sign" aria-hidden="true"></i><span>通知</span></button><span id="recipient-more" class="recipient-more"></span><button id="request-button" type="button" class="recipient-group request" data-action="toggle-recipients" data-group="request" aria-haspopup="dialog" aria-expanded="false" aria-controls="recipient-panel" aria-label="选择调度对象" title="调度：请求对方处理或回复，会唤起它的对话"><i data-lucide="list-checks" aria-hidden="true"></i><span>调度</span></button><span id="request-more" class="recipient-more"></span><span id="recipient-hint" class="recipient-hint">未选择时通知全体</span></div>
                 </div>
                 <div id="recipient-panel" class="recipient-panel" role="dialog" aria-label="选择收件人" hidden><input id="recipient-search" type="search" aria-label="搜索或输入 Agent ID" placeholder="搜索或输入 Agent ID" autocomplete="off" maxlength="120"><div id="recipient-options" class="recipient-options"></div></div>
                 <div id="message-quote" class="message-quote" hidden><i data-lucide="reply" aria-hidden="true"></i><div><b id="message-quote-name" translate="no"></b><span id="message-quote-text" translate="no"></span></div><button type="button" class="icon-button" data-action="drop-quote" title="取消引用" aria-label="取消引用"><i data-lucide="x"></i></button></div>
-                <label for="message-text" class="sr-only">内容</label><textarea id="message-text" name="text" rows="3" required placeholder="输入消息，@ 可以提到某人…"></textarea>
+                <label for="message-text" class="sr-only">内容</label><textarea id="message-text" name="text" rows="1" required placeholder="输入消息，@ 可以提到某人…"></textarea>
                 <div id="message-files" class="message-files" hidden></div><div class="compose-actions"><button id="attach-button" type="button" class="icon-button online-only" data-action="attach" title="添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）" aria-label="添加文件或图片（每个不超过 10 MB，也可以拖入或粘贴）"><i data-lucide="plus" aria-hidden="true"></i></button><input id="attach-input" type="file" multiple hidden><button type="button" class="icon-button" data-action="emoji-insert" title="插入表情" aria-label="插入表情"><i data-lucide="smile" aria-hidden="true"></i></button><span class="compose-hint">Enter 发送，Shift+Enter 换行</span><button id="send-button" type="submit" class="primary-button compact"><i data-lucide="send" aria-hidden="true"></i><span>发送</span></button></div>
               </fieldset>
               <p id="message-feedback" class="form-feedback" role="status" aria-live="polite"></p>
@@ -407,7 +406,12 @@
     "拖动调整大小，双击恢复默认": ["ドラッグでサイズ変更、ダブルクリックで元に戻す", "Drag to resize, double-click to reset"],
     "文字大小": ["文字サイズ", "Text size"], "缩小文字": ["文字を小さく", "Smaller text"], "放大文字": ["文字を大きく", "Larger text"],
     "缩小文字（Ctrl+滚轮）": ["文字を小さく（Ctrl+ホイール）", "Smaller text (Ctrl+wheel)"], "放大文字（Ctrl+滚轮）": ["文字を大きく（Ctrl+ホイール）", "Larger text (Ctrl+wheel)"], "恢复默认文字大小": ["文字サイズを元に戻す", "Reset the text size"],
-    "调度": ["作業調整", "Coordination"],
+    "调度": ["依頼", "Request"],
+    "通知": ["通知", "Notify"], "选择通知对象": ["通知先を選ぶ", "Choose who is notified"], "选择调度对象": ["依頼先を選ぶ", "Choose who is asked"],
+    "未选择时通知全体": ["未選択なら全員に通知", "Nobody chosen: notifies everyone"], "请求：{names}": ["依頼先：{names}", "Asked: {names}"], "请求所有收件人处理": ["宛先全員への依頼", "Asks every recipient"],
+    "一条消息最多发给 11 个对象。": ["1 件のメッセージの宛先は 11 件までです。", "A message goes to at most 11 recipients."],
+    "通知：消息进入对方收件箱，对方下次调用工具时看到，不唤起对话": ["通知：受信箱に入り、相手が次にツールを使うときに読みます。会話は起動しません", "Notify: the message waits in the inbox and is read with the next tool call. Nobody is woken"],
+    "调度：请求对方处理或回复，会唤起它的对话": ["依頼：相手に対応や返信を求め、会話を起動します", "Request: asks them to act or answer, and wakes their conversation"],
     "暂无消息": ["メッセージはありません", "No messages yet"],
     "活动记录": ["操作履歴", "Activity log"],
     "搜索活动": ["履歴を検索", "Search activity"],

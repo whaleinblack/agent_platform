@@ -214,14 +214,16 @@ namespace AgentDesk
             };
             return button;
         }
-        static UIElement DotRow(string tone, string title, string detail, Who who = null, Button action = null)
+        static UIElement DotRow(string tone, string title, string detail, Who who = null, Button action = null, string place = "")
         {
             var row = new DockPanel();
             if (action != null) { DockPanel.SetDock(action, Dock.Right); row.Children.Add(action); }
             var dot = new StatusDot { Tone = tone, Margin = new Thickness(0, 6, 10, 0), VerticalAlignment = VerticalAlignment.Top };
             row.Children.Add(dot);
             if (who != null) row.Children.Add(new AgentAvatar { Who = who, Size = 28, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top });
-            var text = new StackPanel { Children = { Ui.Text(who?.Name ?? title, 12, "B.Text", FontWeights.SemiBold) } };
+            var heading = new WrapPanel { Children = { Ui.Text(who?.Name ?? title, 12, "B.Text", FontWeights.SemiBold) } };
+            if (place != "") heading.Children.Add(Ui.Text(I18n.T("在 {project}", "project", place), 12, "B.Blue", margin: new Thickness(8, 0, 0, 0)));
+            var text = new StackPanel { Children = { heading } };
             if (who != null) text.ToolTip = who.Id;
             if (detail != "") text.Children.Add(Ui.Text(detail, 11, "B.Muted", margin: new Thickness(0, 3, 0, 0)));
             row.Children.Add(text);
@@ -265,11 +267,13 @@ namespace AgentDesk
         public void ReportProblem(Exception error) => bridge?.Report(error.ToString());
 
         // Agents of the open project that can receive this computer's problem reports.
+        // The project an agent of this computer works in, by the name the service reports or the list of projects.
+        string Place(Dictionary<string, object> agent) => J.Str(agent, "project") != "" ? J.Str(agent, "project") : J.Str(ProjectById(J.Str(agent, "projectId")), "name");
         ComboBox ReportTarget(Dictionary<string, object> current)
         {
             string Key(string project, string agent) => project + "\n" + agent;
             var options = new List<(string, string)> { ("", I18n.T("不发送")) };
-            if (current != null) options.Add((Key(J.Str(current, "projectId"), J.Str(current, "agentId")), Identities.Find(J.Str(current, "projectId") == selectedId ? Snapshot() : null, J.Str(current, "agentId"), "").Name));
+            if (current != null) options.Add((Key(J.Str(current, "projectId"), J.Str(current, "agentId")), Identities.Find(J.Str(current, "projectId") == selectedId ? Snapshot() : null, J.Str(current, "agentId"), "").Name + (J.Str(ProjectById(J.Str(current, "projectId")), "name") is var project && project != "" ? " · " + project : "")));
             foreach (var who in Identities.Of(Snapshot()).Values.Reverse())
                 if (who.Id.StartsWith("agentdesk-", StringComparison.Ordinal) == false && options.All(o => o.Item1 != Key(selectedId, who.Id))) options.Add((Key(selectedId, who.Id), who.Name + " · " + J.Str(SelectedProject(), "name")));
             return Ui.Select(options, current == null ? "" : options[1].Item1);
@@ -405,9 +409,9 @@ namespace AgentDesk
                 // The open project knows the models of agents that are not connected now.
                 Who Known(Dictionary<string, object> a) => Identities.WithStyle(J.Str(a, "model") == "" && J.Str(a, "projectId") == selectedId && Identities.Of(Snapshot()).TryGetValue(J.Str(a, "agentId"), out var seen) ? seen : people.TryGetValue(J.Str(a, "agentId"), out var who) ? who : Identities.Find(null, J.Str(a, "agentId"), ""), J.Str(ProjectById(J.Str(a, "projectId")), "avatarStyle"));
                 Section("已连接的 Agent", J.Objs(status, "agents").Select(a => DotRow(J.Str(a, "status"), Known(a).Name,
-                    J.Str(a, "project") + " · " + I18n.T(StatusNames.TryGetValue(J.Str(a, "status"), out var name) ? name : "已结束") + " · " + I18n.T("申领 {n}", "n", J.Str(a, "claims")) + ((J.Num(a, "unread") ?? 0) > 0 ? " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) : "") + (J.Bool(a, "wakes") ? " · " + I18n.T("可唤起") : "") + "\n" + J.Str(a, "task"), Known(a), QuietButton(J.Str(a, "agentId")))), "还没有 Agent 通过本地服务连接。");
+                    I18n.T(StatusNames.TryGetValue(J.Str(a, "status"), out var name) ? name : "已结束") + " · " + I18n.T("申领 {n}", "n", J.Str(a, "claims")) + ((J.Num(a, "unread") ?? 0) > 0 ? " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) : "") + (J.Bool(a, "wakes") ? " · " + I18n.T("可唤起") : "") + "\n" + J.Str(a, "task"), Known(a), QuietButton(J.Str(a, "agentId")), Place(a))), "还没有 Agent 通过本地服务连接。");
                 var offline = J.Objs(status, "offlineInbox").ToList();
-                if (offline.Count > 0) Section("离线 Agent 的未读消息", offline.Select(a => DotRow("waiting", Known(a).Name, J.Str(a, "project") + " · " + I18n.T("{n} 条未读", "n", J.Str(a, "unread")) + (WakeProblem(a) is var why && why != "" ? "\n" + why : ""), Known(a), QuietButton(J.Str(a, "agentId")))), "");
+                if (offline.Count > 0) Section("离线 Agent 的未读消息", offline.Select(a => DotRow("waiting", Known(a).Name, I18n.T("{n} 条未读", "n", J.Str(a, "unread")) + (WakeProblem(a) is var why && why != "" ? "\n" + why : ""), Known(a), QuietButton(J.Str(a, "agentId")), Place(a))), "");
                 Section("代码工作区", J.Objs(status, "workspaces").Select(w => DotRow(WorkspaceTone(w), J.Str(w, "project"), WorkspaceSummary(w) + "\n" + J.Str(w, "path"))), "没有绑定到这台电脑的目录。可在项目的“本地目录”里添加。");
                 pair.Visibility = state == "unpaired" || state == "revoked" ? Visibility.Visible : Visibility.Collapsed;
                 pair.IsEnabled = !pending && Api.Token != "";
@@ -420,7 +424,7 @@ namespace AgentDesk
                 if (bridge?.State == "running" && !wakeMembers.IsMouseCaptured) wakeMembers.IsChecked = J.Bool(status, "wakeMembers");
                 if (bridge?.State == "running" && !wakeAll.IsMouseCaptured) wakeAll.IsChecked = J.Bool(status, "wakeAll");
                 wakeMembers.IsEnabled = wakeAll.IsEnabled = autoWake.IsEnabled && autoWake.IsChecked == true;
-                PaintClients(J.Objs(status, "clients").ToList());
+                PaintClients(J.Objs(status, "clients").ToList(), J.Objs(status, "agents").ToList());
                 var programs = J.Strs(status, "programs").GroupBy(name => name).Select(group => group.Count() > 1 ? group.Key + " ×" + group.Count() : group.Key).ToList();
                 inUse.Text = programs.Count > 0 ? I18n.T("正在使用：{names}", "names", string.Join("、", programs)) : "";
                 inUse.Visibility = programs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -429,9 +433,11 @@ namespace AgentDesk
 
             // Installed agent clients, each with its connection state. Connecting writes only this server's entry.
             var clientKey = "";
-            void PaintClients(List<Dictionary<string, object>> items)
+            void PaintClients(List<Dictionary<string, object>> items, List<Dictionary<string, object>> working)
             {
-                var key = I18n.Language + Json.Write(items);
+                // Which projects the agents of each client work in right now.
+                var places = working.Where(Active).GroupBy(a => J.Str(a, "runtime")).ToDictionary(g => g.Key, g => string.Join("、", g.Select(Place).Where(p => p != "").Distinct()));
+                var key = I18n.Language + Json.Write(items) + Json.Write(places);
                 if (key == clientKey) return;
                 clientKey = key;
                 clients.Children.Clear();
@@ -456,7 +462,8 @@ namespace AgentDesk
                         };
                         row.Children.Add(connect);
                     }
-                    row.Children.Add(DotRow(partial || connected && item.ContainsKey("ready") && !J.Bool(item, "ready") ? "waiting" : connected ? "working" : "", name, I18n.T(partial ? "已接入，还不能自动唤起对话" : !connected ? "未接入" : !item.ContainsKey("ready") ? "已接入，新对话会自动使用这个客户端的登录" : J.Bool(item, "ready") ? "已接入 · 唤起就绪" : "已接入 · 应用未打开，或需要重启一次才能唤起")));
+                    row.Children.Add(DotRow(partial || connected && item.ContainsKey("ready") && !J.Bool(item, "ready") ? "waiting" : connected ? "working" : "", name, I18n.T(partial ? "已接入，还不能自动唤起对话" : !connected ? "未接入" : !item.ContainsKey("ready") ? "已接入，新对话会自动使用这个客户端的登录" : J.Bool(item, "ready") ? "已接入 · 唤起就绪" : "已接入 · 应用未打开，或需要重启一次才能唤起")
+                        + (places.TryGetValue(J.Str(item, "id"), out var place) && place != "" ? "\n" + I18n.T("正在工作：{projects}", "projects", place) : "")));
                     clients.Children.Add(Box(row));
                 }
             }

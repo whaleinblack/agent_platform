@@ -95,6 +95,14 @@ try {
   Check ($joined.status -eq 'working') 'an MCP client registers through stdio'
   Wait-Until { Find-Text ('Test Model 1 ' + $joined.session.Substring($joined.session.Length - 4)) } 'agent in dialog' | Out-Null
   Check $true 'the app lists the connected agent by its client name'
+  Wait-Until { (Find-Text ('in ' + $project.name)) -or (Find-Text ([string][char]0x5728 + ' ' + $project.name)) } 'project beside the agent' | Out-Null
+  Check $true 'the project an agent works in stands beside its name'
+  # A Codex agent of this computer: the Codex row names the project it works in. Here the Codex row exists in every test environment.
+  $codexAgent = Call-Tool 'register' @{ project = $project.id; agent_id = 'uia-codex'; model = 'Test Model 2'; task = 'Row check'; files = @(); runtime = 'codex' }
+  $names = { @($script:root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)) | ForEach-Object { $_.Current.Name } }
+  Wait-Until { @(& $names | Where-Object { $_ -like ('*Working in ' + $project.name + '*') -or $_ -like ('*' + (-join ([char[]](0x6B63,0x5728,0x5DE5,0x4F5C,0xFF1A))) + $project.name + '*') }).Count -gt 0 } 'project in the client row' | Out-Null
+  Check $true 'the client row says where its agents work'
+  Call-Tool 'finish' @{ session = $codexAgent.session; reason = 'completed'; summary = 'Row check done.' } | Out-Null
   Check ([bool](Find 'ReportTarget') -and -not (Service-Status).reports) 'problem reports are off until an agent is chosen'
   # Messages to everyone: on for the computer, and the bell turns them off for one agent.
   Check ((Service-Status).wakeAll -eq $true -and (Find 'WakeAll').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On') 'messages to everyone wake by default'

@@ -14,17 +14,13 @@ using Forms = System.Windows.Forms;
 namespace AgentDesk
 {
     // People in the chat (same behaviour as public/app.js): @ completion in the text, unread messages to this user, and
-    // read marks. At the beginning of the text @ chooses the recipient, later it mentions someone else as well.
+    // read marks. Whoever is named with @ in the text is notified as long as the name stays in it.
     public partial class MainWindow
     {
         readonly ObservableCollection<RecipientItem> mentionItems = new ObservableCollection<RecipientItem>();
         readonly Dictionary<string, string> mentioned = new Dictionary<string, string>();
         readonly HashSet<string> reading = new HashSet<string>(), mentionsSeen = new HashSet<string>();
-        // Besides the first recipient: those added with the plus, and those mentioned in the text as long as they are in it.
-        readonly ObservableCollection<RecipientItem> extraItems = new ObservableCollection<RecipientItem>();
-        readonly List<string> extras = new List<string>();
-        readonly Dictionary<string, (string[] extras, Dictionary<string, string> mentioned)> extraDrafts = new Dictionary<string, (string[], Dictionary<string, string>)>();
-        bool addingRecipient, freshRecipient = true;
+        readonly Dictionary<string, (string[] notified, string[] asked, Dictionary<string, string> mentioned)> recipientDrafts = new Dictionary<string, (string[], string[], Dictionary<string, string>)>();
         List<Dictionary<string, object>> mentionsForMe = new List<Dictionary<string, object>>();
         bool mentionsKnown;
         string notifiedProject = "";
@@ -46,7 +42,7 @@ namespace AgentDesk
             return Identities.People(data, MyAuthor()).Concat(live).Concat(recent).Concat(known.Keys.Reverse()).Distinct().Where(id => Matches(query, id, Person(id).Name)).Take(40).ToList();
         }
 
-        void OnMessageText(object sender, RoutedEventArgs e) { if (mentioned.Count > 0) RenderExtras(); UpdateMentions(); }
+        void OnMessageText(object sender, RoutedEventArgs e) { if (mentioned.Count > 0) RenderRecipient(); UpdateMentions(); }
         void OnMessageBlur(object sender, KeyboardFocusChangedEventArgs e) => CloseMentions();
         void CloseMentions() { mentionStart = -1; if (MentionPopup != null) MentionPopup.IsOpen = false; }
         void UpdateMentions()
@@ -72,21 +68,13 @@ namespace AgentDesk
             var start = mentionStart;
             if (start < 0 || start > text.Length) return;
             var end = MessageText.CaretIndex;
-            var first = text.Substring(0, start).Trim() == "";
-            var insert = "";
-            if (!first)
-            {
-                var name = Person(id).Name;
-                insert = "@" + name + " ";
-                if (id != "*") mentioned[id] = name;
-            }
+            var name = Person(id).Name;
+            var insert = "@" + name + " ";
+            if (!asked.Contains(id)) mentioned[id] = name;
             CloseMentions();
             MessageText.Text = text.Substring(0, start) + insert + text.Substring(end);
             MessageText.CaretIndex = start + insert.Length;
-            // A second @ before any text adds someone; the first one chooses the recipient.
-            if (id == "*") { extras.Clear(); SetRecipient(id); }
-            else if (first) { if (recipientId == "*" || freshRecipient) SetRecipient(id); else if (!extras.Contains(id)) extras.Add(id); freshRecipient = false; }
-            RenderExtras();
+            RenderRecipient();
             SaveMessageDraft();
             MessageText.Focus();
             CloseMentions();
@@ -106,39 +94,23 @@ namespace AgentDesk
             e.Handled = true;
             return true;
         }
-        string[] Mentions(string text, string recipient) => extras.Concat(mentioned.Where(pair => text.Contains("@" + pair.Value)).Select(pair => pair.Key)).Where(id => id != recipient).Distinct().Take(10).ToArray();
-        void RenderExtras()
+        void SaveRecipients() { if (selectedId != "") recipientDrafts[selectedId] = (notified.ToArray(), asked.ToArray(), new Dictionary<string, string>(mentioned)); }
+        void LoadRecipients()
         {
-            var ids = Mentions(MessageText.Text, recipientId);
-            Collections.Reconcile(extraItems, ids.Select(id => new RecipientItem { Id = id, Who = Person(id), Online = I18n.T("去掉 {name}", "name", Person(id).Name) }).ToList(), (current, incoming) => current.CopyFrom(incoming));
-            RecipientAdd.Visibility = recipientId == "*" || ids.Length >= 10 ? Visibility.Collapsed : Visibility.Visible;
-        }
-        void SaveExtras() { if (selectedId != "") extraDrafts[selectedId] = (extras.ToArray(), new Dictionary<string, string>(mentioned)); }
-        void LoadExtras(bool empty)
-        {
-            extras.Clear();
+            notified.Clear();
+            asked.Clear();
             mentioned.Clear();
-            if (extraDrafts.TryGetValue(selectedId, out var draft)) { extras.AddRange(draft.extras); foreach (var pair in draft.mentioned) mentioned[pair.Key] = pair.Value; }
-            freshRecipient = empty && extras.Count == 0;
-            RenderExtras();
+            if (recipientDrafts.TryGetValue(selectedId, out var draft)) { notified.AddRange(draft.notified); asked.AddRange(draft.asked); foreach (var pair in draft.mentioned) mentioned[pair.Key] = pair.Value; }
+            RenderRecipient();
         }
-        void ClearExtras(string projectId)
+        // After sending: who was notified stays for the next message, as in a chat; a request is asked once.
+        void ClearRecipients(string projectId)
         {
-            extraDrafts.Remove(projectId);
+            if (recipientDrafts.TryGetValue(projectId, out var draft)) recipientDrafts[projectId] = (draft.notified, new string[0], new Dictionary<string, string>());
             if (selectedId != projectId) return;
-            extras.Clear();
+            asked.Clear();
             mentioned.Clear();
-            freshRecipient = true;
-            RenderExtras();
-        }
-        void OnAddRecipient(object sender, RoutedEventArgs e) { OpenRecipients(true); }
-        void OnDropRecipient(object sender, RoutedEventArgs e)
-        {
-            var id = (string)((FrameworkElement)sender).Tag;
-            extras.Remove(id);
-            mentioned.Remove(id);
-            RenderExtras();
-            MessageText.Focus();
+            RenderRecipient();
         }
 
         // ---------- quotes ----------
@@ -161,7 +133,9 @@ namespace AgentDesk
             SetQuote(message);
             var from = J.Str(message, "fromAgentId");
             var device = from + ":" + J.Str(J.Obj(message, "fromDevice"), "id");
-            if (from != MyAuthor()) SetRecipient(Identities.People(Snapshot(), MyAuthor()).Contains(device) ? device : from);
+            // The answer goes to the author: a notice unless they were already asked to act.
+            var author = Identities.People(Snapshot(), MyAuthor()).Contains(device) ? device : from;
+            if (from != MyAuthor() && !asked.Contains(author) && !notified.Contains(author)) { notified.Add(author); RenderRecipient(); }
             SaveMessageDraft();
             MessageText.Focus();
         }

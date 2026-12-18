@@ -30,7 +30,7 @@ function Fill([string]$id, [string]$text) { (Find $id).GetCurrentPattern([Window
 function Pick([string]$button, [string]$name, [string]$search = '') {
   for ($try = 0; $try -lt 12; $try++) {
     try {
-      if (-not (Find 'RecipientSearch')) { Press (Find $button); Start-Sleep -Milliseconds 350 }
+      Press (Find $button); Start-Sleep -Milliseconds 350
       if ($search) { Fill 'RecipientSearch' $search; Start-Sleep -Milliseconds 350 }
       $row = @(Find-All $automation::AutomationIdProperty 'option' | Where-Object { $_.Current.Name -eq $name })[0]
       if ($row) { Press $row; Start-Sleep -Milliseconds 250; return }
@@ -62,13 +62,14 @@ try {
   $app = Start-Process $exe -ArgumentList '--base', "$($dev.origin)/agents", '--dev-cookie', $dev.cookie, '--lang', 'en', '--theme', 'dark', '--attach', "`"$picture|$(Join-Path $work 'notes one.txt')|$(Join-Path $work 'huge.bin')`"" -PassThru
   Wait-Until { Find-Text 'GPT-6.3 Astra a401' } 'sessions named after their model' | Out-Null
   Check ([bool](Find-Text 'GPT-6 Luna b402')) 'sessions of one client are told apart by model'
-  Check ([bool](Find 'RecipientButton')) 'the message form is in the side pane'
+  Check ([bool](Find 'NotifyButton') -and [bool](Find 'RequestButton')) 'the message form is in the side pane, with @ and request'
   # Files from the start options: two are attached, the third is too large.
   Wait-Until { (Find-Text 'Remove the file gemini-portrait.jpg') -and (Find-Text 'Remove the file notes one.txt') } 'attached files' | Out-Null
   Check (-not (Find-Text 'Remove the file huge.bin') -and [bool](Find 'AttachButton')) 'files are attached up to 10 MB'
   Press (Find 'SendButton')
   $state = Wait-Until { $now = Server-State; if ($now[0].attachments) { $now } } 'message with files'
   Check ($state[0].attachments.Count -eq 2 -and $state[0].attachments[0].type -eq 'image/jpeg' -and $state[0].attachments[1].size -eq 200000 -and $state[0].text -eq '') 'files are sent without any text'
+  Check ($state[0].toAgentId -eq '*' -and $state[0].kind -eq 'message') 'with nobody chosen the message notifies everyone'
   Wait-Until { -not (Find-Text 'Remove the file notes one.txt') } 'cleared files' | Out-Null
   $tab = Wait-Until { Find-All ([Windows.Automation.AutomationElement]::ControlTypeProperty) ([Windows.Automation.ControlType]::RadioButton) | Select-Object -Index 4 } 'tabs'
   $tab.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -76,14 +77,14 @@ try {
   Check (-not (Find 'RecentMessages')) 'the side pane makes room for the chat'
   Check ([bool](Find-Text 'Acknowledged:') -and [bool](Find-Text 'Not acknowledged yet')) 'acknowledgements are shown'
   # Recipient by part of the ID, then send.
-  Pick 'RecipientButton' 'GPT-6.3 Astra a401' 'a401'
-  Wait-Until { (Find 'RecipientName').Current.Name -eq '@GPT-6.3 Astra a401' } 'chosen recipient' | Out-Null
+  Pick 'NotifyButton' 'GPT-6.3 Astra a401' 'a401'
+  Wait-Until { Find-Text 'Remove GPT-6.3 Astra a401' } 'chosen recipient' | Out-Null
   Fill 'MessageText' 'All good'
   Emoji { Find 'EmojiButton' } ([char]::ConvertFromUtf32(0x1F44C))
   Wait-Until { (Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -like ('*' + [char]::ConvertFromUtf32(0x1F44C) + '*') } 'inserted emoji' | Out-Null
   Press (Find 'SendButton')
   $state = Wait-Until { $now = Server-State; if ($now[0].fromAgentId -eq 'user:ann' -and $now[0].text -like '*All good*') { $now } } 'sent message'
-  Check ($state[0].toAgentId -like '*a401') 'the message went to the chosen agent'
+  Check ($state[0].toAgentId -like '*a401' -and $state[0].kind -eq 'message') 'the message notifies the chosen agent'
   Check ((Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq '') 'the field is cleared'
   # Reactions: the last message is the own one, so use the one before the broadcast.
   $react = Wait-Until { $found = @(Find-All $automation::NameProperty 'React'); if ($found.Count -gt 4) { $found[-5] } } 'reaction buttons'
@@ -104,14 +105,20 @@ try {
   Wait-Until { -not (Find 'QuoteBar') -and -not (Find 'QuoteBarName') } 'quote bar gone' | Out-Null
   Wait-Until { Find-Text 'Show the original message' } 'quote in the chat' | Out-Null
   Check $true 'the quote is shown and the bar is gone'
-  # Several recipients: the plus next to the first one, and a chip for each further one.
-  Pick 'RecipientButton' 'GPT-6.3 Astra a401'; Pick 'RecipientAdd' 'GPT-6 Luna b402'; Pick 'RecipientAdd' 'Claude Opus 5.5 c924'
+  # Several recipients: @ notifies two, request asks the third; a chip for each, and a second pick takes one back.
+  # Who was notified stays for the next message; start this part with empty lists.
+  Check ([bool](Find-Text 'Remove GPT-6.3 Astra a401')) 'who was notified stays for the next message'
+  for ($n = 0; $n -lt 6; $n++) { $chip = @(Find-All ([Windows.Automation.AutomationElement]::ControlTypeProperty) ([Windows.Automation.ControlType]::Button) | Where-Object { $_.Current.Name -like 'Remove *' -and $_.Current.Name -notlike 'Remove the file*' })[0]; if (-not $chip) { break }; Press $chip; Start-Sleep -Milliseconds 300 }
+  Pick 'NotifyButton' 'GPT-6.3 Astra a401'; Pick 'NotifyButton' 'GPT-6 Luna b402'; Pick 'RequestButton' 'Claude Opus 5.5 c924'
   Press (Wait-Until { Find-Text 'Remove GPT-6 Luna b402' } 'chips')
   Wait-Until { -not (Find-Text 'Remove GPT-6 Luna b402') } 'removed chip' | Out-Null
-  Pick 'RecipientAdd' 'GPT-6 Luna b402'
+  Pick 'NotifyButton' 'GPT-6 Luna b402'; Wait-Until { Find-Text 'Remove GPT-6 Luna b402' } 'chip again' | Out-Null
+  Pick 'NotifyButton' 'GPT-6 Luna b402'; Wait-Until { -not (Find-Text 'Remove GPT-6 Luna b402') } 'unchecked in the list' | Out-Null
+  Pick 'NotifyButton' 'GPT-6 Luna b402'
   Fill 'MessageText' 'To three'; Press (Find 'SendButton')
   $state = Wait-Until { $now = Server-State; if ($now[0].text -eq 'To three') { $now } } 'message to three'
-  Check ($state[0].toAgentId -like '*a401' -and @($state[0].mentions).Count -eq 2 -and $state[0].mentions[0] -like '*c924') 'a message goes to several chosen recipients'
+  Check ($state[0].toAgentId -like '*a401' -and @($state[0].mentions).Count -eq 2 -and @($state[0].mentions) -like '*c924') 'a message goes to several chosen recipients'
+  Check ($state[0].kind -eq 'schedule' -and @($state[0].requests).Count -eq 1 -and $state[0].requests[0] -like '*c924') 'only the one chosen with request is asked to act'
   Wait-Until { -not (Find-Text 'Remove Claude Opus 5.5 c924') } 'cleared chips' | Out-Null
   # @ in the text: needs the keyboard focus, which Windows may refuse to a window in the background.
   function Type-At([string]$text, [string]$name) {
@@ -128,13 +135,13 @@ try {
     $false
   }
   if (Type-At '@c924' 'Claude Opus 5.5 c924') {
-    Wait-Until { (Find 'RecipientName').Current.Name -eq '@Claude Opus 5.5 c924' } 'recipient chosen with @' | Out-Null
-    Check ((Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq '') '@ at the beginning chooses the recipient'
+    Wait-Until { Find-Text 'Remove Claude Opus 5.5 c924' } 'recipient chosen with @' | Out-Null
+    Check ((Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq '@Claude Opus 5.5 c924 ') '@ in the text names and notifies an agent'
     if (Type-At 'Ask @b402' 'GPT-6 Luna b402') {
       Wait-Until { (Find 'MessageText').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'Ask @GPT-6 Luna b402 ' } 'mention in the text' | Out-Null
       Press (Find 'SendButton')
       $state = Wait-Until { $now = Server-State; if ($now[0].text -like 'Ask @GPT*') { $now } } 'message with a mention'
-      Check ($state[0].toAgentId -like '*c924' -and $state[0].mentions[0] -like '*b402') 'a later @ mentions someone else as well'
+      $to = @($state[0].toAgentId) + @($state[0].mentions); Check (@($to -like '*b402').Count -eq 1 -and @($to -like '*c924').Count -eq 0 -and $state[0].kind -eq 'message') 'a name taken out of the text is no longer notified'
     } else { 'skip the second @: the window lost the keyboard focus' }
   } else { 'skip @ completion: the window has no keyboard focus' }
   # Characters for the whole project, chosen in its settings.

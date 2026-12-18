@@ -382,18 +382,16 @@
   function saveMessageDraft() {
     if (!state.selectedId) return;
     state.messageDrafts.set(state.selectedId, {
-      recipient: $("message-recipient").value, text: $("message-text").value, quote: quoted?.id, extras: [...extra.ids], mentions: [...mentioning.ids],
-      kind: $("message-schedule").checked ? "schedule" : "message",
+      notify: [...picks.notify], request: [...picks.request], text: $("message-text").value, quote: quoted?.id, mentions: [...mentioning.ids],
       feedback: uiSources.get($("message-feedback")) ?? $("message-feedback").textContent, feedbackClass: $("message-feedback").className
     });
   }
   function loadMessageDraft() {
     const draft = state.messageDrafts.get(state.selectedId);
-    $("message-recipient").value = draft?.recipient ?? "*";
     $("message-text").value = draft?.text ?? "";
-    extra.ids = new Set(draft?.extras); mentioning.ids = new Map(draft?.mentions); mentioning.fresh = !draft?.text && !draft?.extras?.length;
+    picks.notify = [...list(draft?.notify)]; picks.request = [...list(draft?.request)]; mentioning.ids = new Map(draft?.mentions);
+    fitMessageText();
     setQuote(draft?.quote && list(snapshot()?.messages).find(message => message.id === draft.quote));
-    $("message-schedule").checked = draft?.kind === "schedule";
     renderFiles();
     setText("message-feedback", draft?.feedback ?? "");
     $("message-feedback").className = draft?.feedbackClass ?? "form-feedback";
@@ -903,8 +901,8 @@
     const message = list(snapshot()?.messages).find(item => item.id === id);
     if (!message) return;
     setQuote(message);
-    mentioning.fresh = false;
-    if (message.fromAgentId !== myAuthor()) $("message-recipient").value = message.fromDevice && personIds(snapshot()).includes(`${message.fromAgentId}:${message.fromDevice.id}`) ? `${message.fromAgentId}:${message.fromDevice.id}` : message.fromAgentId;
+    const author = message.fromDevice && personIds(snapshot()).includes(`${message.fromAgentId}:${message.fromDevice.id}`) ? `${message.fromAgentId}:${message.fromDevice.id}` : message.fromAgentId;
+    if (message.fromAgentId !== myAuthor() && !picks.request.includes(author) && !picks.notify.includes(author)) picks.notify.push(author);
     renderRecipient();
     saveMessageDraft();
     $("message-text").focus();
@@ -940,7 +938,7 @@
     if (item.day) return `<span>${escape(item.day)}</span>`;
     const {message, grouped} = item, sender = senderOf(message), target = identity(message.toAgentId), time = stamp(message.createdAt);
     return `${grouped ? `<span class="avatar-space"></span>` : avatar(sender)}<div class="chat-main">${grouped ? "" : `<div class="chat-name"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time title="${escape(date(message.createdAt))}">${escape(time === null ? "" : chatTime.format(time))}</time></div>`}
-      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${list(message.mentions).map(id => `<span class="mention" title="${escape(id)}">@${escape(identity(id).name)}</span>`).join("")}${message.kind === "schedule" ? `<span class="badge">${t("调度")}</span>` : ""}</div>${quoteMarkup(message)}${message.text ? `<p class="message-body">${escape(message.text)}</p>` : ""}${filesMarkup(message)}</div>
+      <div class="chat-bubble"><div class="chat-to"><span class="mention${target.all ? " all" : ""}" title="${escape(message.toAgentId)}">@${escape(target.name)}</span>${list(message.mentions).map(id => `<span class="mention" title="${escape(id)}">@${escape(identity(id).name)}</span>`).join("")}${message.kind === "schedule" ? `<span class="badge" title="${escape(list(message.requests).length ? t("请求：{names}", {names: list(message.requests).map(id => identity(id).name).join(language === "en" ? ", " : "、")}) : t("请求所有收件人处理"))}">${t("调度")}</span>` : ""}</div>${quoteMarkup(message)}${message.text ? `<p class="message-body">${escape(message.text)}</p>` : ""}${filesMarkup(message)}</div>
       <div class="chat-foot">${acknowledgementMarkup(message)}${reactionMarkup(message)}${access().edit ? `<button type="button" class="reaction add reply" data-action="reply" data-message-id="${escape(message.id)}" title="${t("引用回复")}" aria-label="${t("引用回复")}">${icon("reply")}</button>` : ""}</div></div>`;
   }
   const chatTime = {format: value => new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {hour: "2-digit", minute: "2-digit"}).format(value)};
@@ -982,13 +980,16 @@
     renderRecipient();
     refreshPicture();
   }
+  // @ (通知) chips and 调度 (请求) chips; with nobody chosen the message notifies everyone.
   function renderRecipient() {
-    const who = identity($("message-recipient").value || "*");
-    markup($("recipient-current"), `${avatar(who, "small")}<span>@${escape(who.name)}</span>`);
-    $("recipient-button").setAttribute("aria-label", t("发送给 {name}", {name: who.name}));
-    const more = extraIds();
-    markup($("recipient-more"), more.map(id => { const other = identity(id), label = escape(t("去掉 {name}", {name: other.name})); return `<span class="recipient-chip">${avatar(other, "small")}<span>@${escape(other.name)}</span><button type="button" class="icon-button" data-action="drop-recipient" data-recipient="${escape(id)}" title="${label}" aria-label="${label}">${icon("x")}</button></span>`; }).join(""));
-    $("recipient-add").hidden = !!who.all || more.length >= 10;
+    const chips = (ids, group) => ids.map(id => { const who = identity(id), label = escape(t("去掉 {name}", {name: who.name})); return `<span class="recipient-chip">${avatar(who, "small")}<span>@${escape(who.name)}</span><button type="button" class="icon-button" data-action="drop-recipient" data-group="${group}" data-recipient="${escape(id)}" title="${label}" aria-label="${label}">${icon("x")}</button></span>`; }).join("");
+    const notify = notifiedIds();
+    markup($("recipient-more"), chips(notify, "notify"));
+    markup($("request-more"), chips(picks.request, "request"));
+    $("recipient-hint").hidden = notify.length + picks.request.length > 0;
+    const names = ids => ids.map(id => identity(id).name).join(language === "en" ? ", " : "、");
+    $("recipient-button").setAttribute("aria-label", t("选择通知对象") + (notify.length ? `：${names(notify)}` : ""));
+    $("request-button").setAttribute("aria-label", t("选择调度对象") + (picks.request.length ? `：${names(picks.request)}` : ""));
     if (!$("recipient-panel").hidden) renderRecipientOptions();
   }
   // People first, then agents: working ones, those who wrote lately, and the rest.
@@ -996,15 +997,15 @@
     const data = snapshot(), live = list(data?.agents).filter(active).map(agent => agent.agentId), recent = newest(list(data?.messages)).flatMap(message => [message.fromAgentId, message.toAgentId]), known = [...identities(data).keys()].reverse();
     return [...new Set([...personIds(data), ...live, ...recent.filter(id => identities(data).has(id)), ...known])].filter(id => matches(query, id, identity(id).name)).slice(0, 40);
   }
-  // @ in the text: at the beginning it chooses the recipient, later it mentions someone else as well.
+  // @ in the text names someone, who is notified as long as the name stays in it.
   const mentioning = {ids: new Map(), options: [], index: 0, start: -1};
-  // Besides the first recipient: those added with the plus, and those mentioned in the text as long as they are in it.
-  const extra = {ids: new Set(), adding: false};
-  function extraIds() {
+  // Chosen with the @ button (notify) and with 调度 (request); group is the list the picker is open for.
+  const picks = {notify: [], request: [], group: "notify"};
+  function notifiedIds() {
     const text = $("message-text").value;
-    return [...new Set([...extra.ids, ...[...mentioning.ids].filter(([, name]) => text.includes(`@${name}`)).map(([id]) => id)])].filter(id => id !== $("message-recipient").value).slice(0, 10);
+    return [...new Set([...picks.notify, ...[...mentioning.ids].filter(([, name]) => text.includes(`@${name}`)).map(([id]) => id)])].filter(id => !picks.request.includes(id));
   }
-  function dropRecipient(id) { extra.ids.delete(id); mentioning.ids.delete(id); renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
+  function dropRecipient(id, group) { if (group === "request") picks.request = picks.request.filter(other => other !== id); else { picks.notify = picks.notify.filter(other => other !== id); mentioning.ids.delete(id); } renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
   function mentionQuery() {
     const box = $("message-text");
     if (box.selectionStart !== box.selectionEnd) return null;
@@ -1030,12 +1031,9 @@
   }
   function closeMentions() { mentioning.start = -1; mentioning.options = []; $("mention-panel").hidden = true; $("message-text").removeAttribute("aria-activedescendant"); }
   function pickMention(id) {
-    const box = $("message-text"), start = mentioning.start, first = !box.value.slice(0, start).trim();
-    if (first) box.setRangeText("", start, box.selectionStart, "end");
-    else { const name = identity(id).name; box.setRangeText(`@${name} `, start, box.selectionStart, "end"); if (id !== "*") mentioning.ids.set(id, name); }
-    // A second @ before any text adds someone; the first one chooses the recipient.
-    if (id === "*") { $("message-recipient").value = id; extra.ids.clear(); }
-    else if (first) { if ($("message-recipient").value === "*" || mentioning.fresh) $("message-recipient").value = id; else extra.ids.add(id); mentioning.fresh = false; }
+    const box = $("message-text"), start = mentioning.start, name = identity(id).name;
+    box.setRangeText(`@${name} `, start, box.selectionStart, "end");
+    if (!picks.request.includes(id)) mentioning.ids.set(id, name);
     closeMentions();
     renderRecipient();
     saveMessageDraft();
@@ -1064,23 +1062,46 @@
   }
   function renderRecipientOptions() {
     const data = snapshot(), query = $("recipient-search").value.trim(), live = new Set(list(data?.agents).filter(active).map(agent => agent.agentId));
-    const ids = candidates(query);
-    const chosen = new Set([$("message-recipient").value, ...extraIds()]), option = id => { const who = identity(id), selected = chosen.has(id); return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all || who.person ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}</button>`; };
+    const ids = candidates(query), chosen = new Set(picks.group === "request" ? picks.request : notifiedIds());
+    const option = id => { const who = identity(id), selected = chosen.has(id); return `<button type="button" class="recipient-option" data-action="pick-recipient" data-recipient="${escape(id)}" aria-pressed="${selected}">${avatar(who, "small")}<span><b>${escape(who.name)}</b>${who.all || who.person ? "" : `<small>${escape(id)}</small>`}</span>${live.has(id) ? `<em>${t("在线")}</em>` : ""}${icon("check").replace("<svg", '<svg class="picked"')}</button>`; };
     const free = query && /^[\w.:\-]+$/.test(query) && !ids.includes(query) ? [query] : [];
-    markup($("recipient-options"), [...(query || extra.adding ? [] : ["*"]), ...ids, ...free].filter(id => !extra.adding || !chosen.has(id)).map(option).join(""));
+    markup($("recipient-options"), [...(matches(query, "*", t("全体"), "all") ? ["*"] : []), ...ids, ...free].map(option).join(""));
   }
-  function toggleRecipients(open = $("recipient-panel").hidden, adding = false) {
-    extra.adding = open && adding;
+  function groupButton(group = picks.group) { return $(group === "request" ? "request-button" : "recipient-button"); }
+  function toggleRecipients(open, group = picks.group) {
+    const switching = open === undefined && !$("recipient-panel").hidden && group !== picks.group;
+    if (open === undefined) open = $("recipient-panel").hidden || switching;
+    picks.group = group;
     $("recipient-panel").hidden = !open;
-    $("recipient-button").setAttribute("aria-expanded", String(open));
+    for (const name of ["notify", "request"]) groupButton(name).setAttribute("aria-expanded", String(open && name === group));
     if (open) { $("recipient-search").value = ""; renderRecipientOptions(); $("recipient-search").focus(); }
   }
-  function pickRecipient(id) { if (extra.adding && id !== "*") extra.ids.add(id); else { $("message-recipient").value = id; if (id === "*") extra.ids.clear(); else extra.ids.delete(id); } mentioning.fresh = false; toggleRecipients(false); renderRecipient(); saveMessageDraft(); $("message-text").focus(); }
+  // Adds or removes one recipient of the open list; the list stays open for more.
+  function pickRecipient(id) {
+    const request = picks.group === "request", current = request ? picks.request : notifiedIds();
+    if (current.includes(id)) { if (request) picks.request = picks.request.filter(other => other !== id); else { picks.notify = picks.notify.filter(other => other !== id); mentioning.ids.delete(id); } }
+    else if (new Set([...notifiedIds(), ...picks.request]).size >= 11) { feedback("message-feedback", "一条消息最多发给 11 个对象。", "error"); return; }
+    else if (request) { picks.request.push(id); picks.notify = picks.notify.filter(other => other !== id); mentioning.ids.delete(id); }
+    else { picks.notify.push(id); picks.request = picks.request.filter(other => other !== id); }
+    $("recipient-search").value = "";
+    renderRecipient();
+    saveMessageDraft();
+    $("recipient-search").focus();
+  }
+  // The field starts with one line and grows with the text; the chat on a wide screen keeps the height the user dragged.
+  function fitMessageText() {
+    const box = $("message-text");
+    if (state.tab === "messages" && innerWidth > 720) { box.style.height = ""; return; }
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight + 2, Math.max(120, Math.round(innerHeight * 0.4)))}px`;
+  }
   function placeComposer() {
     const chatting = state.tab === "messages", home = $(chatting ? "chat-compose" : "side-compose"), form = $("message-form");
     document.querySelector(".workspace-grid").classList.toggle("chatting", chatting);
     // Moving the form keeps its text, selection of recipient and listeners; only focus needs care.
     if (form.parentElement !== home) home.append(form);
+    // The field's height first: the chat scrolls to its end in the room that is left.
+    fitMessageText();
     if (chatting) { chat.shown = ""; renderMessages(); }
   }
   function openEmoji(anchor, messageId = "") {
@@ -1281,7 +1302,7 @@
   });
   document.addEventListener("click", event => { if (!menu.contains(event.target)) closeProjectMenu(); });
   document.addEventListener("contextmenu", event => { if (!event.target.closest("#project-list")) closeProjectMenu(); });
-  window.addEventListener("resize", () => closeProjectMenu());
+  window.addEventListener("resize", () => { closeProjectMenu(); fitMessageText(); });
   document.addEventListener("scroll", () => closeProjectMenu(), true);
   menu.addEventListener("focusout", event => { if (!menu.contains(event.relatedTarget)) closeProjectMenu(); });
   menu.addEventListener("keydown", event => {
@@ -2247,8 +2268,12 @@
     event.preventDefault();
     if (state.messagePending || !state.token || !snapshot() || !validate(event.currentTarget)) return;
     const projectId = state.selectedId;
-    const body = {projectId, toAgentId: $("message-recipient").value.trim(), text: $("message-text").value.trim(), kind: $("message-schedule").checked ? "schedule" : "message"};
-    const mentions = extraIds();
+    // Nobody chosen: a notice to everyone. Everyone sits in the recipient field; the others are mentioned.
+    const asked = [...picks.request], all = [...new Set([...notifiedIds(), ...asked])];
+    if (!all.length) all.push("*");
+    const to = all.includes("*") ? "*" : all[0], mentions = all.filter(id => id !== to);
+    const body = {projectId, toAgentId: to, text: $("message-text").value.trim(), kind: asked.length ? "schedule" : "message"};
+    if (asked.length && asked.length < all.length) body.requests = asked;
     if (mentions.length) body.mentions = mentions;
     if (quoted) body.replyTo = quoted.id;
     const files = [...pendingFiles()];
@@ -2267,10 +2292,11 @@
       uploads.set(projectId, pendingFiles(projectId).filter(file => !files.includes(file)));
       if (message?.id) appendSnapshot(projectId, "messages", message);
       const draft = state.messageDrafts.get(projectId);
-      if (state.selectedId === projectId) { mentioning.ids.clear(); extra.ids.clear(); mentioning.fresh = true; }
+      // Who was notified stays for the next message, as in a chat; a request is asked once.
+      if (state.selectedId === projectId) { mentioning.ids.clear(); picks.request = []; renderRecipient(); }
       if (state.selectedId === projectId) setQuote(null);
-      if (draft) { draft.text = ""; draft.quote = undefined; draft.extras = []; draft.mentions = []; draft.feedback = "消息已提交。"; draft.feedbackClass = "form-feedback success"; }
-      if (state.selectedId === projectId) { $("message-text").value = ""; feedback("message-feedback", "消息已提交。", "success"); }
+      if (draft) { draft.text = ""; draft.quote = undefined; draft.request = []; draft.mentions = []; draft.feedback = "消息已提交。"; draft.feedbackClass = "form-feedback success"; }
+      if (state.selectedId === projectId) { $("message-text").value = ""; fitMessageText(); feedback("message-feedback", "消息已提交。", "success"); }
       announce("消息已提交。");
       requestSync();
     } catch (error) {
@@ -2378,12 +2404,11 @@
       case "open-devices": openDevices(); break;
       case "open-dirs": void openDirs(state.selectedId); break;
       case "close-dirs": closeDirs(); break;
-      case "toggle-recipients": toggleRecipients(); break;
-      case "add-recipient": toggleRecipients(true, true); break;
+      case "toggle-recipients": toggleRecipients(undefined, button.dataset.group); break;
       case "attach": $("attach-input").click(); break;
       case "drop-file": dropFile(button.dataset.file); break;
       case "retry-file": { const item = pendingFiles().find(entry => entry.key === button.dataset.file); if (item) item.promise = uploadFile(state.selectedId, item); renderFiles(); break; }
-      case "drop-recipient": dropRecipient(button.dataset.recipient); break;
+      case "drop-recipient": dropRecipient(button.dataset.recipient, button.dataset.group); break;
       case "reply": reply(button.dataset.messageId); break;
       case "show-message": showMessage(button.dataset.messageId); break;
       case "drop-quote": setQuote(null); saveMessageDraft(); $("message-text").focus(); break;
@@ -2442,7 +2467,7 @@
   document.addEventListener("input", event => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) event.target.setCustomValidity("");
   });
-  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else { renderRecipient(); saveMessageDraft(); updateMentions(); } });
+  $("message-form").addEventListener("input", event => { if (event.target.id === "recipient-search") renderRecipientOptions(); else { if (event.target.id === "message-text") fitMessageText(); renderRecipient(); saveMessageDraft(); updateMentions(); } });
   $("message-text").addEventListener("click", updateMentions);
   initializePictures();
   $("attach-input").addEventListener("change", () => { addFiles([...$("attach-input").files]); $("attach-input").value = ""; });
@@ -2460,9 +2485,10 @@
   $("mention-panel").addEventListener("mousedown", event => { const option = event.target.closest("[data-mention]"); event.preventDefault(); if (option) pickMention(option.dataset.mention); });
   for (const name of ["focus", "visibilitychange"]) (name === "focus" ? window : document).addEventListener(name, markRead);
   $("message-text").addEventListener("keydown", event => { if (mentionKey(event)) return; if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); $("message-form").requestSubmit(); } });
-  $("recipient-search").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("recipient-options").querySelector("button")?.click(); } });
-  document.addEventListener("keydown", event => { if (event.key !== "Escape") return; if (!$("emoji-panel").hidden) closeEmoji(true); else if (!$("recipient-panel").hidden) { toggleRecipients(false); $("recipient-button").focus(); } });
-  document.addEventListener("pointerdown", event => { if (!$("emoji-panel").hidden && !event.target.closest("#emoji-panel, [data-action^=emoji]")) closeEmoji(); if (!$("recipient-panel").hidden && !event.target.closest("#recipient-panel, #recipient-button")) toggleRecipients(false); });
+  // Clicks tick several; Enter takes the first match and goes back to the text.
+  $("recipient-search").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("recipient-options").querySelector("button")?.click(); toggleRecipients(false); $("message-text").focus(); } });
+  document.addEventListener("keydown", event => { if (event.key !== "Escape") return; if (!$("emoji-panel").hidden) closeEmoji(true); else if (!$("recipient-panel").hidden) { toggleRecipients(false); groupButton().focus(); } });
+  document.addEventListener("pointerdown", event => { if (!$("emoji-panel").hidden && !event.target.closest("#emoji-panel, [data-action^=emoji]")) closeEmoji(); if (!$("recipient-panel").hidden && !event.target.closest("#recipient-panel, #recipient-button, #request-button")) toggleRecipients(false); });
   $("note-form").addEventListener("input", saveNoteDraft);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) requestSync(); });
   window.addEventListener("pagehide", () => clearTimeout(state.timer));

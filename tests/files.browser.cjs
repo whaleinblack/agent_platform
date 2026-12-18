@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
   const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name)});},until=async(check,what)=>{for(const end=Date.now()+10000;Date.now()<end;){if(await check())return;await new Promise(r=>setTimeout(r,50));}throw Error('Timed out: '+what);},last=()=>c.state.messages.at(-1),chips=()=>page.locator('#message-files .file-chip > span').allInnerTexts();
   const picture=await fs.readFile(path.resolve(__dirname,'../public/avatars/gemini-portrait.jpg')),big=Buffer.alloc(700_000,'a');
   // The plus attaches; the @ next to the recipient adds people.
-  assert.equal(await page.locator('#attach-button svg.lucide-plus').count(),1);assert.equal(await page.locator('#recipient-add svg.lucide-at-sign').count(),1);
+  assert.equal(await page.locator('#attach-button svg.lucide-plus').count(),1);assert.equal(await page.locator('#recipient-button svg.lucide-at-sign').count(),1);assert.equal(await page.locator('#request-button svg.lucide-list-checks').count(),1);
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#attach-button')]);await chooser.setFiles([{name:'gemini.jpg',mimeType:'image/jpeg',buffer:picture},{name:'日志.txt',mimeType:'text/plain',buffer:big},{name:'empty.txt',mimeType:'text/plain',buffer:Buffer.alloc(0)},{name:'huge.bin',mimeType:'application/octet-stream',buffer:Buffer.alloc(10*1024*1024+1)}]);
   assert.deepEqual(await chips(),['gemini.jpg','日志.txt']);assert.match(await page.locator('#message-feedback').innerText(),/huge\.bin 超过 10 MB/);
   // Dropped on the chat, pasted into the text, and dropped outside, where nothing happens.

@@ -23,7 +23,10 @@ namespace AgentDesk
         readonly ObservableCollection<ChatEntry> chatItems = new ObservableCollection<ChatEntry>();
         readonly ObservableCollection<MessageItem> recentItems = new ObservableCollection<MessageItem>();
         readonly ObservableCollection<RecipientItem> recipientItems = new ObservableCollection<RecipientItem>();
-        string recipientId = "*", chatProject = "", chatShown = "", emojiMessage = "";
+        // @ (通知): the message waits in the inbox and wakes nobody. 调度 (请求): the recipients act on it and are woken.
+        readonly List<string> notified = new List<string>(), asked = new List<string>();
+        readonly ObservableCollection<RecipientItem> notifyItems = new ObservableCollection<RecipientItem>(), askItems = new ObservableCollection<RecipientItem>();
+        string pickingGroup = "notify", chatProject = "", chatShown = "", emojiMessage = "";
         int chatLimit = 80;
         // What this server can do; controls for anything newer stay hidden or disabled.
         Dictionary<string, object> capabilities;
@@ -40,7 +43,8 @@ namespace AgentDesk
             RecentMessages.ItemsSource = recentItems;
             RecipientOptions.ItemsSource = recipientItems;
             MentionOptions.ItemsSource = mentionItems;
-            RecipientMore.ItemsSource = extraItems;
+            NotifyChips.ItemsSource = notifyItems;
+            RequestChips.ItemsSource = askItems;
             InitializeFiles();
             MessageText.TextChanged += OnMessageText;
             MessageText.SelectionChanged += OnMessageText;
@@ -100,7 +104,7 @@ namespace AgentDesk
             return new MessageItem
             {
                 Id = id, From = Identities.SenderOf(Snapshot(), m, MyAuthor()), To = Person(J.Str(m, "toAgentId")), Others = string.Join(" ", J.Strs(m, "mentions").Select(other => Person(other).Mention)), ForMe = ForMe(m) && from != MyAuthor(),
-                QuoteId = J.Str(J.Obj(m, "replyTo"), "id"), QuoteName = J.Obj(m, "replyTo") is Dictionary<string, object> quote ? Identities.SenderOf(Snapshot(), quote, MyAuthor()).Name : "", QuoteText = J.Str(J.Obj(m, "replyTo"), "text"), Schedule = J.Str(m, "kind") == "schedule", Text = J.Str(m, "text"),
+                QuoteId = J.Str(J.Obj(m, "replyTo"), "id"), QuoteName = J.Obj(m, "replyTo") is Dictionary<string, object> quote ? Identities.SenderOf(Snapshot(), quote, MyAuthor()).Name : "", QuoteText = J.Str(J.Obj(m, "replyTo"), "text"), Schedule = J.Str(m, "kind") == "schedule", RequestTip = J.Arr(m, "requests").Any() ? I18n.T("请求：{names}", "names", Join(J.Strs(m, "requests").Select(id => Person(id).Name))) : I18n.T("请求所有收件人处理"), Text = J.Str(m, "text"),
                 Time = time is DateTime at ? at.ToLocalTime().ToString("HH:mm", I18n.Culture) : "", TimeTip = Format.Date(time), Ago = Format.Relative(time),
                 Mine = from == MyAuthor(), Grouped = grouped, Readers = readers, Delivery = I18n.T(readers.Count > 0 ? "已确认：" : "等待确认"),
                 Reactions = new ValueList<ReactionItem>(reactions), CanReact = edit,
@@ -174,14 +178,17 @@ namespace AgentDesk
         }
 
         // ---------- recipients ----------
-        void SetRecipient(string id) { recipientId = string.IsNullOrEmpty(id) ? "*" : id; RenderRecipient(); }
+        // Everyone notified: chosen with @ and named in the text, unless also asked with 调度.
+        List<string> Notified() => notified.Concat(mentioned.Where(pair => MessageText.Text.Contains("@" + pair.Value)).Select(pair => pair.Key)).Where(id => !asked.Contains(id)).Distinct().ToList();
+        RecipientItem Chip(string id) => new RecipientItem { Id = id, Who = Person(id), Online = I18n.T("去掉 {name}", "name", Person(id).Name) };
         void RenderRecipient()
         {
-            var who = Person(recipientId);
-            RecipientAvatar.Who = who;
-            RecipientName.Text = who.Mention;
-            AutomationProperties.SetName(RecipientButton, I18n.T("发送给 {name}", "name", who.Name));
-            RenderExtras();
+            var notify = Notified();
+            Collections.Reconcile(notifyItems, notify.Select(Chip).ToList(), (current, incoming) => current.CopyFrom(incoming));
+            Collections.Reconcile(askItems, asked.Select(Chip).ToList(), (current, incoming) => current.CopyFrom(incoming));
+            RecipientHint.Visibility = notify.Count == 0 && asked.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            AutomationProperties.SetName(NotifyButton, I18n.T("选择通知对象") + (notify.Count > 0 ? "：" + Join(notify.Select(id => Person(id).Name)) : ""));
+            AutomationProperties.SetName(RequestButton, I18n.T("选择调度对象") + (asked.Count > 0 ? "：" + Join(asked.Select(id => Person(id).Name)) : ""));
             if (RecipientPopup.IsOpen) RenderRecipientOptions();
         }
         void RenderRecipientOptions()
@@ -189,16 +196,17 @@ namespace AgentDesk
             var query = RecipientSearch.Text.Trim();
             var live = new HashSet<string>(J.Objs(Snapshot(), "agents").Where(Active).Select(a => J.Str(a, "agentId")));
             var ids = Candidates(query);
-            var chosen = new HashSet<string>(Mentions(MessageText.Text, recipientId)) { recipientId };
-            if (addingRecipient) ids.RemoveAll(chosen.Contains);
-            else if (query == "") ids.Insert(0, "*");
+            if (Matches(query, "*", I18n.T("全体"), "all")) ids.Insert(0, "*");
             if (query != "" && Regex.IsMatch(query, @"^[\w.:\-]+$") && !ids.Contains(query)) ids.Add(query);
+            var chosen = new HashSet<string>(pickingGroup == "request" ? asked : Notified());
             Collections.Reconcile(recipientItems, ids.Select(id => new RecipientItem { Id = id, Who = Person(id), Online = live.Contains(id) ? I18n.T("在线") : "", Selected = chosen.Contains(id) }).ToList(), (current, incoming) => current.CopyFrom(incoming));
         }
-        void OnRecipientButton(object sender, RoutedEventArgs e) => OpenRecipients(false);
-        void OpenRecipients(bool adding)
+        void OnNotifyButton(object sender, RoutedEventArgs e) => OpenRecipients("notify", NotifyButton);
+        void OnRequestButton(object sender, RoutedEventArgs e) => OpenRecipients("request", RequestButton);
+        void OpenRecipients(string group, UIElement anchor)
         {
-            addingRecipient = adding;
+            pickingGroup = group;
+            RecipientPopup.PlacementTarget = anchor;
             RecipientSearch.Text = "";
             RecipientPopup.IsOpen = true;
             RenderRecipientOptions();
@@ -207,22 +215,25 @@ namespace AgentDesk
         void OnRecipientSearch(object sender, TextChangedEventArgs e) { if (RecipientPopup.IsOpen) RenderRecipientOptions(); }
         void OnRecipientKey(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { RecipientPopup.IsOpen = false; RecipientButton.Focus(); e.Handled = true; }
-            else if (e.Key == Key.Enter && recipientItems.Count > 0) { PickRecipient(recipientItems[0].Id); e.Handled = true; }
+            if (e.Key == Key.Escape) { RecipientPopup.IsOpen = false; (pickingGroup == "request" ? RequestButton : NotifyButton).Focus(); e.Handled = true; }
+            // Clicks tick several; Enter takes the first match and goes back to the text.
+            else if (e.Key == Key.Enter && recipientItems.Count > 0) { PickRecipient(recipientItems[0].Id); RecipientPopup.IsOpen = false; MessageText.Focus(); e.Handled = true; }
         }
         void OnPickRecipient(object sender, RoutedEventArgs e) => PickRecipient((string)((FrameworkElement)sender).Tag);
+        // Adds or removes one recipient of the group being chosen; the list stays open for more.
         void PickRecipient(string id)
         {
-            RecipientPopup.IsOpen = false;
-            if (addingRecipient && id != "*") { if (!extras.Contains(id)) extras.Add(id); }
-            else if (id == "*") extras.Clear();
-            else extras.Remove(id);
-            SetRecipient(addingRecipient && id != "*" ? recipientId : id);
-            addingRecipient = false;
-            freshRecipient = false;
+            var request = pickingGroup == "request";
+            var group = request ? asked : notified;
+            if ((request ? asked : Notified()).Contains(id)) { group.Remove(id); if (!request) mentioned.Remove(id); }
+            else if (Notified().Concat(asked).Distinct().Count() >= 11) { Feedback(MessageFeedback, "一条消息最多发给 11 个对象。", "error"); return; }
+            else { group.Add(id); if (request) { notified.Remove(id); mentioned.Remove(id); } else asked.Remove(id); }
+            RecipientSearch.Text = "";
+            RenderRecipient();
             SaveMessageDraft();
-            MessageText.Focus();
         }
+        void OnDropNotify(object sender, RoutedEventArgs e) { var id = (string)((FrameworkElement)sender).Tag; notified.Remove(id); mentioned.Remove(id); RenderRecipient(); SaveMessageDraft(); MessageText.Focus(); }
+        void OnDropRequest(object sender, RoutedEventArgs e) { asked.Remove((string)((FrameworkElement)sender).Tag); RenderRecipient(); SaveMessageDraft(); MessageText.Focus(); }
 
         // ---------- emoji ----------
         void OnMessageKey(object sender, KeyEventArgs e)

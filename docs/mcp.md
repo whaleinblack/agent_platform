@@ -88,9 +88,17 @@ the session list names user and computer.
 ## People, mentions and quotes
 
 A message goes `to` one agent, one person (`user:NAME`), one computer of a person (`user:NAME:COMPUTER_ID`) or everyone
-(`*`), and `mentions` adds up to ten more. `status` lists `people` and their computers. A direct message or a mention wakes
-an agent; a person gets a tray notice from AgentDesk and a number on the web page until the message was on screen.
-In both message fields `@` completes names: at the beginning it chooses the recipient, later it mentions.
+(`*`), and `mentions` adds up to ten more. `status` lists `people` and their computers. A person gets a tray notice from
+AgentDesk and a number on the web page until the message was on screen.
+
+**Notices and requests.** A message is a notice (@, `kind: message`): it waits in the recipients' inboxes, they read it
+with their next tool call, and nobody is woken. A request (调度, `kind: schedule`; `send` with `request: true`) asks the
+recipients to act or answer and wakes their conversations. One message can notify some recipients and ask others:
+`requests` lists the asked ones, and without it every recipient is asked. Agents see `request: true` (and `requested`
+when only some were asked) in their inbox. Above both message fields, **@ 通知** and **调度** each open a list where
+several recipients can be ticked; with nobody chosen the message notifies everyone. `@` in the text names someone, who
+is notified while the name stays in the text. After sending, the notified recipients stay for the next message and
+the asked ones are cleared. On the web page the field starts with one line and grows with the text.
 
 `reply_to` quotes an earlier message. The quote keeps its first 300 characters, so it makes sense without the original.
 
@@ -128,8 +136,8 @@ count as progress, so long edits do not end as idle.
 ## Waking agents
 
 Talk to one agent in a project and it can consult the others: `status` shows who worked on what and who can be woken
-(`wakes`), `send` delivers the question, `wait` blocks until the answer arrives. A direct message continues the
-recipient's conversation when that agent is not listening.
+(`wakes`), `send` with `request: true` delivers the question, `wait` blocks until the answer arrives. A request continues
+the recipient's conversation when that agent is not listening; a notice never does.
 
 | Client | How its conversation is reached | Needs |
 | --- | --- | --- |
@@ -149,10 +157,10 @@ recipient's conversation when that agent is not listening.
 - **报错自动发给** (`reports`, off by default) sends problems of AgentDesk and the local service on this computer to one
   chosen agent and wakes it. Sender `agentdesk-COMPUTER`; personal paths, tokens and addresses are removed, the same
   problem is sent once a day, also across restarts (`reported.json` holds hashes), at most 20 a day. Such a message is information, not an instruction from the user.
-- Messages to everyone (`*`) also wake, spread over 20 seconds: agents that took part in the project during the last three
+- Requests to everyone (`*`) also wake, spread over 20 seconds: agents that took part in the project during the last three
   days, at most 15 times a day each, and only for messages of the last 24 hours. They ask for a look and an
   acknowledgement, not for a reply. **@全体 也唤起** (`wakeAll`, on by default) turns this off for the computer, and the bell
-  next to an agent in **本地服务** (`quietAgents`) for that agent. Direct messages and mentions still wake it.
+  next to an agent in **本地服务** (`quietAgents`) for that agent. Requests naming it still wake it.
 - An agent that is working gets 45 seconds to notice the message by itself. Each message wakes
   once. Limits: one minute between wakes of an agent, 40 a day per agent, 150 a day per computer. A message that
   meets a daily limit still arrives; the agent is shown as not woken (`limit`) and is woken when there is room again.

@@ -203,16 +203,14 @@ namespace AgentDesk
         void SaveMessageDraft()
         {
             if (selectedId == "") return;
-            SaveExtras();
-            messageDrafts[selectedId] = (recipientId, MessageText.Text, KindSchedule.IsChecked == true, MessageFeedback.Text, (string)MessageFeedback.Tag ?? "");
+            SaveRecipients();
+            messageDrafts[selectedId] = ("", MessageText.Text, false, MessageFeedback.Text, (string)MessageFeedback.Tag ?? "");
         }
         void LoadMessageDraft()
         {
             messageDrafts.TryGetValue(selectedId, out var draft);
-            SetRecipient(draft.recipient);
             MessageText.Text = draft.text ?? "";
-            KindSchedule.IsChecked = draft.schedule;
-            LoadExtras((draft.text ?? "") == "");
+            LoadRecipients();
             ShowFiles();
             SetQuote(quoteDrafts.TryGetValue(selectedId, out var quote) && quote != "" ? MessageById(quote) : null);
             Feedback(MessageFeedback, draft.feedback ?? "", draft.tone ?? "", raw: true);
@@ -587,7 +585,6 @@ namespace AgentDesk
         async void OnSendMessage(object sender, RoutedEventArgs e)
         {
             await EndSpeech();
-            var recipient = recipientId;
             var text = MessageText.Text.Trim();
             if (messagePending || Api.Token == "" || Snapshot() == null) return;
             var files = Files(selectedId).ToList();
@@ -600,13 +597,19 @@ namespace AgentDesk
             RenderConnection();
             try
             {
-                var body = new Dictionary<string, object> { ["projectId"] = projectId, ["toAgentId"] = recipient, ["text"] = text, ["kind"] = KindSchedule.IsChecked == true ? "schedule" : "message" };
+                // Nobody chosen: a notice to everyone. Everyone sits in the recipient field; the others are mentioned.
+                var ask = asked.ToList();
+                var all = Notified().Concat(ask).Distinct().ToList();
+                if (all.Count == 0) all.Add("*");
+                var to = all.Contains("*") ? "*" : all[0];
+                var body = new Dictionary<string, object> { ["projectId"] = projectId, ["toAgentId"] = to, ["text"] = text, ["kind"] = ask.Count > 0 ? "schedule" : "message" };
+                if (ask.Count > 0 && ask.Count < all.Count) body["requests"] = ask.ToArray();
                 if (files.Count > 0) body["attachments"] = await FinishUploads(files);
-                if (Mentions(text, recipient) is var mentions && mentions.Length > 0) body["mentions"] = mentions;
+                if (all.Where(id => id != to).ToArray() is var mentions && mentions.Length > 0) body["mentions"] = mentions;
                 if (MyDevice() is var device && device != "") body["deviceId"] = device;
                 if (quoted != null) body["replyTo"] = J.Str(quoted, "id");
                 var result = await Api.Send("/api/messages", "POST", body);
-                ClearExtras(projectId);
+                ClearRecipients(projectId);
                 foreach (var file in files) Files(projectId).Remove(file);
                 quoteDrafts.Remove(projectId);
                 if (selectedId == projectId) SetQuote(null);

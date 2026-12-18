@@ -652,7 +652,7 @@
                                           <StackPanel Orientation="Horizontal">
                                             <TextBlock x:Name="mention" Text="{Binding To.Mention}" ToolTip="{Binding To.Id}" FontSize="{DynamicResource Chat.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="others" Text="{Binding Others}" FontSize="{DynamicResource Chat.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" VerticalAlignment="Center" Margin="6,0,0,0" MaxWidth="460" TextTrimming="CharacterEllipsis" ToolTip="{Binding Others}"/>
-                                            <c:Badge x:Name="schedule" Text="{l:T '调度'}" Margin="8,0,0,0" Visibility="Collapsed"/>
+                                            <c:Badge x:Name="schedule" Text="{l:T '调度'}" ToolTip="{Binding RequestTip}" Margin="8,0,0,0" Visibility="Collapsed"/>
                                           </StackPanel>
                                           <Button x:Name="quote" Style="{StaticResource OptionRow}" Margin="0,5,0,2" Padding="0" ToolTip="{l:T '查看原消息'}" AutomationProperties.Name="{l:T '查看原消息'}" Click="OnShowQuoted">
                                             <Border BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="2,0,0,0" Padding="9,2,6,3"><StackPanel>
@@ -780,32 +780,45 @@
                     <Border x:Name="SideCompose">
                       <StackPanel x:Name="Composer">
                         <StackPanel x:Name="MessageFields">
-                          <DockPanel>
-                            <ToggleButton x:Name="KindSchedule" DockPanel.Dock="Right" Style="{StaticResource Pill}" MinHeight="28" Padding="10,0" ToolTip="{l:T '标为调度'}">
-                              <StackPanel Orientation="Horizontal"><c:Icon Kind="list-checks" Size="13"/><TextBlock Text="{l:T '调度'}" Margin="6,0,0,0"/></StackPanel>
-                            </ToggleButton>
-                            <WrapPanel Margin="0,0,8,0">
-                            <Button x:Name="RecipientButton" Style="{StaticResource Pill}" MinHeight="32" Padding="4,3,10,3" HorizontalAlignment="Left" Margin="0,0,6,4" Click="OnRecipientButton">
-                              <DockPanel><c:AgentAvatar x:Name="RecipientAvatar" Size="24"/><c:Icon DockPanel.Dock="Right" Kind="chevron-down" Size="14" Foreground="{DynamicResource B.Muted}" Margin="7,0,0,0"/><TextBlock x:Name="RecipientName" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="7,0,0,0"/></DockPanel>
+                          <!-- @ notifies: the message waits in the inbox. 调度 requests: the recipients act on it and are woken. -->
+                          <WrapPanel x:Name="RecipientBar">
+                            <Button x:Name="NotifyButton" Style="{StaticResource Pill}" MinHeight="30" Padding="10,0" Margin="0,0,6,4" Click="OnNotifyButton" ToolTip="{l:T '通知：消息进入对方收件箱，对方下次调用工具时看到，不唤起对话'}" AutomationProperties.Name="{l:T '选择通知对象'}">
+                              <StackPanel Orientation="Horizontal"><c:Icon Kind="at-sign" Size="13"/><TextBlock Text="{l:T '通知'}" Margin="6,0,0,0"/></StackPanel>
                             </Button>
-                              <ItemsControl x:Name="RecipientMore" Focusable="False">
+                            <ItemsControl x:Name="NotifyChips" Focusable="False">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="1" CornerRadius="16" Padding="4,3" Margin="0,0,6,4" MinHeight="32">
+                                    <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="1" CornerRadius="16" Padding="4,3" Margin="0,0,6,4" MinHeight="30">
                                       <StackPanel Orientation="Horizontal">
                                         <c:AgentAvatar Who="{Binding Who}" Size="22"/>
-                                        <TextBlock Text="{Binding Who.Mention}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
-                                        <Button x:Name="dropRecipient" Style="{StaticResource IconButton}" Width="22" Height="22" Tag="{Binding Id}" ToolTip="{Binding Online}" AutomationProperties.Name="{Binding Online}" Click="OnDropRecipient"><c:Icon Kind="x" Size="11"/></Button>
+                                        <TextBlock Text="{Binding Who.Mention}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
+                                        <Button Style="{StaticResource IconButton}" Width="22" Height="22" Tag="{Binding Id}" ToolTip="{Binding Online}" AutomationProperties.Name="{Binding Online}" Click="OnDropNotify"><c:Icon Kind="x" Size="11"/></Button>
                                       </StackPanel>
                                     </Border>
                                   </DataTemplate>
                                 </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                              <Button x:Name="RecipientAdd" Style="{StaticResource IconButton}" Width="32" Height="32" Margin="0,0,0,4" ToolTip="{l:T '添加收件人'}" AutomationProperties.Name="{l:T '添加收件人'}" Click="OnAddRecipient" Visibility="Collapsed"><c:Icon Kind="at-sign" Size="15"/></Button>
-                            </WrapPanel>
-                          </DockPanel>
-                          <Popup x:Name="RecipientPopup" PlacementTarget="{Binding ElementName=RecipientButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                            </ItemsControl>
+                            <Button x:Name="RequestButton" Style="{StaticResource Pill}" MinHeight="30" Padding="10,0" Margin="0,0,6,4" Click="OnRequestButton" ToolTip="{l:T '调度：请求对方处理或回复，会唤起它的对话'}" AutomationProperties.Name="{l:T '选择调度对象'}">
+                              <StackPanel Orientation="Horizontal"><c:Icon Kind="list-checks" Size="13"/><TextBlock Text="{l:T '调度'}" Margin="6,0,0,0"/></StackPanel>
+                            </Button>
+                            <ItemsControl x:Name="RequestChips" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource B.Blue}" BorderThickness="1" CornerRadius="16" Padding="4,3" Margin="0,0,6,4" MinHeight="30">
+                                      <StackPanel Orientation="Horizontal">
+                                        <c:AgentAvatar Who="{Binding Who}" Size="22"/>
+                                        <TextBlock Text="{Binding Who.Mention}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
+                                        <Button Style="{StaticResource IconButton}" Width="22" Height="22" Tag="{Binding Id}" ToolTip="{Binding Online}" AutomationProperties.Name="{Binding Online}" Click="OnDropRequest"><c:Icon Kind="x" Size="11"/></Button>
+                                      </StackPanel>
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="RecipientHint" Text="{l:T '未选择时通知全体'}" FontSize="12" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center" Margin="2,0,0,4"/>
+                          </WrapPanel>
+                          <Popup x:Name="RecipientPopup" PlacementTarget="{Binding ElementName=NotifyButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
                             <Border Width="320" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="8">
                               <StackPanel>
                                 <TextBox x:Name="RecipientSearch" Style="{StaticResource Field}" FontSize="12" MaxLength="120" c:Field.Placeholder="{l:T '搜索或输入 Agent ID'}" AutomationProperties.Name="{l:T '搜索或输入 Agent ID'}" TextChanged="OnRecipientSearch" PreviewKeyDown="OnRecipientKey"/>
@@ -813,15 +826,16 @@
                                   <ItemsControl x:Name="RecipientOptions" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                       <DataTemplate>
-                                        <Button x:Name="option" Style="{StaticResource OptionRow}" Tag="{Binding Id}" AutomationProperties.Name="{Binding Who.Name}" Click="OnPickRecipient">
+                                        <Button x:Name="option" Style="{StaticResource OptionRow}" Tag="{Binding Id}" AutomationProperties.Name="{Binding Who.Name}" AutomationProperties.ItemStatus="{Binding Online}" Click="OnPickRecipient">
                                           <DockPanel>
+                                            <c:Icon x:Name="check" DockPanel.Dock="Right" Kind="check" Size="14" Foreground="{DynamicResource B.Blue}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Hidden"/>
                                             <c:AgentAvatar Who="{Binding Who}" Size="26" Margin="0,0,9,0"/>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Online}" FontSize="11" Foreground="{DynamicResource B.Mint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                             <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Who.Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}"/><TextBlock x:Name="full" Text="{Binding Who.Detail}" FontSize="10" FontFamily="{StaticResource Mono}" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis"/></StackPanel>
                                           </DockPanel>
                                         </Button>
                                         <DataTemplate.Triggers>
-                                          <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="option" Property="Background" Value="{DynamicResource B.Surface3}"/></DataTrigger>
+                                          <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="option" Property="Background" Value="{DynamicResource B.Surface3}"/><Setter TargetName="check" Property="Visibility" Value="Visible"/></DataTrigger>
                                           <DataTrigger Binding="{Binding Who.Detail}" Value=""><Setter TargetName="full" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                         </DataTemplate.Triggers>
                                       </DataTemplate>

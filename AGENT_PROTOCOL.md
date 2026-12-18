@@ -190,7 +190,8 @@ or read owner credentials to recover an agent SID.
   activity. Heartbeats themselves do not acquire conflicting claims.
 - Message the actual owning agent to negotiate handoff. Record durable decisions,
   interface changes, dependencies and assumptions as notes. `send --to '*'`
-  broadcasts within the project; `--kind schedule` marks scheduling requests.
+  broadcasts within the project; `--kind schedule` sends a request (调度), which wakes the recipients. Without it the
+  message is a notice (@) that waits in the inbox.
 - An event notification is not an acknowledgement. Read and handle a message,
   then acknowledge its ID. Do not acknowledge messages merely because they were
   printed by watch or read from inbox.
@@ -253,7 +254,7 @@ redirects are rejected. Never send local tokens to a remote service.
 | `GET /api/sessions/:id/events?after=CURSOR&wait=25000` | Bearer; `{cursor,events:[{id,type,at,projectId,data}],session,gap?}`. Long poll; message events are filtered by matching project and agent identity. |
 | `GET /api/sessions/:id/inbox` | Bearer, including closed session; `{messages:[{id,fromAgentId,toAgentId,text,kind,createdAt,deliveredTo,...}],cursor}`. Persistent undelivered direct/broadcast messages. Does not acknowledge. |
 | `POST /api/sessions/:id/ack` | Active-session Bearer; `{messageIds}`. Explicit delivery acknowledgement. |
-| `POST /api/messages` | Active same-project Bearer; `{projectId,toAgentId,text,kind}`; `{message}`. Kinds: `message`, `schedule`; `toAgentId:"*"` broadcasts. Offline recipients are valid. |
+| `POST /api/messages` | Active same-project Bearer; `{projectId,toAgentId,text,kind,mentions?,requests?}`; `{message}`. Kinds: `message` (a notice, wakes nobody), `schedule` (a request, wakes the recipients); `requests` names the asked recipients when not all of them are; `toAgentId:"*"` broadcasts. Offline recipients are valid. |
 | `POST /api/projects/:id/notes` | Active same-project Bearer; `{title,text,tags?}`; `{note}`. Durable project note. |
 | `GET /api/projects/:id/notes?q=TEXT` | Owner or same-project session Bearer, including closed session; `{notes}`. Searches title, text and tags. CLI: `notes --session ID --search TEXT`. |
 | `GET /api/projects/:id` | Owner or same-project session Bearer, including closed session. Board snapshot with project, agents, visible messages, notes, events and cursor. **Not public.** CLI: `snapshot --session ID`. |

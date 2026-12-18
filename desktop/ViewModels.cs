@@ -128,6 +128,8 @@ namespace AgentDesk
         public string Ago { get => ago; set => Set(ref ago, value); }
         public string Delivery { get => delivery; set => Set(ref delivery, value); }
         public bool Schedule { get => schedule; set => Set(ref schedule, value); }
+        string requestTip;
+        public string RequestTip { get => requestTip; set => Set(ref requestTip, value); }
         public bool Mine { get => mine; set => Set(ref mine, value); }
         public bool Grouped { get => grouped; set => Set(ref grouped, value); }
         public bool CanReact { get => canReact; set => Set(ref canReact, value); }
@@ -138,7 +140,7 @@ namespace AgentDesk
         public override void Update(ChatEntry entry)
         {
             var o = (MessageItem)entry;
-            From = o.From; To = o.To; Others = o.Others; ForMe = o.ForMe; QuoteId = o.QuoteId; QuoteName = o.QuoteName; QuoteText = o.QuoteText; Text = o.Text; Time = o.Time; TimeTip = o.TimeTip; Ago = o.Ago; Delivery = o.Delivery; Schedule = o.Schedule;
+            From = o.From; To = o.To; Others = o.Others; ForMe = o.ForMe; QuoteId = o.QuoteId; QuoteName = o.QuoteName; QuoteText = o.QuoteText; Text = o.Text; Time = o.Time; TimeTip = o.TimeTip; Ago = o.Ago; Delivery = o.Delivery; Schedule = o.Schedule; RequestTip = o.RequestTip;
             Mine = o.Mine; Grouped = o.Grouped; CanReact = o.CanReact; Readers = o.Readers; Reactions = o.Reactions; Files = o.Files;
         }
     }

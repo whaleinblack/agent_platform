@@ -440,7 +440,7 @@ form label.avatar-choice { position: relative; margin: 0; cursor: pointer; }
 #chat-compose { border-top: 1px solid var(--line); padding: 10px 14px 12px; }
 #chat-compose .form-feedback:empty { display: none; }
 #message-fields { position: relative; }
-.compose-to { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.compose-to { display: flex; gap: 8px; align-items: center; }
 .recipient-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .recipient-more { display: contents; }
 .recipient-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 2px 4px 2px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); font-size: 12px; font-weight: 600; }
@@ -451,7 +451,15 @@ form label.avatar-choice { position: relative; margin: 0; cursor: pointer; }
 .recipient-button > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .recipient-button > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recipient-button > svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
-form label.schedule-toggle { margin: 0; cursor: pointer; }
+.recipient-group { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text-2, var(--text)); font-size: 12px; font-weight: 600; cursor: pointer; }
+.recipient-group svg { width: 13px; height: 13px; }
+.recipient-group[aria-expanded="true"] { border-color: var(--blue); color: var(--blue); }
+.recipient-group.request { color: var(--blue); }
+#request-more .recipient-chip { border-color: var(--blue); background: var(--blue-soft); }
+.recipient-hint { color: var(--muted); font-size: 12px; }
+.recipient-option .picked { margin-left: auto; width: 14px; height: 14px; color: var(--blue); visibility: hidden; }
+.recipient-option[aria-pressed="true"] .picked { visibility: visible; }
+.recipient-option[aria-pressed="true"] em + .picked { margin-left: 8px; }
 .schedule-toggle input { position: absolute; opacity: 0; }
 .schedule-toggle span { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .schedule-toggle svg { width: 13px; height: 13px; }
@@ -521,7 +529,7 @@ form label.schedule-toggle { margin: 0; cursor: pointer; }
 .recipient-option b { display: block; font-size: 13px; font-weight: 600; }
 .recipient-option small { display: block; overflow: hidden; color: var(--muted); font: 10px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .recipient-option em { color: var(--mint); font-size: 11px; font-style: normal; }
-#message-text { margin-top: 8px; resize: vertical; }
+#message-text { margin-top: 8px; resize: none; min-height: 38px; overflow-y: auto; line-height: 1.5; }
 #chat-compose #message-text { height: var(--compose-size, 90px); min-height: 44px; font-size: var(--font-size, inherit); resize: none; }
 /* Handles between the parts of the page (layout.js). */
 .resizer { position: relative; z-index: 2; touch-action: none; user-select: none; border-radius: 4px; }
