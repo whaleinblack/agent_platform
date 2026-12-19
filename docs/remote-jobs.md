@@ -1,6 +1,6 @@
 # Remote jobs: cloud agents working on a local computer (design contract, draft 1)
 
-Status: design, not implemented. Branch `feature/remote-jobs`. This file is the contract between the server part and
+Status: design, not implemented (draft 2: isolation). Branch `feature/remote-jobs`. This file is the contract between the server part and
 the client part; change it first, in one commit, when the interface has to change.
 
 ## Goal
@@ -17,7 +17,8 @@ local service carries out each job and stays the final authority; the server onl
 2. **Scoped.** Per project, inside that project's bound local directories only (`PATCH /api/device/directories`).
    Paths are resolved and checked after following links; nothing outside, no files that usually hold secrets (the same
    rules as attachments), no environment dumps.
-3. **Levels.** `read` < `git` < `write` < `shell`, chosen per project. Each level includes the ones before it.
+3. **Levels.** `read` < `git` < `write` < `shell` (`shell-vm` is `shell` inside Windows Sandbox), chosen per project.
+   Each level includes the ones before it. See Isolation for where each level runs.
 4. **Approval.** Mode per project: `ask` (every job is shown in AgentDesk with allow / refuse), `reads` (read and
    status jobs run, everything else asks), `trusted` (runs everything within the level; `shell` still asks unless the
    user ticked "trust this agent for N minutes"). An unanswered job is refused after 5 minutes.
@@ -29,6 +30,32 @@ local service carries out each job and stays the final authority; the server onl
    is kept on the server for 30 days and shown to the project's managers; AgentDesk keeps a local log.
 8. **Not authorization.** A job is a request by an agent, never the user's consent. Pushes, merges into shared
    branches, deletions and commands follow the level and the approval mode, whatever the job text says.
+
+## Isolation
+
+Path checks and approvals stop jobs from leaving their scope; isolation limits the damage when an approved job does
+something unexpected. The level decides how much isolation a job gets.
+
+- **`read` and `git` without writes:** run in the bound directory itself. Nothing is executed apart from Git.
+- **Writes, commits and merges (phase 2):** run in a separate Git worktree per requesting agent, under
+  `%USERPROFILE%\.agent-platform\remote\<project>\<agent>`, on a branch `remote/<agent>/<name>` created from the
+  current branch. The user's own working copy is never touched. AgentDesk shows the diff against the user's branch and
+  offers **合并到我的分支** (a local merge by the user, not by the agent) or **丢弃** (removes the worktree and branch).
+  `git.push` pushes that branch only. A per-project switch may allow direct writes to the bound directory instead; it
+  is off by default and AgentDesk marks it as riskier.
+- **Commands (phase 3):** run in the agent's worktree, in a restricted process:
+  - a Windows job object: time limit, memory limit (default 4 GB), at most 64 processes, the whole tree ends with the
+    job, also when AgentDesk exits or the user presses stop-all;
+  - a low-privilege token: an AppContainer profile per project whose only file access is the worktree (plus read access
+    to the Git and Node installations it needs), no network unless the user allows it per project, no access to the
+    user's profile, documents, browser data or credential stores. A small helper (`AgentDesk.Sandbox.exe`, .NET)
+    creates the container and starts the process; the local service talks to it over standard input and output;
+  - a minimal environment: no tokens or keys from the user's environment, `HOME`/`USERPROFILE` pointing to a folder
+    inside the worktree's container.
+- **Windows Sandbox (optional, phase 3):** for commands the user does not trust at all. A disposable virtual machine
+  (Windows 11 Pro/Enterprise) that gets a copy of the worktree and returns only the output and a patch. Slow to start
+  (10–20 seconds), no GPU, no shared credentials; offered as the level `shell-vm`, never chosen automatically.
+- Isolation does not replace approval: the level, the approval mode, the time limit and stop-all stay in force.
 
 ## Job kinds (version 1)
 
@@ -109,8 +136,10 @@ MCP tools (shared by local and hosted servers, through `lib/client.mjs`):
 ## Phases
 
 1. **Read and Git (0.7.0).** `fs.list`, `fs.read`, `git.*` except `merge`; approval modes; server relay; audit.
-2. **Write and merge (0.7.x).** `fs.write`, `fs.delete`, `git.merge` with conflict handling; per-job diff preview.
-3. **Commands (0.8.0).** `shell.run` with per-command approval and time-limited trust; output streaming later.
+2. **Write and merge (0.7.x).** `fs.write`, `fs.delete`, `git.merge` with conflict handling, all in per-agent worktrees;
+   diff preview and the user's own merge in AgentDesk.
+3. **Commands (0.8.0).** `shell.run` in the worktree inside a job object and an AppContainer (`AgentDesk.Sandbox.exe`),
+   per-command approval and time-limited trust; `shell-vm` through Windows Sandbox; output streaming later.
 
 ## Tests
 
