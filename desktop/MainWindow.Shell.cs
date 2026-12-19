@@ -198,7 +198,6 @@ namespace AgentDesk
             var check = Ui.Button("SecondaryButton", "检查更新", "refresh-cw");
             var install = Ui.Button("PrimaryButton", "立即更新并重启", "download");
             install.Visibility = Visibility.Collapsed;
-            var cancel = new CancellationTokenSource();
             var busy = false;
             var autoUpdate = new CheckBox { IsChecked = App.Settings.AutoUpdate, IsEnabled = Packaged, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Automation.AutomationProperties.SetAutomationId(autoUpdate, "AutoUpdate");
@@ -239,17 +238,10 @@ namespace AgentDesk
                 }
                 busy = updateDialogBusy = true;
                 check.IsEnabled = install.IsEnabled = false;
-                progress.Visibility = Visibility.Visible;
-                var report = new Progress<(long done, long total)>(p =>
-                {
-                    progress.IsIndeterminate = p.total <= 0;
-                    if (p.total > 0) progress.Value = p.done * 100.0 / p.total;
-                    Feedback(feedback, p.total > 0 ? I18n.T("正在下载更新… {percent}%", "percent", (int)(p.done * 100 / p.total)) : I18n.T("正在下载更新… {percent}%", "percent", "…"), raw: true);
-                });
                 try
                 {
-                    var root = AppDomain.CurrentDomain.BaseDirectory;
-                    var plan = await UpdateClient.Download(availableUpdate, root, (done, total) => ((IProgress<(long, long)>)report).Report((done, total)), cancel.Token);
+                    var manifest = availableUpdate;
+                    var plan = readyUpdate?.Version == manifest.Version ? readyUpdate : await DownloadUpdate(manifest);
                     Feedback(feedback, "更新已就绪，正在重启…", "success");
                     UpdateFiles.Launch(plan);
                     ExitApp();
@@ -262,6 +254,17 @@ namespace AgentDesk
                     busy = updateDialogBusy = false;
                 }
             };
+            // A download that runs in the background, started here or automatically, shows its progress while the settings are open.
+            void ShowStep(UpdateProgress step)
+            {
+                progress.Visibility = Visibility.Visible;
+                progress.IsIndeterminate = step.Total <= 0;
+                if (step.Total > 0) progress.Value = step.Done * 100.0 / step.Total;
+                Feedback(feedback, StepText(step), raw: true);
+            }
+            UpdateProgressed += ShowStep;
+            progress.Unloaded += (s, e) => UpdateProgressed -= ShowStep;
+            if (updateStep != null) ShowStep(updateStep);
             Show(availableUpdate);
             // Only worth a line once the files are there.
             var forget = Ui.Button("SecondaryButton", "删除模型", "trash-2", compact: true);

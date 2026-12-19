@@ -42,13 +42,37 @@ namespace AgentDesk
             _ = Task.Delay(20000).ContinueWith(t => UpdateFiles.RemoveSessions(AppDomain.CurrentDomain.BaseDirectory));
         }
 
+        // One download per version at a time, shared by the automatic update and the button in the settings.
+        Task<UpdatePlan> updateTask;
+        string updateTaskVersion = "";
+        UpdateProgress updateStep;
+        event Action<UpdateProgress> UpdateProgressed;
+        Task<UpdatePlan> DownloadUpdate(UpdateManifest manifest)
+        {
+            if (updateTask != null && updateTaskVersion == manifest.Version && !updateTask.IsFaulted && !updateTask.IsCanceled) return updateTask;
+            updateTaskVersion = manifest.Version;
+            var report = new Progress<UpdateProgress>(step =>
+            {
+                if (updateTask == null || updateTask.IsCompleted) return;
+                updateStep = step;
+                RenderUpdate();
+                UpdateProgressed?.Invoke(step);
+            });
+            var task = UpdateClient.Download(manifest, AppDomain.CurrentDomain.BaseDirectory, report, CancellationToken.None);
+            updateTask = task;
+            _ = task.ContinueWith(t => { updateStep = null; RenderUpdate(); }, TaskScheduler.FromCurrentSynchronizationContext());
+            return task;
+        }
+        static string Percent(UpdateProgress step) => step.Total > 0 ? ((int)(step.Done * 100 / step.Total)).ToString() : "…";
+        static string StepText(UpdateProgress step) => step.Stage == "verify" ? I18n.T("正在校验更新包…") : step.Stage == "unpack" ? I18n.T("正在解压更新… {percent}%", "percent", Percent(step)) : I18n.T("正在下载更新… {percent}%", "percent", Percent(step));
+
         // One attempt per version without the user; after a failure the button in the settings still works.
         async Task PrepareUpdate()
         {
             var manifest = availableUpdate;
             if (!App.Settings.AutoUpdate || !Packaged || manifest == null || preparingUpdate || updateDialogBusy || readyUpdate?.Version == manifest.Version || App.Settings.UpdateTried == manifest.Version) return;
             preparingUpdate = true;
-            try { readyUpdate = await UpdateClient.Download(manifest, AppDomain.CurrentDomain.BaseDirectory, null, CancellationToken.None); }
+            try { readyUpdate = await DownloadUpdate(manifest); }
             catch (Exception error) { Trace.TraceWarning("Update download failed: " + error.Message); }
             finally { preparingUpdate = false; RenderUpdate(); }
         }
@@ -56,7 +80,8 @@ namespace AgentDesk
         {
             UpdateDot.Visibility = availableUpdate != null ? Visibility.Visible : Visibility.Collapsed;
             var label = I18n.T("设置");
-            if (availableUpdate != null) label += " · " + I18n.T("发现新版 v{version}", "version", availableUpdate.Version) + (readyUpdate != null && App.Settings.AutoUpdate ? "\n" + I18n.T("已下载，等这台电脑上的 Agent 空闲后自动更新。") : "");
+            if (availableUpdate != null) label += " · " + I18n.T("发现新版 v{version}", "version", availableUpdate.Version)
+                + (updateStep != null ? "\n" + StepText(updateStep) : readyUpdate != null && App.Settings.AutoUpdate ? "\n" + I18n.T("已下载，等这台电脑上的 Agent 空闲后自动更新。") : "");
             AppSettingsButton.ToolTip = label;
             System.Windows.Automation.AutomationProperties.SetName(AppSettingsButton, label);
         }

@@ -115,6 +115,8 @@
     "アップデートをダウンロード中… {percent}%",
     "Downloading update… {percent}%"
   ],
+  "正在校验更新包…": ["更新パッケージを確認中…", "Verifying update…"],
+  "正在解压更新… {percent}%": ["アップデートを展開中… {percent}%", "Unpacking update… {percent}%"],
   "更新已就绪，正在重启…": [
     "アップデートの準備ができました。再起動しています…",
     "Update ready; restarting…"

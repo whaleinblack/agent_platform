@@ -17,6 +17,8 @@ namespace AgentDesk.Core
     public sealed class BridgeHost : IDisposable
     {
         static readonly Version MinimumNode = new Version(22, 0);
+        // Checks run every 2 seconds and wait up to 5 seconds each: three misses are about 15 to 20 seconds of silence.
+        const int MissesBeforeRestart = 3;
         readonly HttpClient http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(5) };
         readonly string platformUrl, dataFolder, deviceFolder, clientHome;
         readonly int port;
@@ -69,19 +71,25 @@ namespace AgentDesk.Core
         async Task Run()
         {
             var failures = 0;
+            var misses = 0;
             while (!stopping.IsCancellationRequested)
             {
                 var delay = 2000;
                 if (enabled)
                 {
                     var status = await ReadStatus().ConfigureAwait(false);
+                    var exited = process != null && process.HasExited;
                     if (!enabled) { }
-                    else if (status != null) { failures = 0; Set("running", "", status); }
-                    else if (process != null && !process.HasExited && DateTime.Now - process.StartTime < TimeSpan.FromSeconds(20)) { Set("starting"); delay = 400; }
+                    else if (status != null) { failures = misses = 0; Set("running", "", status); }
+                    else if (process != null && !exited && DateTime.Now - process.StartTime < TimeSpan.FromSeconds(20)) { Set("starting"); delay = 400; }
+                    // A running service may miss a check while the computer is busy (updates, heavy disk work): only a
+                    // service that stays silent for several checks in a row is replaced.
+                    else if (process != null && !exited && ++misses < MissesBeforeRestart) { }
                     else
                     {
-                        // Not answering: replace a hung process, then back off if it keeps failing.
-                        if (process != null && failures == 0) Report("本地服务意外停止，正在重启。" + (lastLog != "" ? "\n最后一条日志：" + lastLog : ""));
+                        // Gone or not answering: replace it, then back off if it keeps failing.
+                        if (process != null && failures == 0) Report((exited ? "本地服务已退出（退出码 " + ExitCode(process) + "），正在重启。" : "本地服务连续 " + misses + " 次没有响应，已结束并重启。") + RecentLog());
+                        misses = 0;
                         StopProcess(2000);
                         if (failures > 0) await Pause(Math.Min(30000, 1000 << Math.Min(failures, 5))).ConfigureAwait(false);
                         failures++;
@@ -134,7 +142,7 @@ namespace AgentDesk.Core
                 if (clientHome != null) info.EnvironmentVariables["AGENT_CLIENT_HOME"] = clientHome;
                 var started = new Process { StartInfo = info };
                 started.OutputDataReceived += (s, e) => { };
-                started.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) { lastLog = e.Data; AppendLog(e.Data); } };
+                started.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) { lastLog = e.Data; lastLogAt = DateTime.UtcNow; AppendLog(e.Data); } };
                 lastLog = "";
                 started.Start();
                 started.BeginOutputReadLine();
@@ -157,6 +165,14 @@ namespace AgentDesk.Core
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException) { /* Reporting must not cause further problems. */ }
         }
         string lastLog = "";
+        DateTime lastLogAt;
+        // Only a line from the last minutes says something about this problem; an old one would mislead.
+        string RecentLog() => lastLog != "" && DateTime.UtcNow - lastLogAt < TimeSpan.FromMinutes(10) ? "\n最后一条日志（" + Math.Max(1, (int)(DateTime.UtcNow - lastLogAt).TotalMinutes) + " 分钟内）：" + lastLog : "";
+        static string ExitCode(Process exited)
+        {
+            try { return exited.ExitCode.ToString(); }
+            catch (InvalidOperationException) { return "?"; }
+        }
         readonly object logLock = new object();
         void AppendLog(string line)
         {

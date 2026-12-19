@@ -83,7 +83,8 @@ namespace AgentDesk.Core
                 if ((File.Exists(current) || Directory.Exists(current)) && IsLink(current))
                     throw new IOException("The program folder contains a link; move the app to a normal folder.");
         }
-        public static UpdatePlan Prepare(string zipPath, string session, string root, string version)
+        public static UpdatePlan Prepare(string zipPath, string session, string root, string version) => Prepare(zipPath, session, root, version, null);
+        public static UpdatePlan Prepare(string zipPath, string session, string root, string version, Action<long, long> unpacked)
         {
             root = Path.GetFullPath(root);
             session = Path.GetFullPath(session);
@@ -97,6 +98,8 @@ namespace AgentDesk.Core
             using (var zip = ZipFile.OpenRead(zipPath))
             {
                 if (zip.Entries.Count > 200) throw new InvalidDataException("Too many files in update package.");
+                var total = zip.Entries.Sum(entry => entry.Length);
+                long done = 0;
                 foreach (var entry in zip.Entries)
                 {
                     var relative = entry.FullName.Replace('\\', '/');
@@ -110,6 +113,8 @@ namespace AgentDesk.Core
                     Directory.CreateDirectory(Path.GetDirectoryName(destination));
                     entry.ExtractToFile(destination);
                     files.Add(relative);
+                    done += entry.Length;
+                    unpacked?.Invoke(done, total);
                 }
             }
             foreach (var required in new[] { "AgentDesk.exe", "AgentDesk.Updater.exe" })

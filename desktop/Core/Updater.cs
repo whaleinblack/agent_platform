@@ -21,6 +21,12 @@ namespace AgentDesk.Core
     {
         public string Version, DownloadUrl, Notes, Sha256;
     }
+    // Stage is download, verify or unpack; Total is 0 when unknown.
+    public sealed class UpdateProgress
+    {
+        public string Stage;
+        public long Done, Total;
+    }
 
     public static class UpdateClient
     {
@@ -79,7 +85,12 @@ namespace AgentDesk.Core
             return Parse(Encoding.UTF8.GetString(memory.ToArray()));
         }
 
-        public static async Task<UpdatePlan> Download(UpdateManifest manifest, string root, Action<long, long> progress, CancellationToken cancellation)
+        // Downloading, checking and unpacking run on a worker thread: unpacking about 90 MB can take minutes in a slow
+        // (synchronised or scanned) folder, and the window must keep answering meanwhile. Progress arrives through
+        // the given IProgress, which reports on the thread that created it.
+        public static Task<UpdatePlan> Download(UpdateManifest manifest, string root, IProgress<UpdateProgress> progress, CancellationToken cancellation)
+            => Task.Run(() => DownloadNow(manifest, root, progress, cancellation), cancellation);
+        static async Task<UpdatePlan> DownloadNow(UpdateManifest manifest, string root, IProgress<UpdateProgress> progress, CancellationToken cancellation)
         {
             OfficialDownload(manifest.DownloadUrl);
             if (!IsNewer(manifest)) throw new InvalidDataException(I18n.T("服务器没有可安装的新版本。"));
@@ -88,12 +99,23 @@ namespace AgentDesk.Core
             UpdateFiles.CheckNoLinks(root);
             Directory.CreateDirectory(session);
             var zip = Path.Combine(session, "download.zip.part");
-            await Fetch(OfficialDownload(manifest.DownloadUrl), zip, UpdateFiles.MaximumPackageBytes, TimeSpan.FromMinutes(10), progress, cancellation);
+            var last = "";
+            void Report(string stage, long done, long total)
+            {
+                // One report per whole percent is plenty for a progress bar.
+                var key = stage + (total > 0 ? (done * 100 / total).ToString() : "");
+                if (key == last) return;
+                last = key;
+                progress?.Report(new UpdateProgress { Stage = stage, Done = done, Total = total });
+            }
+            await Fetch(OfficialDownload(manifest.DownloadUrl), zip, UpdateFiles.MaximumPackageBytes, TimeSpan.FromMinutes(10), (done, total) => Report("download", done, total), cancellation).ConfigureAwait(false);
+            Report("verify", 0, 0);
             string hash;
             using (var sha = SHA256.Create())
             using (var file = File.OpenRead(zip)) hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
             if (!string.Equals(hash, manifest.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(I18n.T("更新包校验失败，原程序未改动。"));
-            return UpdateFiles.Prepare(zip, session, root, manifest.Version);
+            cancellation.ThrowIfCancellationRequested();
+            return UpdateFiles.Prepare(zip, session, root, manifest.Version, (done, total) => Report("unpack", done, total));
         }
 
         // Another file of the official download folder.
@@ -105,20 +127,20 @@ namespace AgentDesk.Core
             using (var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = limit })
             {
                 timeout.CancelAfter(limit);
-                using var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                using var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 var length = response.Content.Headers.ContentLength ?? -1;
                 if (length > maximum) throw new InvalidDataException(I18n.T("更新包过大。"));
-                using var input = await response.Content.ReadAsStreamAsync();
+                using var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
                 using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
                 var buffer = new byte[65536];
                 long total = 0;
                 int count;
-                while ((count = await input.ReadAsync(buffer, 0, buffer.Length, timeout.Token)) > 0)
+                while ((count = await input.ReadAsync(buffer, 0, buffer.Length, timeout.Token).ConfigureAwait(false)) > 0)
                 {
                     total += count;
                     if (total > maximum) throw new InvalidDataException(I18n.T("更新包过大。"));
-                    await output.WriteAsync(buffer, 0, count, timeout.Token);
+                    await output.WriteAsync(buffer, 0, count, timeout.Token).ConfigureAwait(false);
                     progress?.Invoke(total, length);
                 }
                 if (length >= 0 && total != length) throw new InvalidDataException(I18n.T("下载不完整，请重试。"));

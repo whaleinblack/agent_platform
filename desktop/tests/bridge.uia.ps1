@@ -152,6 +152,17 @@ try {
   Invoke-Control 'RequestApprove'
   Check ((Call-Tool 'create_project' $answers).state -eq 'created') 'the user confirms and the project is created'
 
+  # A service that is silent for a few seconds (a busy computer) keeps running; only a longer silence replaces it.
+  Add-Type -Namespace Native -Name Pause -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);'
+  $paused = Get-Process -Id (Service-Status).pid
+  [void][Native.Pause]::NtSuspendProcess($paused.Handle)
+  try { Start-Sleep -Seconds 9 } finally { [void][Native.Pause]::NtResumeProcess($paused.Handle) }
+  Start-Sleep -Seconds 4
+  Check ((Service-Status).pid -eq $paused.Id) 'a service that does not answer for a few seconds is not replaced'
+  [void][Native.Pause]::NtSuspendProcess($paused.Handle)
+  $after = Wait-Until { try { $status = Service-Status; if ($status.pid -ne $paused.Id) { $status } } catch { } } 'replacement of a silent service' 60
+  Check (-not (Get-Process -Id $paused.Id -ErrorAction SilentlyContinue)) 'a service that stays silent is replaced'
+  Wait-Until { (Service-Status).connection.state -eq 'online' } 'service online again' 40 | Out-Null
   $before = (Service-Status).pid
   Stop-Process -Id $before -Force
   $after = Wait-Until { $status = Service-Status; if ($status.pid -ne $before -and $status.connection.state -eq 'online') { $status } } 'service restart' 40
