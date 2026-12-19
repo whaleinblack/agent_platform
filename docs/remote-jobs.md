@@ -109,7 +109,16 @@ Device side (device credential):
   `remote.job.updated` to the requester's devices and project managers.
 - `POST /api/device/remote/jobs/:id/claim` → `{job}` with full arguments; moves `queued` → `running`, once.
 - `POST /api/device/remote/jobs/:id/result {status: done|failed|refused, result?, error?, code?}`; result ≤ 1.5 MB.
-- Queued jobs expire after 10 minutes, running ones after `timeoutSec` + 60 seconds.
+- `GET /api/device/remote/jobs` → `{jobs}`: queued jobs for this device, so that a computer that was offline or saw a
+  gap in the event stream still finds them.
+- Queued jobs expire after 10 minutes. A claimed job may first wait up to 5 minutes for the user's approval, so running
+  jobs expire after 15 minutes, or `timeoutSec` + 6 minutes for kinds that have one.
+- `until` in `device.remote.projects[]` is an ISO time or `null` (until switched off).
+- Error codes besides those above: `REMOTE_KIND` (kind not available in this phase), `REMOTE_STATE` (claim or result in
+  the wrong state), `REMOTE_SIZE` (result too large), `SESSION_CLOSED`. The local service refuses with `REMOTE_PATH`,
+  `REMOTE_SECRET`, `REMOTE_DIRECTORY`, `REMOTE_REQUESTER`, `REMOTE_DENIED` (the user refused or did not answer),
+  `REMOTE_CLAIMED` (files claimed by another working agent) and `REMOTE_PROTECTED` (protected branch).
+- Limits count queued and running jobs together (4 per computer); 60 per hour per requesting `(userId, agentId)`.
 
 Also: `remoteJobs` in `/health` capabilities; jobs pruned after 30 days or beyond 5000; a revoked device or removed
 member cancels its jobs; audit list `GET /api/projects/:id/remote/jobs?before=&limit=` for managers.
