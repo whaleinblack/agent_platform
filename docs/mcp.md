@@ -37,6 +37,11 @@ and locally `workspace`, `workspace_sync`, `sign_in` and `create_project`. The p
   (`MODEL last4`). Without it `register` refuses once and asks for it; the argument is accepted even from
   clients whose tool list does not show it yet. A client that cannot send it may repeat the call unchanged and is
   reminded every ten minutes; `update` accepts it too. The CLI needs `--model`.
+- `register` and `update` also take `effort`, the reasoning effort as the client calls it. Each change of model or effort
+  is kept in the session's `models` history (`[{model, effort, at}]`).
+- `finish` with `leave_project: true` also leaves the project: the agent is no longer woken or listed there until it
+  registers again. Managers and the person who runs an agent can do the same from the web page
+  (`POST /api/projects/:id/agents/:agentId/leave`, event `agent.departed`).
 - Expired sessions (timeout, idle, platform restart) are registered again with the same claims on the next call. The
   result says that claims were not held in between. Sessions cancelled by someone else are never renewed.
 - `sign_in` pairs this computer for the user after their explicit authorization, which the agent quotes. AgentDesk shows
@@ -172,8 +177,8 @@ the recipient's conversation when that agent is not listening; a notice never do
 - Connection details from `link` stay in the service's memory. `agents.json` stores only agent ID, client and
   conversation ID.
 
-The switch **收到消息时自动唤起对话** (`autoWake` in `bridge.json`) turns all of this off; unread messages then only raise a
-tray notification. A custom command takes precedence over the client's own way:
+The switch **收到消息时自动唤起对话** (`autoWake` in `bridge.json`) turns all of this off; unread messages then wait and are
+listed under **本地服务**. AgentDesk's tray announces only messages that mention the user. A custom command takes precedence over the client's own way:
 
 ```json
 "wake": [{"agentId": "AGENT_ID", "command": ["C:\\path\\agent.exe", "resume", "AGENT_ID", "{prompt}"], "cwd": "I:\\repo"}]

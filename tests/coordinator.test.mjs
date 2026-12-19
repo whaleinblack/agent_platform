@@ -100,3 +100,28 @@ test('HTTP protocol enforces host/origin and does not expose tokens in project s
   assert.equal((await fetch(base + '/api/projects', {method: 'POST',headers: {'Content-Type': 'application/json'},body: JSON.stringify({name: 'No owner',root: f.root})})).status, 403);
   await f.coordinator.leave(joined.session.id, {reason: 'completed'}, joined.session.token);
 });
+test('reasoning effort and model changes are kept as a history', async t => {
+  const f = await fixture(t),c = f.coordinator;
+  await assert.rejects(c.join({projectId: f.project.id,agentId: 'bad',task: 'x',files: [],effort: 'high; rm'}), {status: 400});
+  const {session} = await c.join({projectId: f.project.id,agentId: 'agent-a',task: 'x',files: [],model: 'Claude Fable 5.2',effort: 'high'});
+  assert.equal(session.effort, 'high');assert.deepEqual(session.models.map(m => m.model + '/' + m.effort), ['Claude Fable 5.2/high']);
+  f.advance(1000);await c.update(session.id, {progress: 'same model'}, session.token);
+  f.advance(1000);const changed = await c.update(session.id, {model: 'Claude Opus 5.5'}, session.token);
+  f.advance(1000);const lower = await c.update(session.id, {effort: 'medium'}, session.token);
+  assert.deepEqual(lower.session.models.map(m => m.model + '/' + m.effort), ['Claude Fable 5.2/high', 'Claude Opus 5.5/high', 'Claude Opus 5.5/medium']);
+  assert.equal(changed.session.lastActivityAt > session.lastActivityAt, true, 'a model change counts as activity');
+  assert.equal(c.snapshot(f.project.id).agents[0].effort, 'medium');
+});
+test('an agent leaves a project by itself or is sent away, and registering brings it back', async t => {
+  const f = await fixture(t),c = f.coordinator,a = (await f.join('agent-a')).session,b = (await f.join('agent-b', [])).session;
+  await assert.rejects(c.depart(f.project.id, 'agent-a', b.token), {status: 403}, 'another agent cannot send it away');
+  await assert.rejects(c.depart(f.project.id, 'nobody', c.ownerToken), {status: 404});
+  await c.leave(b.id, {reason: 'completed',summary: 'Done here.',depart: true}, b.token);
+  let project = c.project(f.project.id);assert.deepEqual(project.departed.map(d => d.agentId + ':' + d.by), ['agent-b:agent-b']);
+  const sent = await c.depart(f.project.id, 'agent-a', c.ownerToken);assert.equal(sent.departed.by, 'owner');
+  assert.equal(c.session(a.id).status, 'cancelled', 'its session ends and its claims are released');
+  assert.deepEqual(c.snapshot(f.project.id).events.filter(e => e.type === 'agent.departed').map(e => e.data.agentId), ['agent-b', 'agent-a']);
+  await c.join({projectId: f.project.id,agentId: 'agent-a',task: 'Back',files: []});
+  project = c.project(f.project.id);assert.deepEqual(project.departed.map(d => d.agentId), ['agent-b']);
+  await assert.rejects(c.leave(b.id, {reason: 'completed',depart: 'yes'}, b.token), {status: 400});
+});

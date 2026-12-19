@@ -16,6 +16,14 @@ Every family has one character in two pictures: `*-chibi` and `*-portrait`. The 
 adopted by the Qwen app, which reports having acquired the rights to the design; the pictures here are the author's earlier
 free release.
 
+## Tier pictures
+
+`claude-t*`, `gpt-t*`, `gemini-t*`, `deepseek-t*`, `muse-t*`, `qwen-t*`, `kimi-t*` and `grok-t*` (T1 to T5) show the same
+characters in five outfits, one per model tier. They are adaptations of the designs credited above, generated with
+Nano Banana 3 from the original pictures, and are distributed under the same CC BY-NC-SA 4.0 licence with the same
+credits. `tiers.json` lists, for each picture, the original pictures it was made from (repository, commit, path,
+checksum); `docs/avatar-tiers.md` describes how they were made and `scripts/build-tier-avatars.ps1` crops them.
+
 Changes made here: cropped to the head, scaled to 128×128, saved as JPEG. Each file's origin and checksum is in
 `sources.json`; `scripts/build-avatars.mjs` makes the crops. Anyone with rights in a picture can ask for its removal in
 an issue of this repository.

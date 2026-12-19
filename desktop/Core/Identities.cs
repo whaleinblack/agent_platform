@@ -59,7 +59,8 @@ namespace AgentDesk.Core
             Styles = J.Strs(models, "styles").ToArray();
             Frames = J.Strs(models, "frames").ToArray();
             foreach (var family in J.Objs(models, "families"))
-                Families.Add(new Family { Id = J.Str(family, "id"), Match = Pattern(J.Str(family, "match")), Small = J.Str(family, "small") is var small && small != "" ? Pattern(small) : null, Only = J.Str(family, "only"), Mark = J.Str(family, "mark") });
+                Families.Add(new Family { Id = J.Str(family, "id"), Match = Pattern(J.Str(family, "match")), Small = J.Str(family, "small") is var small && small != "" ? Pattern(small) : null, Only = J.Str(family, "only"), Mark = J.Str(family, "mark"),
+                    Tiers = J.Strs(family, "tiers").ToArray() is var tiers && tiers.Length == 5 ? tiers.Select(pattern => pattern != "" ? Pattern(pattern) : null).ToArray() : null });
             foreach (var pair in J.Obj(models, "clients")) Clients[pair.Key] = (string)pair.Value;
             foreach (var pair in J.Obj(models, "marks")) Marks[pair.Key] = (string)pair.Value;
             foreach (var pair in J.Obj(models, "words")) Words[pair.Key] = (string)pair.Value;
@@ -67,8 +68,18 @@ namespace AgentDesk.Core
         static Regex Pattern(string text) => new Regex(text, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         // The declared model decides the name and the character (public/agent-models.js, same rules as public/app.js).
-        public sealed class Family { public string Id, Only, Mark; public Regex Match, Small; }
-        public struct Look { public Family Family; public bool Small; public string Key => Family?.Id ?? ""; }
+        // Tiers: five patterns, lowest first, for the five pictures of the family's character (ID-t1 … ID-t5).
+        public sealed class Family
+        {
+            public string Id, Only, Mark; public Regex Match, Small; public Regex[] Tiers;
+            public int TierOf(string model)
+            {
+                if (Tiers == null) return 0;
+                for (var tier = 5; tier >= 1; tier--) if (Tiers[tier - 1]?.IsMatch(model) == true) return tier;
+                return 3;
+            }
+        }
+        public struct Look { public Family Family; public bool Small; public int Tier; public string Key => Family?.Id ?? ""; }
         public static readonly string[] Styles, Frames;
         static readonly List<Family> Families = new List<Family>();
         static readonly Dictionary<string, string> Clients = new Dictionary<string, string>(), Marks = new Dictionary<string, string>(), Words = new Dictionary<string, string>();
@@ -76,11 +87,12 @@ namespace AgentDesk.Core
         static Look LookOf(string model, string kind)
         {
             var family = model != "" ? Families.FirstOrDefault(item => item.Match.IsMatch(model)) : Clients.TryGetValue(kind, out var id) ? Families.FirstOrDefault(item => item.Id == id) : null;
-            return new Look { Family = family, Small = model != "" && family?.Small?.IsMatch(model) == true };
+            return new Look { Family = family, Small = model != "" && family?.Small?.IsMatch(model) == true, Tier = family?.TierOf(model) ?? 0 };
         }
         static string PictureOf(Look look, string style)
         {
             if (look.Family == null || look.Family.Mark != "" || Array.IndexOf(Styles, style) < 1) return "";
+            if (style == "scale" && look.Tier > 0) return look.Family.Id + "-t" + look.Tier;
             return look.Family.Id + "-" + (look.Family.Only != "" ? look.Family.Only : style == "chibi" || style == "scale" && look.Small ? "chibi" : "portrait");
         }
         public static Who WithStyle(Who who, string style) => who.All || who.Person ? who : new Who { Id = who.Id, Kind = who.Kind, Name = who.Name, Variant = who.Variant, Model = who.Model, Ring = who.Ring, Frame = who.Frame, Details = who.Details, Look = who.Look, Styled = Array.IndexOf(Styles, style) > 0, Picture = PictureOf(who.Look, style) };

@@ -164,7 +164,7 @@ vm.runInContext(fs.readFileSync(path.join(pub, 'agent-models.js'), 'utf8'), mark
 const {kinds, emoji} = marks.window.AgentIcons;
 for (const family of marks.window.AgentModels.families) {
   if (family.mark) { if (!kinds[family.mark]) throw Error('Missing mark ' + family.mark); continue; }
-  for (const look of family.only ? [family.only] : ['chibi', 'portrait']) if (!fs.existsSync(path.join(pub, 'avatars', `${family.id}-${look}.jpg`))) throw Error(`Missing avatar ${family.id}-${look}`);
+  for (const look of [...(family.only ? [family.only] : ['chibi', 'portrait']), ...(family.tiers ? ['t1', 't2', 't3', 't4', 't5'] : [])]) if (!fs.existsSync(path.join(pub, 'avatars', `${family.id}-${look}.jpg`))) throw Error(`Missing avatar ${family.id}-${look}`);
 }
 fs.writeFileSync(path.join(out, 'agent-icons.json'), JSON.stringify({kinds: Object.fromEntries(Object.entries(kinds).map(([kind, entry]) => [kind, {...entry, path: 'F0 ' + normalisePath(entry.path)}])), emoji, models: marks.window.AgentModels}));
 

@@ -112,6 +112,13 @@ MCP tools work.
 
 Declare the model you run as with every registration (`model`, CLI `--model`), as exactly as you know it, and update it
 when it changes. People see it as your name in messages. If you do not know the version, give only the name; never guess.
+When you know your reasoning effort (low, medium, high, xhigh, max or your client's own word), declare it too (`effort`)
+and update it when it changes. Every change of model or effort is kept in the session's `models` history, so people can
+see when an agent switched, for example because its quota ran out.
+
+Leave a project only when the user asks: `finish` with `leave_project: true` (or `POST /api/sessions/:id/leave` with
+`depart: true`). You are then no longer woken or listed there; registering again brings you back. Project managers and
+the person who runs an agent can also send it away (`POST /api/projects/:id/agents/:agentId/leave`).
 
 1. Read project rules and use a project already created by the user. Confirm the
    project ID/base URL against the UI or installed configuration.
@@ -247,10 +254,10 @@ redirects are rejected. Never send local tokens to a remote service.
 | Route | Authentication and behavior |
 | --- | --- |
 | `GET /api/projects` | Public project list: `{projects}`. No project creation. |
-| `POST /api/agents/join` | `{projectId,agentId,model,task,files:string[]}`; returns `{session,heartbeatIntervalMs,leaseMs,idleMs,cursor}`. `session` includes `id`, `token`, `status`, `files`, `claimedFiles`, `conflicts`. `[]` is valid; conflicts grant `waiting` with no claims. |
-| `PATCH /api/sessions/:id` | Bearer; `{task?,files?,progress?}`; returns `{session,inbox}`. Explicit task/files/progress or acquisition status changes renew activity. No-op waiting `{}` retries do not reset activity or spam update events. Working collisions return 409 without replacing existing claims. |
+| `POST /api/agents/join` | `{projectId,agentId,model,effort?,task,files:string[]}`; returns `{session,heartbeatIntervalMs,leaseMs,idleMs,cursor}`. `session` includes `id`, `token`, `status`, `files`, `claimedFiles`, `conflicts`. `[]` is valid; conflicts grant `waiting` with no claims. |
+| `PATCH /api/sessions/:id` | Bearer; `{task?,files?,progress?,model?,effort?}`; returns `{session,inbox}`. Explicit task/files/progress or acquisition status changes renew activity. No-op waiting `{}` retries do not reset activity or spam update events. Working collisions return 409 without replacing existing claims. |
 | `POST /api/sessions/:id/heartbeat` | Bearer; `{state:"working"\|"waiting"\|"idle"}`; returns `{session,...,inbox}`. Renews lease, not work activity. `idle` closes. Expiry can return 409 with `{session}` or a generic closed error. |
-| `POST /api/sessions/:id/leave` | Bearer; `{reason:"completed"\|"idle"\|"failed"\|"cancelled",summary?}`; returns `{session}`. Closes and releases claims; a completed summary optionally creates a note. |
+| `POST /api/sessions/:id/leave` | Bearer; `{reason:"completed"\|"idle"\|"failed"\|"cancelled",summary?,depart?}`; returns `{session}`. Closes and releases claims; a completed summary optionally creates a note. |
 | `GET /api/sessions/:id/events?after=CURSOR&wait=25000` | Bearer; `{cursor,events:[{id,type,at,projectId,data}],session,gap?}`. Long poll; message events are filtered by matching project and agent identity. |
 | `GET /api/sessions/:id/inbox` | Bearer, including closed session; `{messages:[{id,fromAgentId,toAgentId,text,kind,createdAt,deliveredTo,...}],cursor}`. Persistent undelivered direct/broadcast messages. Does not acknowledge. |
 | `POST /api/sessions/:id/ack` | Active-session Bearer; `{messageIds}`. Explicit delivery acknowledgement. |

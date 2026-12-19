@@ -277,10 +277,6 @@
     "Agent {n}",
     "{n} agents"
   ],
-  "{agent} 不在线，有 {n} 条未读消息。": [
-    "{agent} はオフラインです。未読メッセージ {n} 件。",
-    "{agent} is offline with {n} unread messages."
-  ],
   "随程序运行本地服务": [
     "アプリと一緒にローカルサービスを実行",
     "Run the local service with the app"

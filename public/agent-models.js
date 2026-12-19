@@ -1,28 +1,30 @@
 // Which model family an agent's declared model belongs to, how its name is shown, and which character stands for it.
 // Every family has one character, so that people recognise it: its chibi picture (ID-chibi.jpg) for small models in the
 // "scale" style, the detailed one (ID-portrait.jpg) for the others. A family without a character shows its vendor's mark
-// from agent-icons.js instead. Families are tried in order. Pictures and credits: avatars/NOTICE.md. The desktop client
+// from agent-icons.js instead. Families with "tiers" have five pictures of their character (ID-t1.jpg … ID-t5.jpg) that the
+// "scale" style uses instead: tiers lists a pattern per tier, lowest first, tried from the flagship down; a model that
+// matches none shows T3 (docs/avatar-tiers.md). Families are tried in order. Pictures and credits: avatars/NOTICE.md. The desktop client
 // reads the same table through desktop/tools/export-assets.mjs, so patterns stay within plain regular expressions.
 window.AgentModels = {
   styles: ["logo", "chibi", "portrait", "scale"],
   // One frame colour per user and computer, once a project has agents from more than one. styles.css has the same list.
   frames: ["#ff9345", "#4d9dff", "#2fbf8a", "#c07cf7", "#f2607a", "#e0b92e", "#25bfd3", "#ef7fc0"],
   families: [
-    {id: "claude", match: "claude|anthropic|\\b(haiku|sonnet|opus|fable|mythos)\\b", small: "haiku|instant"},
-    {id: "gpt", match: "\\bgpt|chatgpt|openai|\\bo[1-9]\\b|\\b(luna|terra|sol|astra)\\b", small: "luna|nano|mini|lite|flare|\\b\\d{1,2}b\\b"},
+    {id: "claude", match: "claude|anthropic|\\b(haiku|sonnet|opus|fable|mythos)\\b", small: "haiku|instant", tiers: ["haiku|instant", "sonnet", "", "opus", "fable"]},
+    {id: "gpt", match: "\\bgpt|chatgpt|openai|\\bo[1-9]\\b|\\b(luna|terra|sol|astra)\\b", small: "luna|nano|mini|lite|flare|\\b\\d{1,2}b\\b", tiers: ["luna", "terra", "", "\\bsol\\b", "astra"]},
     {id: "codex", match: "codex", small: "mini|spark"},
     {id: "nanobanana", match: "nano.?banana", small: "lite|flash"},
     {id: "gemma", match: "gemma", small: "\\be?[1-9]b\\b|nano|270m"},
-    {id: "gemini", match: "gemini|\\b(gluon|helix|helium|sodium|hydrogen|oxygen|neon|barium|argon|carbon|cobalt|krypton|xenon)\\b", small: "flash|lite|nano|gluon|helix|helium|sodium|hydrogen"},
-    {id: "deepseek", match: "deepseek|深度求索", small: "flash|lite|\\b\\d{1,2}b\\b"},
+    {id: "gemini", match: "gemini|\\b(gluon|helix|helium|sodium|hydrogen|oxygen|neon|barium|argon|carbon|cobalt|krypton|xenon)\\b", small: "flash|lite|nano|gluon|helix|helium|sodium|hydrogen", tiers: ["hydrogen|flash-?lite", "helium|flash", "", "neon|\\bpro\\b", "carbon|ultra"]},
+    {id: "deepseek", match: "deepseek|深度求索", small: "flash|lite|\\b\\d{1,2}b\\b", tiers: ["flash", "", "", "", "\\bpro\\b"]},
     {id: "wan", match: "happywan|happyhorse|万相|\\bwan-?\\d|\\bwanx", small: "lite|flash|\\b\\d{1,2}(\\.\\d)?b\\b"},
-    {id: "qwen", match: "qwen|qwq|qvq|tongyi|通义|千问", small: "flash|turbo|lite|mini|\\b\\d{1,2}(\\.\\d)?b\\b"},
+    {id: "qwen", match: "qwen|qwq|qvq|tongyi|通义|千问", small: "flash|turbo|lite|mini|\\b\\d{1,2}(\\.\\d)?b\\b", tiers: ["flash|turbo", "", "plus", "", "\\bmax\\b"]},
     {id: "glm", match: "\\bglm|chatglm|zhipu|z\\.ai|智谱|codegeex", small: "flash|air|lite|edge|\\b\\d{1,2}b\\b"},
-    {id: "kimi", match: "kimi|moonshot|月之暗面", small: "mini|lite|flash|\\b\\d{1,2}b\\b"},
+    {id: "kimi", match: "kimi|moonshot|月之暗面", small: "mini|lite|flash|\\b\\d{1,2}b\\b", tiers: ["", "k2[.-]?[67]", "", "\\bk3\\b", "k3[.-]1"]},
     {id: "doubao", match: "doubao|豆包|\\bseed(ance|ream|ed)?\\b|\\bseed-", small: "lite|mini|flash"},
-    {id: "grok", match: "grok|\\bxai\\b", small: "mini|fast|lite"},
+    {id: "grok", match: "grok|\\bxai\\b", small: "mini|fast|lite", tiers: ["", "\\b4[.-]3\\b", "\\b4[.-]20\\b", "\\b4[.-][56]\\b", "\\b4[.-]7\\b"]},
     {id: "mistral", match: "mistral|codestral|devstral|magistral|pixtral|voxtral|mixtral|ministral", small: "small|tiny|nemo|ministral|\\b\\d{1,2}b\\b", only: "portrait"},
-    {id: "muse", match: "\\bmuse\\b", small: "glimmer|ember"},
+    {id: "muse", match: "\\bmuse\\b", small: "glimmer|ember", tiers: ["ember", "glimmer", "", "spark", "wonder"]},
     {id: "llama", match: "llama", small: "\\b\\d{1,2}b\\b", only: "portrait"},
     {id: "minimax", match: "minimax|hailuo|海螺|\\babab", small: "mini\\b|lite|flash|highspeed"},
     {id: "hunyuan", match: "hunyuan|混元|yuanbao|元宝|\\bhy-?\\d", small: "lite|mini|tiny|\\b\\d(\\.\\d)?b\\b"},

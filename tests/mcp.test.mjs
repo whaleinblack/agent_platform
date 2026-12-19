@@ -510,3 +510,12 @@ test('agents attach files from their computer and open those of others',async t=
  await f.tool(hub,'send',{to:'agent-b',text:'See the report',attachments:[file]},'a');const got=(await f.tool(hub,'inbox',{},'b')),message=got.messages[0],[attached]=message.attachments;assert.equal(attached.name,'报告 1.txt');assert.equal(attached.size,250_000);
  const saved=await f.tool(hub,'attachment',{id:attached.id},'b');assert.deepEqual(await readFile(saved.path),content);assert.ok(saved.path.endsWith('报告 1.txt'));assert.match(saved.note,/never run/);assert.equal((await f.tool(hub,'attachment',{project:p.id,id:attached.id},'x')).size,250_000,'also without a session');assert.equal((await f.tool(hub,'attachment',{id:'missing'},'b',{raw:true})).isError,true);
 });
+
+test('reasoning effort reaches the platform, and an agent can leave a project through finish',async t=>{
+ const f=await fixture(t),p=await f.project(),hub=await f.hub(await f.pair(),{start:true});
+ const a=await f.tool(hub,'register',{project:p.id,model:'Claude Fable 5.2',effort:'high',agent_id:'agent-a',task:'Work',files:[]});
+ await f.tool(hub,'update',{session:a.session,model:'Claude Opus 5.5',progress:'Switched'});
+ const session=f.c.state.sessions.find(s=>s.agentId==='agent-a');assert.equal(session.effort,'high');assert.deepEqual(session.models.map(m=>m.model),['Claude Fable 5.2','Claude Opus 5.5']);
+ const done=await f.tool(hub,'finish',{session:a.session,summary:'Leaving as asked.',leave_project:true});assert.equal(done.left_project,true);
+ assert.deepEqual(f.c.project(p.id).departed.map(d=>d.agentId),['agent-a']);assert.equal(f.c.state.agentLinks?.some(l=>l.agentId==='agent-a'),false,'no longer woken on this computer');
+});

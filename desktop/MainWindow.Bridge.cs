@@ -17,8 +17,6 @@ namespace AgentDesk
     {
         BridgeHost bridge;
         Action paintBridge;
-        readonly Dictionary<string, string> offlineSeen = new Dictionary<string, string>();
-        bool offlineKnown;
         string workspaceKey = "";
 
         void InitializeBridge()
@@ -32,7 +30,7 @@ namespace AgentDesk
                 bridge = new BridgeHost(Api.BaseUrl, isolated, port);
             }
             else bridge = new BridgeHost(Api.BaseUrl);
-            bridge.Changed += () => Dispatcher.BeginInvoke(new Action(() => { RenderBridge(); NotifyOffline(); ShowPairRequest(); }));
+            bridge.Changed += () => Dispatcher.BeginInvoke(new Action(() => { RenderBridge(); ShowPairRequest(); }));
             if (App.Settings.LocalService) bridge.Start();
             RenderBridge();
         }
@@ -158,21 +156,8 @@ namespace AgentDesk
             if (tray != null && !IsActive) tray.ShowBalloonTip(8000, "Agent 协调台", I18n.T("Agent 请求代建项目"), Forms.ToolTipIcon.Info);
         }
 
-        // New messages for agents that are not running. The first status only records what was already there.
-        void NotifyOffline()
-        {
-            if (bridge?.State != "running" || J.Get(bridge.Status, "offlineInbox") == null || ConnectionState() != "online") return;
-            foreach (var agent in J.Objs(bridge.Status, "offlineInbox"))
-            {
-                var key = J.Str(agent, "projectId") + "\n" + J.Str(agent, "agentId");
-                var latest = J.Str(agent, "latest");
-                var isNew = !offlineSeen.TryGetValue(key, out var previous) || previous != latest;
-                offlineSeen[key] = latest;
-                if (isNew && offlineKnown && tray != null)
-                    tray.ShowBalloonTip(6000, J.Str(agent, "project"), I18n.T("{agent} 不在线，有 {n} 条未读消息。", "agent", Identities.Find(J.Str(agent, "projectId") == selectedId ? Snapshot() : null, J.Str(agent, "agentId"), "").Name, "n", J.Str(agent, "unread")), Forms.ToolTipIcon.Info);
-            }
-            offlineKnown = true;
-        }
+        // Unread messages of agents that are not running are listed under 本地服务, not announced: the tray only speaks
+        // for messages that mention the user (MainWindow.Mentions.cs).
 
         void OnOpenBridge(object sender, RoutedEventArgs e) => OpenBridge();
 

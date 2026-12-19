@@ -122,7 +122,7 @@
   const list = value => Array.isArray(value) ? value : [];
   const active = agent => ["working", "waiting"].includes(agent.status);
   const statusNames = {working: "工作中", waiting: "等待中", completed: "已完成", idle: "已空闲", failed: "失败", cancelled: "已取消", timed_out: "已超时"};
-  const eventNames = {"project.created": "项目已创建", "agent.joined": "Agent 已加入", "agent.updated": "会话已更新", "message.sent": "消息已发送", "note.posted": "公告已发布", "project.updated": "项目设置已更新", "project.deleted": "项目已归档", "rules.updated": "规则已更新", "rules.confirmed": "规则已确认", "rules.granted": "已授予规则修改授权", "rules.grantRevoked": "已撤销规则修改授权", "agent.linked": "Agent 已关联电脑", "agent.unlinked": "Agent 已取消关联", "workspace.updated": "代码工作区已更新", "message.reacted": "表情回应已更新"};
+  const eventNames = {"project.created": "项目已创建", "agent.joined": "Agent 已加入", "agent.updated": "会话已更新", "message.sent": "消息已发送", "note.posted": "公告已发布", "project.updated": "项目设置已更新", "project.deleted": "项目已归档", "rules.updated": "规则已更新", "rules.confirmed": "规则已确认", "rules.granted": "已授予规则修改授权", "rules.grantRevoked": "已撤销规则修改授权", "agent.linked": "Agent 已关联电脑", "agent.unlinked": "Agent 已取消关联", "workspace.updated": "代码工作区已更新", "message.reacted": "表情回应已更新", "agent.departed": "Agent 已退出项目"};
   const state = {
     token: "", projects: [], projectsLoaded: false, selectedId: "", snapshots: new Map(),
     selectedSession: "", tab: "agents", busy: false, queued: false, timer: null,
@@ -133,6 +133,21 @@
   };
   const iconCache = new Map();
   let dateFormat, timeFormat, relativeFormat;
+  // The project and tab come back after a reload; phones often reload a page that was in the background.
+  const viewKey = "agent-coordinator-view";
+  const savedView = (() => { try { const value = JSON.parse(localStorage.getItem(viewKey) || "{}"); return value && typeof value === "object" ? value : {}; } catch { return {}; } })();
+  function saveView() { try { localStorage.setItem(viewKey, JSON.stringify({projectId: state.selectedId, tab: state.tab})); } catch {} }
+  const firstProject = () => state.projects.find(project => project.id === savedView.projectId)?.id || state.projects[0]?.id || "";
+  let viewRestored = false;
+  function restoreView() {
+    if (viewRestored || !state.selectedId) return;
+    viewRestored = true;
+    const tab = savedView.tab;
+    if (typeof tab !== "string" || tab === state.tab || !document.querySelector(`[data-tab="${CSS.escape(tab)}"]`)) return;
+    selectTab(tab);
+    // On a phone the conversation sits below the header: bring it back into view.
+    if (tab === "messages" && innerWidth <= 720) requestAnimationFrame(() => $("tab-messages").scrollIntoView({block: "start"}));
+  }
   function updateFormats() {
     dateFormat = new Intl.DateTimeFormat(locales[language], {month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false});
     timeFormat = new Intl.DateTimeFormat(locales[language], {hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false});
@@ -329,8 +344,9 @@
     if (!state.projectsLoaded && Array.isArray(result.snapshot?.projects)) {
       state.projects = result.snapshot.projects;
       state.projectsLoaded = true;
-      if (!state.selectedId && state.projects.length) selectProject(state.projects[0].id, false);
+      if (!state.selectedId && state.projects.length) selectProject(firstProject(), false);
       render();
+      restoreView();
     }
   }
   async function sync() {
@@ -347,9 +363,10 @@
       state.mentions = list(result.mentions);
       state.projectsLoaded = true;
       if (!state.selectedId || !state.projects.some(project => project.id === state.selectedId)) {
-        selectProject(state.projects[0]?.id || "", false);
+        selectProject(firstProject(), false);
       }
       render();
+      restoreView();
       const projectId = state.selectedId;
       if (projectId) {
         const data = await api(`/api/projects/${encodeURIComponent(projectId)}`);
@@ -408,6 +425,7 @@
     if ($("cancel-dialog").open && !state.cancelPending) $("cancel-dialog").close();
     state.selectedId = id;
     state.selectedSession = "";
+    if (viewRestored) saveView();
     loadMessageDraft();
     render();
     if (refresh) requestSync();
@@ -646,10 +664,15 @@
   }
   // The declared model decides the name and the character; its table is agent-models.js.
   const models = window.AgentModels || {styles: ["logo"], frames: ["#ff9345"], families: [], clients: {}, marks: {}, words: {}};
-  for (const family of models.families) { family.test = new RegExp(family.match, "i"); family.isSmall = model => !!family.small && new RegExp(family.small, "i").test(model); }
+  for (const family of models.families) {
+    family.test = new RegExp(family.match, "i"); family.isSmall = model => !!family.small && new RegExp(family.small, "i").test(model);
+    // Five tiers of one character: the flagship's pattern is tried first; a model that matches none is T3.
+    const tiers = Array.isArray(family.tiers) ? family.tiers.map(pattern => pattern ? new RegExp(pattern, "i") : null) : null;
+    family.tierOf = model => { if (!tiers) return 0; for (let tier = 5; tier >= 1; tier--) if (tiers[tier - 1]?.test(model)) return tier; return 3; };
+  }
   function modelLook(model, kind) {
     const family = model ? models.families.find(item => item.test.test(model)) : models.families.find(item => item.id === models.clients[kind]);
-    return {family, small: !!(model && family?.isSmall(model))};
+    return {family, small: !!(model && family?.isSmall(model)), tier: family?.tierOf?.(model || "") || 0};
   }
   // vendor/some-model-5-5-20260101 reads as "Some Model 5.5"; a name written for people stays as it is.
   function modelLabel(model) {
@@ -666,6 +689,7 @@
   function picture(who, style = avatarStyle()) {
     if (style === "logo" || !who.family) return "";
     if (who.family.mark) return "";
+    if (style === "scale" && who.tier) return `${who.family.id}-t${who.tier}`;
     return `${who.family.id}-${who.family.only || (style === "chibi" || style === "scale" && who.small ? "chibi" : "portrait")}`;
   }
   const identityCache = new WeakMap();
@@ -912,6 +936,9 @@
     if (index < 0) return;
     $("message-search").value = ""; $("message-filter").value = "all";
     chat.limit = Math.max(chat.limit, index + 10);
+    // Enough days to reach the message.
+    const target = dayKey(stamp(messages[index].createdAt) ?? 0), keys = [...new Set(messages.slice(0, index + 1).map(item => dayKey(stamp(item.createdAt) ?? 0)))];
+    chat.days = Math.max(chat.days, keys.indexOf(target) + 1);
     renderMessages();
     const node = $("message-list").querySelector(`[data-entry="${CSS.escape(id)}"]`);
     node?.scrollIntoView({block: "center"});
@@ -946,33 +973,63 @@
     const start = value => new Date(value).setHours(0, 0, 0, 0), days = Math.round((start(Date.now()) - start(time)) / 86400000);
     return days === 0 ? t("今天") : days === 1 ? t("昨天") : new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {month: "long", day: "numeric", ...(new Date(time).getFullYear() === new Date().getFullYear() ? {} : {year: "numeric"})}).format(time);
   }
-  const chat = {limit: 80, project: "", shown: "", messageId: "", anchor: null};
+  // Without a search the conversation is kept by day: the newest day first, and the day before only when the reader
+  // keeps scrolling up at the top (or presses the button there). Older weeks get a heading of their own.
+  const chat = {limit: 80, days: 1, project: "", shown: "", messageId: "", anchor: null, expandedAt: 0};
+  const dayKey = time => new Date(time).toDateString();
+  function weekStart(time) { const day = new Date(time); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - (day.getDay() + 6) % 7); return day.getTime(); }
+  function weekLabel(start) {
+    const format = new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : language, {month: "short", day: "numeric", ...(new Date(start).getFullYear() === new Date().getFullYear() ? {} : {year: "numeric"})});
+    return t("{from} – {to} 这一周", {from: format.format(start), to: format.format(start + 6 * 86400000)});
+  }
+  // Another day of history, keeping what the reader looks at in place.
+  function expandHistory() {
+    const log = $("message-list");
+    if (!log.querySelector(".chat-more") || Date.now() - chat.expandedAt < 450) return;
+    chat.expandedAt = Date.now();
+    const height = log.scrollHeight;
+    if ($("message-search").value || $("message-filter").value !== "all") chat.limit += 80; else chat.days += 1;
+    renderMessages();
+    log.scrollTop += log.scrollHeight - height;
+  }
   function renderMessages() {
     const data = snapshot(), messages = newest(list(data?.messages)), query = $("message-search").value, filter = $("message-filter").value, log = $("message-list");
-    if (chat.project !== state.selectedId) { chat.project = state.selectedId; chat.limit = 80; chat.shown = ""; }
+    if (chat.project !== state.selectedId) { chat.project = state.selectedId; chat.limit = 80; chat.days = 1; chat.shown = ""; }
     const visible = messages.filter(message => (filter === "all" || message.kind === filter) && matches(query, message.text, message.fromAgentId, message.toAgentId, identity(message.fromAgentId).name, identity(message.toAgentId).name, list(message.deliveredTo)));
     setText("messages-count", messages.length);
     setText("recent-count", messages.length);
     // Oldest first like any chat. Consecutive messages from one sender to one recipient share their heading.
-    const items = [];
-    if (visible.length > chat.limit) items.push({id: "more", more: true});
-    let day = "", previous = null;
-    for (const message of visible.slice(0, chat.limit).reverse()) {
-      const time = stamp(message.createdAt) ?? 0, label = dayLabel(time);
+    const items = [], searching = !!query || filter !== "all";
+    let shown = visible.slice(0, chat.limit), hidden = visible.length - shown.length, next = null;
+    if (!searching) {
+      const days = [];
+      for (const message of visible) { const key = dayKey(stamp(message.createdAt) ?? 0); if (days.at(-1)?.key !== key) days.push({key, time: stamp(message.createdAt) ?? 0, count: 0}); days.at(-1).count++; }
+      const kept = new Set(days.slice(0, chat.days).map(day => day.key));
+      shown = visible.filter(message => kept.has(dayKey(stamp(message.createdAt) ?? 0)));
+      hidden = visible.length - shown.length;
+      next = days[chat.days] || null;
+    }
+    if (hidden > 0) items.push({id: "more", more: true, next});
+    const thisWeek = weekStart(Date.now());
+    let day = "", week = thisWeek, previous = null;
+    for (const message of shown.slice().reverse()) {
+      const time = stamp(message.createdAt) ?? 0, label = dayLabel(time), start = weekStart(time);
+      if (start !== week && start < thisWeek) { items.push({id: `week:${start}`, week: weekLabel(start)}); week = start; }
       if (label !== day) { items.push({id: `day:${new Date(time).toDateString()}`, day: label}); day = label; previous = null; }
       items.push({id: message.id, message, grouped: !!previous && previous.fromAgentId === message.fromAgentId && previous.toAgentId === message.toAgentId && previous.fromDevice?.id === message.fromDevice?.id && time - (stamp(previous.createdAt) ?? 0) < 300000});
       previous = message;
     }
+    // Shown before it is scrolled: a hidden list (while loading) cannot scroll to its end.
+    log.hidden = visible.length === 0;
     const last = visible[0]?.id || "", follow = chat.shown !== last && (chat.shown === "" || log.scrollHeight - log.scrollTop - log.clientHeight < 120 || visible[0]?.fromAgentId === myAuthor());
     reconcile(log, items, item => element(item.message ? "article" : "div"), (node, item) => {
       if (item.message) node.dataset.entry = item.id;
-      node.className = item.more ? "chat-more" : item.day ? "chat-day" : `chat-message${item.message.fromAgentId === myAuthor() ? " mine" : ""}${item.grouped ? " grouped" : ""}${forMe(item.message) ? " for-me" : ""}`;
-      markup(node, item.more ? `<button type="button" class="link-button" data-action="more-messages">${t("加载更早的消息")}</button>` : chatMarkup(item));
+      node.className = item.more ? "chat-more" : item.week ? "chat-week" : item.day ? "chat-day" : `chat-message${item.message.fromAgentId === myAuthor() ? " mine" : ""}${item.grouped ? " grouped" : ""}${forMe(item.message) ? " for-me" : ""}`;
+      markup(node, item.more ? `<button type="button" class="link-button" data-action="more-messages">${item.next ? t("继续上滑查看 {day} 的 {count} 条消息", {day: dayLabel(item.next.time), count: item.next.count}) : t("加载更早的消息")}</button>` : item.week ? `<span>${escape(item.week)}</span>` : chatMarkup(item));
     });
     if (!$("panel-messages").hidden && follow) { log.scrollTop = log.scrollHeight; chat.shown = last; }
     reconcile($("recent-messages"), messages.slice(0, 4), () => element("article", "recent-item"), (node, message) => { const sender = senderOf(message); markup(node, `${avatar(sender)}<div><div class="recent-meta"><strong title="${escape(message.fromAgentId)}">${escape(sender.name)}</strong><time>${escape(relative(message.createdAt))}</time></div><p><span class="mention" title="${escape(message.toAgentId)}">@${escape(identity(message.toAgentId).name)}</span> ${escape(message.text || list(message.attachments).map(file => file.name).join(", "))}</p></div>`); });
     $("message-empty").hidden = visible.length > 0;
-    log.hidden = visible.length === 0;
     $("recent-empty").hidden = messages.length > 0;
     markRead();
     document.title = `${list(state.mentions).length ? `(${list(state.mentions).length}) ` : ""}${t("Agent 协调台")}`;
@@ -1170,6 +1227,7 @@
 
   function selectTab(name, focus = false) {
     state.tab = name;
+    if (viewRestored) saveView();
     for (const button of document.querySelectorAll("[data-tab]")) {
       const selected = button.dataset.tab === name;
       button.setAttribute("aria-selected", String(selected));
@@ -1340,7 +1398,7 @@
     for (const [field, key] of settingsFields) $("settings-" + field).value = project[key] || "";
     $("settings-members").value = list(project.plannedMembers).join("\n");
     const samples = ["claude-haiku-1", "gpt-1-sol", "gemini-1-pro", "deepseek-1"].map(model => ({name: model, ring: 0, kind: "", ...modelLook(model, "")}));
-    markup($("settings-avatars"), models.styles.map(style => `<label class="avatar-choice"><input type="radio" name="avatarStyle" value="${style}"><span><span class="avatar-samples">${style === "logo" ? ["claude", "codex", "antigravity", "deepseek"].map(kind => avatar({kind, variant: 0, ring: 0, name: "", id: ""}, "small")).join("") : samples.map(who => `<img class="avatar picture small" src="avatars/${picture(who, style)}.jpg" alt="">`).join("")}</span><b>${t({logo: "应用图标", chibi: "Q 版", portrait: "精致立绘", scale: "按模型大小"}[style])}</b><small>${t({logo: "客户端的标志", chibi: "每家模型一个 Q 版形象", portrait: "每家模型一张精细立绘", scale: "小模型 Q 版，大模型立绘"}[style])}</small></span></label>`).join(""));
+    markup($("settings-avatars"), models.styles.map(style => `<label class="avatar-choice"><input type="radio" name="avatarStyle" value="${style}"><span><span class="avatar-samples">${style === "logo" ? ["claude", "codex", "antigravity", "deepseek"].map(kind => avatar({kind, variant: 0, ring: 0, name: "", id: ""}, "small")).join("") : samples.map(who => `<img class="avatar picture small" src="avatars/${picture(who, style)}.jpg" alt="">`).join("")}</span><b>${t({logo: "应用图标", chibi: "Q 版", portrait: "精致立绘", scale: "按模型等级"}[style])}</b><small>${t({logo: "客户端的标志", chibi: "每家模型一个 Q 版形象", portrait: "每家模型一张精细立绘", scale: "每家模型分五级，从 Q 版到旗舰盛装"}[style])}</small></span></label>`).join(""));
     $("settings-form").elements.avatarStyle.value = models.styles.includes(project.avatarStyle) ? project.avatarStyle : "logo";
     fillList("settings-repositories", legacyList(project.repositories, project.repositoryPath, "legacy-repository"));
     fillList("settings-pages", legacyList(project.pageAddresses, project.pageAddress, "legacy-page"));
@@ -2417,7 +2475,7 @@
       case "emoji-react": openEmoji(button, button.dataset.messageId); break;
       case "pick-emoji": pickEmoji(button.dataset.emoji); break;
       case "react": void react(button.dataset.messageId, button.dataset.emoji); break;
-      case "more-messages": { const log = $("message-list"), height = log.scrollHeight; chat.limit += 80; renderMessages(); log.scrollTop += log.scrollHeight - height; break; }
+      case "more-messages": chat.expandedAt = 0; expandHistory(); break;
       case "close-picture": $("picture-dialog").close(); break;
       case "picture-previous": stepPicture(-1); break;
       case "picture-next": stepPicture(1); break;
@@ -2478,6 +2536,12 @@
   document.addEventListener("dragleave", event => { if (!event.relatedTarget) document.querySelector(".dropping")?.classList.remove("dropping"); });
   document.addEventListener("drop", event => { if (!hasFiles(event)) return; event.preventDefault(); document.querySelector(".dropping")?.classList.remove("dropping"); if (dropZone(event)) addFiles([...event.dataTransfer.files]); });
   // A picture makes the chat taller after it was scrolled to the end.
+  // Scrolling on at the very top opens the previous day: the wheel upwards, or a finger that keeps pulling down.
+  $("message-list").addEventListener("wheel", event => { if (event.deltaY < 0 && $("message-list").scrollTop <= 0) expandHistory(); }, {passive: true});
+  { let startY = null; const log = $("message-list");
+    log.addEventListener("touchstart", event => { startY = log.scrollTop <= 0 ? event.touches[0].clientY : null; }, {passive: true});
+    log.addEventListener("touchmove", event => { if (startY !== null && log.scrollTop <= 0 && event.touches[0].clientY - startY > 60) { startY = null; expandHistory(); } }, {passive: true});
+    log.addEventListener("touchend", () => { startY = null; }, {passive: true}); }
   $("message-list").addEventListener("load", event => { const log = $("message-list"); if (event.target.matches?.(".chat-image img") && log.scrollHeight - log.scrollTop - log.clientHeight < event.target.offsetHeight + 160) log.scrollTop = log.scrollHeight; }, true);
   // A picture that left the cache: say so instead of showing a broken image.
   $("message-list").addEventListener("error", event => { if (event.target.matches?.(".chat-image img")) { const note = element("span", "subtle-empty"); note.textContent = `${event.target.alt} · ${t("文件已过期")}`; event.target.closest("a").replaceWith(note); } }, true);

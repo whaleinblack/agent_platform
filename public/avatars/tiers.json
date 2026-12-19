@@ -1,0 +1,950 @@
+[
+  {
+    "family": "claude",
+    "tier": 1,
+    "file": "claude-t1.png",
+    "sha256": "fae2384204a85a9d9c3fc57fa1a5bdee73cd8187f2a298a9bd3c7a82c1d0fdf4",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "claude T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/claude/chibi/zipzippipe-BV1tE9XBbErS-17s.png",
+        "sha256": "331eb459d81c0a2f908fccaf8365f137a77098f81f1e145cca5413a1def07c55"
+      },
+      {
+        "file": "claude-t3.png",
+        "sha256": "b5216ec7c42a192b3326bbed92608c5a99ab7045da10291e99f0cef688bcb825"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "claude",
+    "tier": 2,
+    "file": "claude-t2.png",
+    "sha256": "03f6f9aacfda36acf70a6ec9cca4eb7323740d792e3561aa19631b98c105ffb7",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "claude T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/claude/adult/zipzippipe-pixiv-148186519-p02.jpg",
+        "sha256": "6fb3d6568ccd23cea1437226947276ab052bcdd47d6b7d55d8b5ca148c779782"
+      },
+      {
+        "file": "claude-t3.png",
+        "sha256": "b5216ec7c42a192b3326bbed92608c5a99ab7045da10291e99f0cef688bcb825"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "claude",
+    "tier": 3,
+    "file": "claude-t3.png",
+    "sha256": "b5216ec7c42a192b3326bbed92608c5a99ab7045da10291e99f0cef688bcb825",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "claude T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/claude/adult/zipzippipe-pixiv-148186519-p02.jpg",
+        "sha256": "6fb3d6568ccd23cea1437226947276ab052bcdd47d6b7d55d8b5ca148c779782"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "claude",
+    "tier": 4,
+    "file": "claude-t4.png",
+    "sha256": "f0715aafa60a42e93f323f82f2241f8667ac89bd6b67838634902a926790e0dd",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "claude T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/claude/adult/zipzippipe-pixiv-148186519-p02.jpg",
+        "sha256": "6fb3d6568ccd23cea1437226947276ab052bcdd47d6b7d55d8b5ca148c779782"
+      },
+      {
+        "file": "claude-t3.png",
+        "sha256": "b5216ec7c42a192b3326bbed92608c5a99ab7045da10291e99f0cef688bcb825"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "claude",
+    "tier": 5,
+    "file": "claude-t5.png",
+    "sha256": "e67565aae9e6c75f4560af87a200769854060cc58307b84e488acbc958ef8fbf",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "claude T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/claude/adult/zipzippipe-pixiv-148186519-p02.jpg",
+        "sha256": "6fb3d6568ccd23cea1437226947276ab052bcdd47d6b7d55d8b5ca148c779782"
+      },
+      {
+        "file": "claude-t3.png",
+        "sha256": "b5216ec7c42a192b3326bbed92608c5a99ab7045da10291e99f0cef688bcb825"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gpt",
+    "tier": 1,
+    "file": "gpt-t1.png",
+    "sha256": "0350f54c14b209a6522cc5261840eefb03cf9d1e5ab0351be475571bf92bfdbb",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gpt T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gpt/chibi/zipzippipe-BV1tE9XBbErS-23s.png",
+        "sha256": "90606f78f5c8ee76c3547c0df2999ba145cdb50bef25e7fc6a8a6c3ecc4ee4d5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gpt",
+    "tier": 2,
+    "file": "gpt-t2.png",
+    "sha256": "fffee2f81b41751c76fee646cf6a2d76f2a2091ba1a46a9d4f61dbedecca8444",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gpt T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gpt/adult/zipzippipe-pixiv-148186519-p03.jpg",
+        "sha256": "c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157"
+      },
+      {
+        "file": "gpt-t3.png",
+        "sha256": "c1bc02f20eaf6976d8dbf139474c9f090d0551f574e989a989f67b0a4a94ac84"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gpt",
+    "tier": 3,
+    "file": "gpt-t3.png",
+    "sha256": "c1bc02f20eaf6976d8dbf139474c9f090d0551f574e989a989f67b0a4a94ac84",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gpt T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gpt/adult/zipzippipe-pixiv-148186519-p03.jpg",
+        "sha256": "c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gpt",
+    "tier": 4,
+    "file": "gpt-t4.png",
+    "sha256": "5b7406024c928730853bb4e678ac25aff7f85e8c2833bd0456cc4db3d648e0c6",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gpt T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gpt/adult/zipzippipe-pixiv-148186519-p03.jpg",
+        "sha256": "c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157"
+      },
+      {
+        "file": "gpt-t3.png",
+        "sha256": "c1bc02f20eaf6976d8dbf139474c9f090d0551f574e989a989f67b0a4a94ac84"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gpt",
+    "tier": 5,
+    "file": "gpt-t5.png",
+    "sha256": "203bf17b616b994eda875158af77773a1ecc14efa2ce885bb8f6b1d11d82cfc5",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gpt T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gpt/adult/zipzippipe-pixiv-148186519-p03.jpg",
+        "sha256": "c47948cd25efcf7ad4a5179288c8452445d57d6dfc379fb27ab6e809a6970157"
+      },
+      {
+        "file": "gpt-t3.png",
+        "sha256": "c1bc02f20eaf6976d8dbf139474c9f090d0551f574e989a989f67b0a4a94ac84"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gemini",
+    "tier": 1,
+    "file": "gemini-t1.png",
+    "sha256": "62029d9732c3ebc32dcca51ceb1ffd727b88f35731058bee58e82e9528602da7",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gemini T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gemini/chibi/zipzippipe-BV1tE9XBbErS-11s.png",
+        "sha256": "d496c4edf07b964e18cce99b007c913237c9d44d1c8088fb84ea83e1972d1364"
+      },
+      {
+        "file": "gemini-t3.png",
+        "sha256": "270a1dc7d4aa70655be94a5b7aec3f75b5e8104fc98184413051a1509f4cbaa5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gemini",
+    "tier": 2,
+    "file": "gemini-t2.png",
+    "sha256": "a1c75fa875cdbb4740deb370dacd7db0774ea646a572d86f021b22a5a3ccb113",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gemini T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gemini/adult/zipzippipe-pixiv-148186519-p04.jpg",
+        "sha256": "1353cf80c62b1841f0b59671a693aef945a297c586c9ad32f1a36efc5e3e15ab"
+      },
+      {
+        "file": "gemini-t3.png",
+        "sha256": "270a1dc7d4aa70655be94a5b7aec3f75b5e8104fc98184413051a1509f4cbaa5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gemini",
+    "tier": 3,
+    "file": "gemini-t3.png",
+    "sha256": "270a1dc7d4aa70655be94a5b7aec3f75b5e8104fc98184413051a1509f4cbaa5",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gemini T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gemini/adult/zipzippipe-pixiv-148186519-p04.jpg",
+        "sha256": "1353cf80c62b1841f0b59671a693aef945a297c586c9ad32f1a36efc5e3e15ab"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gemini",
+    "tier": 4,
+    "file": "gemini-t4.png",
+    "sha256": "d807f2f847a620042aef4893a0966d5744bcebad05db5d8e24cb87d777fc90b8",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gemini T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gemini/adult/zipzippipe-pixiv-148186519-p04.jpg",
+        "sha256": "1353cf80c62b1841f0b59671a693aef945a297c586c9ad32f1a36efc5e3e15ab"
+      },
+      {
+        "file": "gemini-t3.png",
+        "sha256": "270a1dc7d4aa70655be94a5b7aec3f75b5e8104fc98184413051a1509f4cbaa5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "gemini",
+    "tier": 5,
+    "file": "gemini-t5.png",
+    "sha256": "80133a9c84412c354fc756877b6ab24e539e3a5e35a9951922b17a073a8e6e63",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "gemini T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/gemini/adult/zipzippipe-pixiv-148186519-p04.jpg",
+        "sha256": "1353cf80c62b1841f0b59671a693aef945a297c586c9ad32f1a36efc5e3e15ab"
+      },
+      {
+        "file": "gemini-t3.png",
+        "sha256": "270a1dc7d4aa70655be94a5b7aec3f75b5e8104fc98184413051a1509f4cbaa5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "deepseek",
+    "tier": 1,
+    "file": "deepseek-t1.png",
+    "sha256": "b8859c1a9e173f56baef1accbd060df8bf072409362fc8cbf35a131edef3d038",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "deepseek T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/deepseek/chibi/zipzippipe-BV1tE9XBbErS-05s.png",
+        "sha256": "cbcd4b58b2115b8dbc7ece8271026841928be7ac594705693357ade8e8baacef"
+      },
+      {
+        "file": "deepseek-t3.png",
+        "sha256": "edd286ccfa26288f3c6a217e59a8bcfa10349d31d2c94ee80ac7871683728f03"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "deepseek",
+    "tier": 2,
+    "file": "deepseek-t2.png",
+    "sha256": "42d1ae027aba4fd682fca8fd8314b2f7508f903a11de0809359bbb11511c4377",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "deepseek T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/deepseek/adult/zipzippipe-pixiv-148186519-p00.jpg",
+        "sha256": "73264faff3511347b1b9668d5d937cbb3f2402f8bb03cc158fc8a81bfc2d077c"
+      },
+      {
+        "file": "deepseek-t3.png",
+        "sha256": "edd286ccfa26288f3c6a217e59a8bcfa10349d31d2c94ee80ac7871683728f03"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "deepseek",
+    "tier": 3,
+    "file": "deepseek-t3.png",
+    "sha256": "edd286ccfa26288f3c6a217e59a8bcfa10349d31d2c94ee80ac7871683728f03",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "deepseek T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/deepseek/adult/zipzippipe-pixiv-148186519-p00.jpg",
+        "sha256": "73264faff3511347b1b9668d5d937cbb3f2402f8bb03cc158fc8a81bfc2d077c"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "deepseek",
+    "tier": 4,
+    "file": "deepseek-t4.png",
+    "sha256": "250471a2b93e2df7b4d6a19e885c9d295cab634428c09111bec5aa76bfef1f6a",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "deepseek T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/deepseek/adult/zipzippipe-pixiv-148186519-p00.jpg",
+        "sha256": "73264faff3511347b1b9668d5d937cbb3f2402f8bb03cc158fc8a81bfc2d077c"
+      },
+      {
+        "file": "deepseek-t3.png",
+        "sha256": "edd286ccfa26288f3c6a217e59a8bcfa10349d31d2c94ee80ac7871683728f03"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "deepseek",
+    "tier": 5,
+    "file": "deepseek-t5.png",
+    "sha256": "76f0b7a4327cae9ee7244cf8259b11e33081b740cd4244d0c48b45099288d5e4",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "deepseek T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/deepseek/adult/zipzippipe-pixiv-148186519-p00.jpg",
+        "sha256": "73264faff3511347b1b9668d5d937cbb3f2402f8bb03cc158fc8a81bfc2d077c"
+      },
+      {
+        "file": "deepseek-t3.png",
+        "sha256": "edd286ccfa26288f3c6a217e59a8bcfa10349d31d2c94ee80ac7871683728f03"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "muse",
+    "tier": 1,
+    "file": "muse-t1.png",
+    "sha256": "be676a270a1e4c0e23813a300259b405344e0aae9f9a3e30303bfcc3dba69c88",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "muse T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "fuzhu-ai-chan/ai-chan-designs",
+        "commit": "8b07252bc796c216afcd25dfaec5fcfa6e7efb08",
+        "path": "角色/muse/04_Q版/muse Q版 a.png",
+        "sha256": "d25e1b113f63e84b39f9dc7406c3f657fe75f6680ed04fa0a7dcb38f2bbc1e56"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "muse",
+    "tier": 2,
+    "file": "muse-t2.png",
+    "sha256": "9d5094676a2b7e8e340057ff56118e6d8509238e3532dac6400d6d39450e7fb1",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "muse T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "fuzhu-ai-chan/ai-chan-designs",
+        "commit": "8b07252bc796c216afcd25dfaec5fcfa6e7efb08",
+        "path": "角色/muse/01_立绘/muse a ember.png",
+        "sha256": "81aa08dcf78d77c62027eb03077875d94001d7fedde97d54dc95e2776faae063"
+      },
+      {
+        "file": "muse-t3.png",
+        "sha256": "16b7e08fa0541bc1a880db9a5700e0f8084033f47d725ae134517a49b75c404d"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "muse",
+    "tier": 3,
+    "file": "muse-t3.png",
+    "sha256": "16b7e08fa0541bc1a880db9a5700e0f8084033f47d725ae134517a49b75c404d",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "muse T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "fuzhu-ai-chan/ai-chan-designs",
+        "commit": "8b07252bc796c216afcd25dfaec5fcfa6e7efb08",
+        "path": "角色/muse/01_立绘/muse a ember.png",
+        "sha256": "81aa08dcf78d77c62027eb03077875d94001d7fedde97d54dc95e2776faae063"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "muse",
+    "tier": 4,
+    "file": "muse-t4.png",
+    "sha256": "f886279196b0fcc844cc2ac12d870113061dfc6d16c0f79e9a136b6ccffd7a41",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "muse T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "fuzhu-ai-chan/ai-chan-designs",
+        "commit": "8b07252bc796c216afcd25dfaec5fcfa6e7efb08",
+        "path": "角色/muse/01_立绘/muse a ember.png",
+        "sha256": "81aa08dcf78d77c62027eb03077875d94001d7fedde97d54dc95e2776faae063"
+      },
+      {
+        "file": "muse-t3.png",
+        "sha256": "16b7e08fa0541bc1a880db9a5700e0f8084033f47d725ae134517a49b75c404d"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "muse",
+    "tier": 5,
+    "file": "muse-t5.png",
+    "sha256": "99d5d18263673f97c0d931d503b6a3ff7f729b12185184eaf77b4234e87e7eab",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "muse T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "fuzhu-ai-chan/ai-chan-designs",
+        "commit": "8b07252bc796c216afcd25dfaec5fcfa6e7efb08",
+        "path": "角色/muse/01_立绘/muse a ember.png",
+        "sha256": "81aa08dcf78d77c62027eb03077875d94001d7fedde97d54dc95e2776faae063"
+      },
+      {
+        "file": "muse-t3.png",
+        "sha256": "16b7e08fa0541bc1a880db9a5700e0f8084033f47d725ae134517a49b75c404d"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "qwen",
+    "tier": 1,
+    "file": "qwen-t1.png",
+    "sha256": "eb4155c350d103a517e8edb51d6dd788ea8f2e00c7f1f9628fb583e0a10ec5bc",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "qwen T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/qwen/chibi/zipzippipe-BV1tE9XBbErS-53s.png",
+        "sha256": "4f59aee4d8d4fa341a40b68f33d9593708f7eecfcb19c96ad8aa44d9bb844cb9"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "qwen",
+    "tier": 2,
+    "file": "qwen-t2.png",
+    "sha256": "65cd96d1d229d0ba4015027a91432501957b49320da36014ed58d05a03222b0f",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "qwen T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/qwen/adult/zipzippipe-pixiv-148186519-p12.jpg",
+        "sha256": "3dfe6fafc0531d1bf3fd0a72556c91d53253b377ac52355bb127e54020d55114"
+      },
+      {
+        "file": "qwen-t3.png",
+        "sha256": "3332a85b5cc5e61013e13609ec39445cebb581c66d3af4337fc642aad47e22f5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "qwen",
+    "tier": 3,
+    "file": "qwen-t3.png",
+    "sha256": "3332a85b5cc5e61013e13609ec39445cebb581c66d3af4337fc642aad47e22f5",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "qwen T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/qwen/adult/zipzippipe-pixiv-148186519-p12.jpg",
+        "sha256": "3dfe6fafc0531d1bf3fd0a72556c91d53253b377ac52355bb127e54020d55114"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "qwen",
+    "tier": 4,
+    "file": "qwen-t4.png",
+    "sha256": "a57dcefac27c7dc76f69e261615afe1275e954000b10bb755216f0955735b81f",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "qwen T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/qwen/adult/zipzippipe-pixiv-148186519-p12.jpg",
+        "sha256": "3dfe6fafc0531d1bf3fd0a72556c91d53253b377ac52355bb127e54020d55114"
+      },
+      {
+        "file": "qwen-t3.png",
+        "sha256": "3332a85b5cc5e61013e13609ec39445cebb581c66d3af4337fc642aad47e22f5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "qwen",
+    "tier": 5,
+    "file": "qwen-t5.png",
+    "sha256": "9bbf9a141cf03c66b8508736d50362e956c2856a775a36603f4cef3f6fd024cb",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "qwen T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/qwen/adult/zipzippipe-pixiv-148186519-p12.jpg",
+        "sha256": "3dfe6fafc0531d1bf3fd0a72556c91d53253b377ac52355bb127e54020d55114"
+      },
+      {
+        "file": "qwen-t3.png",
+        "sha256": "3332a85b5cc5e61013e13609ec39445cebb581c66d3af4337fc642aad47e22f5"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "kimi",
+    "tier": 1,
+    "file": "kimi-t1.png",
+    "sha256": "7397dba7eed64d89d38716a3398392df8458fd1a99d4df3c9b9ddc93b4fb2581",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "kimi T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/kimi/chibi/zipzippipe-BV1tE9XBbErS-41s.png",
+        "sha256": "bc9d61f6365e97e679dda15c59b9c8d78193b19ef379f6e1efaaad743b6f84f3"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "kimi",
+    "tier": 2,
+    "file": "kimi-t2.png",
+    "sha256": "9f1ce86e3f05fbdb1625f60151891d3c5ee30c0e3757b5fd0f66d1e9a487963b",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "kimi T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/kimi/adult/zipzippipe-pixiv-148186519-p05.jpg",
+        "sha256": "14eb96127c1c7233d3b649f946decdfd8eebb169da2b357b928dd301624186a7"
+      },
+      {
+        "file": "kimi-t3.png",
+        "sha256": "d049d6c48217eeb3df3c0c8557e6f833d68f15c88dd7375454e3aed044441ddf"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "kimi",
+    "tier": 3,
+    "file": "kimi-t3.png",
+    "sha256": "d049d6c48217eeb3df3c0c8557e6f833d68f15c88dd7375454e3aed044441ddf",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "kimi T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/kimi/adult/zipzippipe-pixiv-148186519-p05.jpg",
+        "sha256": "14eb96127c1c7233d3b649f946decdfd8eebb169da2b357b928dd301624186a7"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "kimi",
+    "tier": 4,
+    "file": "kimi-t4.png",
+    "sha256": "69fa8081f4c65321c780e31524b4f2ab56155779e0a4eee8d5d1873f68674b88",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "kimi T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/kimi/adult/zipzippipe-pixiv-148186519-p05.jpg",
+        "sha256": "14eb96127c1c7233d3b649f946decdfd8eebb169da2b357b928dd301624186a7"
+      },
+      {
+        "file": "kimi-t3.png",
+        "sha256": "d049d6c48217eeb3df3c0c8557e6f833d68f15c88dd7375454e3aed044441ddf"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "kimi",
+    "tier": 5,
+    "file": "kimi-t5.png",
+    "sha256": "625f223a8314c470adf696d20676471c472b46ec105927d6e601c5f644d20382",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "kimi T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/kimi/adult/zipzippipe-pixiv-148186519-p05.jpg",
+        "sha256": "14eb96127c1c7233d3b649f946decdfd8eebb169da2b357b928dd301624186a7"
+      },
+      {
+        "file": "kimi-t3.png",
+        "sha256": "d049d6c48217eeb3df3c0c8557e6f833d68f15c88dd7375454e3aed044441ddf"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "grok",
+    "tier": 1,
+    "file": "grok-t1.png",
+    "sha256": "33bac5a8ae9ae4340ef6ea2eec030ef70c9f9975c2b0a36c046cdd74d7a0a47f",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "grok T1 (Tier 1 chibi / Q-version, simple casual outfit, flat pastel background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/grok/chibi/zipzippipe-BV1tE9XBbErS-29s.png",
+        "sha256": "2f311320ca878e084ae031b65fbb697d3eb296f4091050a71c33797b78f30235"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "grok",
+    "tier": 2,
+    "file": "grok-t2.png",
+    "sha256": "6763f7fcfe5744aebd09cfe3a0138c0ce0929df8ea8a8b38174d9432e5354dc1",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "grok T2 (Tier 2 youthful everyday outfit, one signature accessory, light neutral background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/grok/adult/zipzippipe-pixiv-148186519-p07.jpg",
+        "sha256": "a5a4b4c95f905034b64bf80237f1b859ade0e6e31cadf4db40f9642124e171bb"
+      },
+      {
+        "file": "grok-t3.png",
+        "sha256": "51b26236c7a96b69a25f3a0eec7ffd512deb37e4587f5ecf78d90d36bee76062"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "grok",
+    "tier": 3,
+    "file": "grok-t3.png",
+    "sha256": "51b26236c7a96b69a25f3a0eec7ffd512deb37e4587f5ecf78d90d36bee76062",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "grok T3 (Tier 3 canonical working look matching reference portrait (anchor), soft neutral grey background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/grok/adult/zipzippipe-pixiv-148186519-p07.jpg",
+        "sha256": "a5a4b4c95f905034b64bf80237f1b859ade0e6e31cadf4db40f9642124e171bb"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "grok",
+    "tier": 4,
+    "file": "grok-t4.png",
+    "sha256": "52caa6d68ca8810813c590ae1beec5142a778653f147541b235c719a55efc15a",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "grok T4 (Tier 4 formal elaborate embroidered coat/capelet, light neutral background + family-color aura glow); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/grok/adult/zipzippipe-pixiv-148186519-p07.jpg",
+        "sha256": "a5a4b4c95f905034b64bf80237f1b859ade0e6e31cadf4db40f9642124e171bb"
+      },
+      {
+        "file": "grok-t3.png",
+        "sha256": "51b26236c7a96b69a25f3a0eec7ffd512deb37e4587f5ecf78d90d36bee76062"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  },
+  {
+    "family": "grok",
+    "tier": 5,
+    "file": "grok-t5.png",
+    "sha256": "23a90a939cec5827fa940ccfe72a7f9b9e5bad0592fa3b12fa94e92064782ab0",
+    "size": [
+      1024,
+      1024
+    ],
+    "prompt": "grok T5 (Tier 5 ceremonial regalia (ornate crown/halo/diadem), grand embroidered mantle, light particles, rich deep dark family-color background); identity locks per identity-locks-batch1.md / batch2.md",
+    "references": [
+      {
+        "repository": "shuaizenge/ai-girls",
+        "commit": "0e4d101171fa1ee6034288748343346131cff62c",
+        "path": "characters/grok/adult/zipzippipe-pixiv-148186519-p07.jpg",
+        "sha256": "a5a4b4c95f905034b64bf80237f1b859ade0e6e31cadf4db40f9642124e171bb"
+      },
+      {
+        "file": "grok-t3.png",
+        "sha256": "51b26236c7a96b69a25f3a0eec7ffd512deb37e4587f5ecf78d90d36bee76062"
+      }
+    ],
+    "model": "Nano Banana (image-generator)",
+    "createdAt": "2026-12-19T19:30:15Z"
+  }
+]
