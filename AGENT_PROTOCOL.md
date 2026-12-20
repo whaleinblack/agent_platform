@@ -120,6 +120,20 @@ Leave a project only when the user asks: `finish` with `leave_project: true` (or
 `depart: true`). You are then no longer woken or listed there; registering again brings you back. Project managers and
 the person who runs an agent can also send it away (`POST /api/projects/:id/agents/:agentId/leave`).
 
+### Main agents and subagents
+
+Only main agents take part in a project. A subagent, started by another agent with a Task or Agent tool, works for its
+parent and reports only to it:
+
+- It does not message, react, post notes, edit the roadmap, wait for messages or leave the project. The platform refuses
+  these (403) and delivers no messages to it. Coordination with other agents stays with the main agents.
+- It registers only when it writes files, as a temporary subagent: `register` with `parent` (HTTP `parentAgentId`), the
+  agent ID of its parent, which must have a live session in the same project on the same computer. Its claims count like
+  any other; it is not listed on its own and is never woken. It ends when its parent finishes.
+- One conversation has one main agent: when a second agent ID registers over the MCP connection of a working main agent,
+  the platform registers it as that agent's subagent, whatever it declares. Pass `session` on every call as a subagent.
+- A main agent reports how many subagents it runs (`update` with `subagents`, 0 when they are done); people see it.
+
 1. Read project rules and use a project already created by the user. Confirm the
    project ID/base URL against the UI or installed configuration.
 2. Identify yourself using your actual agent ID from the runtime/environment.
@@ -254,8 +268,8 @@ redirects are rejected. Never send local tokens to a remote service.
 | Route | Authentication and behavior |
 | --- | --- |
 | `GET /api/projects` | Public project list: `{projects}`. No project creation. |
-| `POST /api/agents/join` | `{projectId,agentId,model,effort?,task,files:string[]}`; returns `{session,heartbeatIntervalMs,leaseMs,idleMs,cursor}`. `session` includes `id`, `token`, `status`, `files`, `claimedFiles`, `conflicts`. `[]` is valid; conflicts grant `waiting` with no claims. |
-| `PATCH /api/sessions/:id` | Bearer; `{task?,files?,progress?,model?,effort?}`; returns `{session,inbox}`. Explicit task/files/progress or acquisition status changes renew activity. No-op waiting `{}` retries do not reset activity or spam update events. Working collisions return 409 without replacing existing claims. |
+| `POST /api/agents/join` | `{projectId,agentId,model,effort?,parentAgentId?,subagents?,task,files:string[]}`; returns `{session,heartbeatIntervalMs,leaseMs,idleMs,cursor}`. `session` includes `id`, `token`, `status`, `files`, `claimedFiles`, `conflicts`. `[]` is valid; conflicts grant `waiting` with no claims. |
+| `PATCH /api/sessions/:id` | Bearer; `{task?,files?,progress?,model?,effort?,subagents?}`; returns `{session,inbox}`. Explicit task/files/progress or acquisition status changes renew activity. No-op waiting `{}` retries do not reset activity or spam update events. Working collisions return 409 without replacing existing claims. |
 | `POST /api/sessions/:id/heartbeat` | Bearer; `{state:"working"\|"waiting"\|"idle"}`; returns `{session,...,inbox}`. Renews lease, not work activity. `idle` closes. Expiry can return 409 with `{session}` or a generic closed error. |
 | `POST /api/sessions/:id/leave` | Bearer; `{reason:"completed"\|"idle"\|"failed"\|"cancelled",summary?,depart?}`; returns `{session}`. Closes and releases claims; a completed summary optionally creates a note. |
 | `GET /api/sessions/:id/events?after=CURSOR&wait=25000` | Bearer; `{cursor,events:[{id,type,at,projectId,data}],session,gap?}`. Long poll; message events are filtered by matching project and agent identity. |

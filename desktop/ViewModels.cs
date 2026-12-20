@@ -54,7 +54,7 @@ namespace AgentDesk
 
     public sealed class AgentRow : Observable
     {
-        string agentId, task, origin, status, statusName, progress, files, claims, conflicts, heartbeat, heartbeatTip, lease, cancelTip, where, modelName, modelCode, effort, client, historyTip, leaveTip; bool expired, active, selected, canLeave;
+        string agentId, task, origin, status, statusName, progress, files, claims, conflicts, heartbeat, heartbeatTip, lease, cancelTip, where, modelName, modelCode, effort, client, historyTip, leaveTip, owner, wakeText, wakeTip, activity, activityName, subagents; bool expired, active, selected, canLeave, wakes;
         Core.Who who;
         public Core.Who Who { get => who; set => Set(ref who, value); }
         public string AgentId { get => agentId; set => Set(ref agentId, value); }
@@ -82,8 +82,17 @@ namespace AgentDesk
         public string HistoryTip { get => historyTip; set => Set(ref historyTip, value); }
         public string LeaveTip { get => leaveTip; set => Set(ref leaveTip, value); }
         public bool CanLeave { get => canLeave; set => Set(ref canLeave, value); }
+        // Person · computer · client · local or cloud; the wake light; active, idle or offline; running subagents.
+        public string Owner { get => owner; set => Set(ref owner, value); }
+        public bool Wakes { get => wakes; set => Set(ref wakes, value); }
+        public string WakeText { get => wakeText; set => Set(ref wakeText, value); }
+        public string WakeTip { get => wakeTip; set => Set(ref wakeTip, value); }
+        public string Activity { get => activity; set => Set(ref activity, value); }
+        public string ActivityName { get => activityName; set => Set(ref activityName, value); }
+        public string Subagents { get => subagents; set => Set(ref subagents, value); }
         public void CopyFrom(AgentRow o)
         {
+            Owner = o.Owner; Wakes = o.Wakes; WakeText = o.WakeText; WakeTip = o.WakeTip; Activity = o.Activity; ActivityName = o.ActivityName; Subagents = o.Subagents;
             Where = o.Where; ModelName = o.ModelName; ModelCode = o.ModelCode; Effort = o.Effort; Client = o.Client; HistoryTip = o.HistoryTip; LeaveTip = o.LeaveTip; CanLeave = o.CanLeave;
             AgentId = o.AgentId; Who = o.Who; Task = o.Task; Origin = o.Origin; Status = o.Status; StatusName = o.StatusName; Progress = o.Progress; Files = o.Files; Claims = o.Claims;
             Conflicts = o.Conflicts; Heartbeat = o.Heartbeat; HeartbeatTip = o.HeartbeatTip; Lease = o.Lease; CancelTip = o.CancelTip; Expired = o.Expired; Active = o.Active; Selected = o.Selected;

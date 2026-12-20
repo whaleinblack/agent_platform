@@ -20,7 +20,7 @@ Copy-Item (Join-Path (Split-Path $PSScriptRoot) 'THIRD_PARTY_NOTICES.md') (Join-
 $repo = Split-Path $PSScriptRoot
 $bridge = New-Item -ItemType Directory -Force (Join-Path $stage 'bridge\lib')
 foreach ($file in 'mcp.mjs', 'AGENT_PROTOCOL.md') { Copy-Item (Join-Path $repo $file) $bridge.Parent.FullName }
-foreach ($file in 'local-service', 'agent-hub', 'project-setup', 'client-setup', 'wake', 'reporter', 'mcp-tools', 'mcp', 'client', 'git-workspace', 'coordinator', 'activity', 'project-metadata', 'project-access', 'storage', 'roadmap') { Copy-Item (Join-Path $repo "lib\$file.mjs") $bridge.FullName }
+foreach ($file in 'local-service', 'agent-hub', 'project-setup', 'client-setup', 'wake', 'reporter', 'mcp-tools', 'mcp', 'client', 'git-workspace', 'coordinator', 'activity', 'project-metadata', 'project-access', 'storage', 'roadmap', 'quota') { Copy-Item (Join-Path $repo "lib\$file.mjs") $bridge.FullName }
 $plugins = New-Item -ItemType Directory -Force (Join-Path $bridge.Parent.FullName 'integrations')
 Copy-Item (Join-Path $repo 'integrations\dsh-wake.mjs') $plugins.FullName
 $nodeVersion = [version](Get-Item $Node).VersionInfo.ProductVersion

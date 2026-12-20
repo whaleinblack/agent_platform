@@ -12,6 +12,8 @@ const {chromium}=require('playwright');
    Object.assign(s(ids.codex1),{effort:'xhigh'});
    // A cloud agent: its computer has no local service, so nothing is linked.
    state.sessions.push({...s(ids.claude),id:'s-cloud',agentId:'4bbde206-f485-4344-a059-4014a46cffe3',model:'Muse Spark 1.3',effort:'high',models:undefined,deviceId:'cloud',deviceName:'Muse-remote',tokenHash:'y'});
+   // A subagent is not listed; it counts under its parent.
+   state.sessions.push({...s(ids.claude),id:'s-child',agentId:'helper-subagent',parentAgentId:ids.claude,parentSessionId:s(ids.claude).id,tag:undefined,models:undefined,tokenHash:'z'});
   });
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true});const context=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN'});await context.addCookies([{name:'chufa_session',value:cookie,url:origin}]);
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!m.location().url.endsWith('/favicon.ico'))errors.push(m.text());});
@@ -19,10 +21,17 @@ const {chromium}=require('playwright');
   await page.goto(origin+'/agents/');await page.waitForSelector('#agent-rows tr');
   const row=id=>page.locator('#agent-rows tr',{has:page.locator(`[data-session-id="${c.state.sessions.find(s=>s.agentId===id).id}"]`)});
   // One row per agent; the finished one is listed after those online.
-  assert.equal(await page.locator('#agent-rows tr').count(),6);assert.match(await row('4bbde206-f485-4344-a059-4014a46cffe3').locator('.where-badges').innerText(),/在线[\s\S]*远程/);assert.match(await page.locator('#agent-rows tr').last().getAttribute('class'),/offline/);
-  assert.match(await row(ids.codex1).locator('.where-badges').innerText(),/在线[\s\S]*本地/);assert.doesNotMatch(await row(ids.deep).locator('.where-badges').innerText(),/在线|远程/);
+  assert.equal(await page.locator('#agent-rows tr').count(),6);assert.match(await row('4bbde206-f485-4344-a059-4014a46cffe3').locator('.agent-owner').innerText(),/Muse-remote · 远程/);assert.match(await page.locator('#agent-rows tr').last().getAttribute('class'),/offline/);
+  assert.match(await row(ids.codex1).locator('.agent-owner').innerText(),/ann · Desk[\s\S]*本地/);assert.doesNotMatch(await row(ids.deep).locator('.agent-owner').innerText(),/远程/);
+  assert.equal(await row('4bbde206-f485-4344-a059-4014a46cffe3').locator('.wake-light').innerText(),'不可唤醒');assert.match(await row('4bbde206-f485-4344-a059-4014a46cffe3').locator('.wake-light').getAttribute('class'),/off/);
+  assert.equal(await page.locator('[data-session-id="s-child"]').count(),0,'subagents are not listed');assert.equal(await row(ids.claude).locator('.subagent-chip').innerText(),'子代理 1');
+  // The grid: avatar, name, owner and computer; the border tells active from idle, offline tiles are grey.
+  await page.click('[data-agent-layout="grid"]');await page.waitForSelector('#agent-grid .agent-tile');assert.equal(await page.locator('#agent-table-wrap').isHidden(),true);
+  assert.equal(await page.locator('#agent-grid .agent-tile').count(),6);assert.match(await page.locator('#agent-grid .agent-tile').last().getAttribute('class'),/offline/);
+  assert.ok(await page.locator('#agent-grid .agent-tile.active, #agent-grid .agent-tile.idle').count()>=4);assert.equal(await page.locator('#agent-grid .agent-tile .model-cell').count(),0,'tiles show no model details');
+  await shot('agents-grid.png');await page.reload();await page.waitForSelector('#agent-grid .agent-tile');await page.click('[data-agent-layout="list"]');await page.waitForSelector('#agent-rows tr');
   // Model for people, the ID it was declared with, and the effort.
-  assert.match(await row(ids.claude).locator('.model-cell').innerText(),/Claude Opus 5\.5[\s\S]*claude-opus-5-5-20260901[\s\S]*思考强度 medium/);assert.match(await row(ids.codex1).locator('.model-cell').innerText(),/思考强度 xhigh/);
+  assert.match(await row(ids.claude).locator('.model-cell').innerText(),/Claude Opus 5\.5 medium[\s\S]*claude-opus-5-5-20260901/);assert.match(await row(ids.codex1).locator('.model-cell').innerText(),/xhigh/);
   // The model history, newest first.
   await row(ids.claude).locator('[data-action="model-history"]').click();await page.locator('#who-card').waitFor();
   assert.deepEqual((await page.locator('#who-card .model-history li b').allInnerTexts()),['Claude Opus 5.5','Claude Opus 5.5','Claude Fable 5.2']);await shot('agents-history.png');

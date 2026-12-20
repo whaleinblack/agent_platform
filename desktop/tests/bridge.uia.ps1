@@ -152,6 +152,19 @@ try {
   Invoke-Control 'RequestApprove'
   Check ((Call-Tool 'create_project' $answers).state -eq 'created') 'the user confirms and the project is created'
 
+  # The control panel opens from the account picture at the top left: account, this computer's usage switch (off until
+  # the user turns it on), its agent clients and the paired computers.
+  Invoke-Control 'ControlPanelButton'
+  Wait-Until { Find 'PanelAccountName' } 'control panel' | Out-Null
+  Check ([bool](Find 'PanelAccountName').Current.Name) 'the control panel shows the account'
+  $quotaSwitch = Wait-Until { Find 'QuotaEnabled' } 'usage switch'
+  Check ($quotaSwitch.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'Off') 'usage monitoring is off until the user turns it on'
+  Check (-not (Service-Status).quota.enabled) 'the service reads no usage by default'
+  Wait-Until { Find-Text 'Manage connections and waking' } 'agent clients' | Out-Null
+  Check $true 'the agent clients of this computer are listed with a way to manage them'
+  Check ([bool](Find 'PanelSignOut')) 'the control panel offers sign-out'
+  foreach ($button in $script:root.FindAll([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'DialogClose'))) { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+
   # A service that is silent for a few seconds (a busy computer) keeps running; only a longer silence replaces it.
   Add-Type -Namespace Native -Name Pause -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);'
   $paused = Get-Process -Id (Service-Status).pid
@@ -180,7 +193,7 @@ try {
   Wait-Until { -not (Get-Process -Id $service -ErrorAction SilentlyContinue) } 'service exit' | Out-Null
   Check $true 'the service does not outlive the app'
 
-  foreach ($shot in @(@('bridge-dialog-zh', 'zh', 'dark', 'bridge'), @('bridge-dialog-en', 'en', 'light', 'bridge'), @('bridge-project-zh', 'zh', 'dark', ''))) {
+  foreach ($shot in @(@('bridge-dialog-zh', 'zh', 'dark', 'bridge'), @('bridge-dialog-en', 'en', 'light', 'bridge'), @('bridge-project-zh', 'zh', 'dark', ''), @('control-panel-zh', 'zh', 'dark', 'devices'))) {
     $arguments = @('--base', $dev.base, '--dev-cookie', $dev.cookie, '--lang', $shot[1], '--theme', $shot[2], '--bridge-port', $bridgePort, '--screenshot-delay', 9000, '--screenshot', "`"$(Join-Path $work ($shot[0] + '.png'))`"")
     if ($shot[3]) { $arguments += '--dialog', $shot[3] }
     $run = Start-Process $exe -ArgumentList $arguments -PassThru

@@ -119,6 +119,50 @@ test('two agents coordinate through tools: claims, conflicts, messages, notes, r
  const output=JSON.stringify(f.c.state.sessions.map(s=>s.id)).length;assert.ok(output>0);
 });
 
+test('a second agent of one conversation is registered as its subagent and cannot message',async t=>{
+ const f=await fixture(t),p=await f.project(),desk=await f.pair(),hub=await f.hub(desk,{start:true});
+ const main=await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'main-1',task:'Lead',files:['src/a.js'],runtime:'claude'},'stdio-one');
+ const child=await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'worker-1',task:'Help',files:['src/b.js'],runtime:'claude'},'stdio-one');
+ assert.equal(child.subagent_of,'main-1');assert.match(child.next,/subagent/);assert.equal(f.c.state.sessions.find(s=>s.agentId==='worker-1').parentAgentId,'main-1');
+ // A call without session is the main agent's; the subagent passes its own.
+ assert.equal((await f.tool(hub,'status',{},'stdio-one')).you.agent,'main-1');
+ for(const [name,args] of [['send',{to:'*',text:'hi'}],['post_note',{title:'t',text:'x'}],['wait',{seconds:1}]])assert.match((await f.tool(hub,name,{session:child.session,...args},'stdio-one',{raw:true})).content[0].text,/Subagents take no part/);
+ assert.equal((await f.tool(hub,'update',{session:child.session,progress:'half'},'stdio-one')).status,'working');
+ await f.tool(hub,'update',{subagents:2},'stdio-one');
+ const seen=await f.tool(hub,'status',{project:p.id},'other');assert.deepEqual(seen.agents.map(a=>a.agent),['main-1']);assert.equal(seen.agents[0].subagents,2);assert.deepEqual(seen.agents[0].subagent_claims,['src/b.js']);
+ assert.equal(hub.status().agents.find(a=>a.agentId==='worker-1').parent,'main-1');
+ // A different connection is a different conversation, and explicit parents must be real.
+ const other=await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'main-2',task:'Own work',files:[],runtime:'codex'},'stdio-two');assert.equal(other.subagent_of,undefined);
+ assert.match((await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'worker-2',task:'x',files:[],parent:'main-2'},'stdio-one',{raw:true})).content[0].text,/Your parent on this connection is main-1/);
+ const declared=await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'worker-3',task:'x',files:[],parent:'main-2'},'shared-http');assert.equal(declared.subagent_of,'main-2');
+ await f.tool(hub,'finish',{summary:'Lead done'},'stdio-one');
+ await until(()=>f.c.state.sessions.find(s=>s.agentId==='worker-1').status==='cancelled','subagent closed');
+});
+test('a computer reports its clients\' usage; the owner sees it, agents only when it is shared and without accounts',async t=>{
+ const f=await fixture(t),p=await f.project(),desk=await f.pair(),hub=await f.hub(desk,{start:true});
+ const report=async share=>hub.client.request('POST','/api/device/quota',{share,providers:[{id:'codex',plan:'pro',account:'ann@example.test',checkedAt:new Date().toISOString(),windows:[{id:'5h',usedPercent:40,resetsAt:'2026-12-21T03:00:00Z'},{id:'7d',usedPercent:70}]}]},{token:await hub.deviceToken()});
+ await assert.rejects(hub.client.request('POST','/api/device/quota',{providers:[{id:'codex',windows:[{id:'5h',usedPercent:140}]}]},{token:await hub.deviceToken()}),/Invalid quota window/);
+ await report(false);
+ const mine=(await f.call('/api/devices',{user:'ann'})).data.devices.find(d=>d.id===desk.device.id);assert.equal(mine.quota.providers[0].account,'ann@example.test');assert.equal(mine.quota.share,false);
+ await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'codex-1',task:'Work',files:[],runtime:'codex'},'stdio-a');
+ await until(async()=>(await f.call('/api/projects/'+p.id,{user:'ann'})).data.agentLinks?.length,'agent linked');
+ assert.equal((await f.call('/api/projects/'+p.id,{user:'ann'})).data.agentLinks[0].quota,undefined,'not shared');
+ await report(true);
+ const link=(await f.call('/api/projects/'+p.id,{user:'ann'})).data.agentLinks[0];assert.deepEqual(link.quota.windows.map(w=>w.id),['5h','7d']);assert.equal(link.quota.account,undefined);
+ const seen=await f.tool(hub,'status',{project:p.id},'other');assert.equal(seen.agents[0].quota.left,'5h 60%, 7d 30%');assert.equal(seen.agents[0].quota.plan,'pro');
+});
+test('the local service reads usage only after the user turns it on, and reports it to the platform',async t=>{
+ const f=await fixture(t),desk=await f.pair(),data=path.join(f.dir,'bridge'),deviceStore=new DeviceCredentialStore(path.join(f.dir,'devices'));await deviceStore.save(BASE,desk);
+ const config={...await loadConfig(data),baseUrl:BASE,port:await freePort()};let reads=0;
+ const read=async()=>{reads++;return [{id:'claude',name:'Claude Code',plan:'max',account:'ann@example.test',checkedAt:new Date().toISOString(),windows:[{id:'5h',usedPercent:20}]}];};
+ const service=await serveLocal(config,{quotaOptions:{read,firstMs:60_000},hubOptions:{deviceStore,fetchImpl:f.fetch,fetchMinutes:0,store:new CredentialStore(path.join(f.dir,'sessions'))}});f.cleanup.push(()=>service.close({release:true}));await until(()=>service.hub.connection.state==='online','service online');
+ const local=(route,body)=>fetch('http://127.0.0.1:'+service.port+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}).then(r=>r.json());
+ assert.deepEqual(await local('/quota'),{enabled:false,share:false,providers:[],checkedAt:null});assert.equal(reads,0,'nothing is read before the user turns it on');
+ const on=await local('/settings',{quota:{enabled:true,share:true}});assert.equal(on.enabled,true,JSON.stringify(on));assert.equal(on.providers[0].account,'ann@example.test');assert.equal(reads,1);
+ assert.equal(JSON.parse(await readFile(config.file,'utf8')).quota.share,true);
+ await until(()=>f.c.state.quotas?.[desk.device.id]?.share===true,'report on the platform');assert.equal(service.hub.status().quota.providers[0].id,'claude');
+ const off=await local('/settings',{quota:{enabled:false}});assert.deepEqual(off.providers,[]);await until(()=>f.c.state.quotas[desk.device.id].providers.length===0,'cleared report');
+});
 test('lost sessions stop the agent, then renew with the same claims and say so',async t=>{
  const f=await fixture(t),p=await f.project(),hub=await f.hub(await f.pair(),{start:true});
  const a=await f.tool(hub,'register',{project:p.id,model:'Test Model 1',agent_id:'agent-a',task:'Work',files:['a.txt']});

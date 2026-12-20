@@ -139,28 +139,39 @@
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Padding="6,0,6,18">
-            <StackPanel Orientation="Horizontal">
-              <Grid Width="36" Height="36">
-                <Border CornerRadius="10" Background="{DynamicResource B.Surface}">
-                  <Border.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="18" ShadowDepth="0" Opacity=".22"/></Border.Effect>
-                </Border>
-                <Border CornerRadius="10" Background="{DynamicResource B.Surface}" BorderThickness="1">
-                  <Border.BorderBrush>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                      <GradientStop Color="{DynamicResource C.Orange}" Offset="0"/>
-                      <GradientStop Color="{DynamicResource C.Blue}" Offset=".55"/>
-                      <GradientStop Color="{DynamicResource C.Mint}" Offset="1"/>
-                    </LinearGradientBrush>
-                  </Border.BorderBrush>
-                  <c:Icon Kind="network" Size="20" Foreground="{DynamicResource B.Mint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-              </Grid>
-              <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Agent 协调台'}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}"/>
-                <TextBlock Text="{l:T '在线工作区'}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,1,0,0"/>
-              </StackPanel>
-            </StackPanel>
+          <!-- The account's picture opens the control panel: account, computers, agent clients and usage left. -->
+          <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
+            <Button x:Name="ControlPanelButton" Click="OnOpenControlPanel" Cursor="Hand" ToolTip="{l:T '控制面板：账号、电脑、客户端和额度'}" AutomationProperties.Name="{l:T '控制面板'}" HorizontalContentAlignment="Stretch">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="face" CornerRadius="10" Background="Transparent" Padding="6,6">
+                    <StackPanel Orientation="Horizontal">
+                      <Grid Width="36" Height="36">
+                        <Ellipse Fill="{DynamicResource B.Surface2}">
+                          <Ellipse.Effect><DropShadowEffect Color="{DynamicResource C.Blue}" BlurRadius="14" ShadowDepth="0" Opacity=".25"/></Ellipse.Effect>
+                        </Ellipse>
+                        <Ellipse x:Name="BrandPicture" Visibility="Collapsed"/>
+                        <Ellipse StrokeThickness="1.2">
+                          <Ellipse.Stroke>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                              <GradientStop Color="{DynamicResource C.Orange}" Offset="0"/><GradientStop Color="{DynamicResource C.Blue}" Offset=".55"/><GradientStop Color="{DynamicResource C.Mint}" Offset="1"/>
+                            </LinearGradientBrush>
+                          </Ellipse.Stroke>
+                        </Ellipse>
+                        <TextBlock x:Name="BrandLetter" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource B.Text}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Grid>
+                      <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="title" Text="{l:T '控制面板'}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}"/>
+                        <TextBlock x:Name="BrandUser" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" MaxWidth="170"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="Background" Value="{DynamicResource B.Hover}"/><Setter TargetName="title" Property="Foreground" Value="{DynamicResource B.Orange}"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+            </Button>
           </Border>
           <DockPanel Grid.Row="1" Margin="8,16,0,0" LastChildFill="False">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -291,7 +302,7 @@
                   <Button.ContextMenu>
                     <ContextMenu x:Name="AccountMenu" Placement="Bottom">
                       <MenuItem x:Name="AccountMenuHeader" IsEnabled="False" Tag=""/>
-                      <MenuItem Header="{l:T '我的电脑'}" Tag="monitor-smartphone" Click="OnOpenDevices"/>
+                      <MenuItem Header="{l:T '控制面板'}" Tag="layout-dashboard" Click="OnOpenDevices"/>
                       <MenuItem Header="{l:T '本地服务'}" Tag="network" Click="OnOpenBridge"/>
                       <MenuItem Header="{l:T '账户设置'}" Tag="user-cog" Click="OnAccountSettings"/>
                       <MenuItem Header="{l:T '设置'}" Tag="settings" Click="OnOpenAppSettings"/>
@@ -420,7 +431,7 @@
                   <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1">
                     <StackPanel Orientation="Horizontal" x:Name="Tabs">
                       <RadioButton Style="{StaticResource Tab}" Tag="agents" IsChecked="True" Checked="OnTab">
-                        <StackPanel Orientation="Horizontal"><c:Icon x:Name="TabIconAgents" Kind="users" Size="16"/><TextBlock Text="{l:T '会话'}" Margin="7,0,7,0"/><Border Style="{StaticResource Count}" x:Name="AgentsCountPill"><TextBlock x:Name="AgentsCount" Style="{StaticResource CountText}" Text="0"/></Border></StackPanel>
+                        <StackPanel Orientation="Horizontal"><c:Icon x:Name="TabIconAgents" Kind="users" Size="16"/><TextBlock Text="Agent" Margin="7,0,7,0"/><Border Style="{StaticResource Count}" x:Name="AgentsCountPill"><TextBlock x:Name="AgentsCount" Style="{StaticResource CountText}" Text="0"/></Border></StackPanel>
                       </RadioButton>
                       <RadioButton Style="{StaticResource Tab}" Tag="board" Checked="OnTab">
                         <StackPanel Orientation="Horizontal"><c:Icon Kind="pin" Size="16"/><TextBlock Text="{l:T '公告板'}" Margin="7,0,7,0"/><Border Style="{StaticResource Count}"><TextBlock x:Name="NotesCount" Style="{StaticResource CountText}" Text="0"/></Border></StackPanel>
@@ -440,25 +451,69 @@
                     </StackPanel>
                   </Border>
 
-                  <!-- Sessions -->
+                  <!-- Agents: a list, or a grid of tiles -->
                   <StackPanel x:Name="PanelAgents">
                     <DockPanel Margin="0,16" MinHeight="36">
+                      <Border DockPanel.Dock="Right" BorderBrush="{DynamicResource B.Line}" BorderThickness="1" CornerRadius="7" Padding="2" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                          <RadioButton x:Name="AgentListView" GroupName="AgentLayout" Style="{StaticResource Segment}" IsChecked="True" Click="OnAgentLayout" Tag="list" Padding="0" MinWidth="64">
+                            <StackPanel Orientation="Horizontal" Margin="9,0"><c:Icon Kind="list" Size="14"/><TextBlock Text="{l:T '列表'}" Margin="5,0,0,0"/></StackPanel>
+                          </RadioButton>
+                          <RadioButton x:Name="AgentGridView" GroupName="AgentLayout" Style="{StaticResource Segment}" Click="OnAgentLayout" Tag="grid" Padding="0" MinWidth="64">
+                            <StackPanel Orientation="Horizontal" Margin="9,0"><c:Icon Kind="layout-grid" Size="14"/><TextBlock Text="{l:T '网格'}" Margin="5,0,0,0"/></StackPanel>
+                          </RadioButton>
+                        </StackPanel>
+                      </Border>
                       <CheckBox x:Name="ShowHistory" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{l:T '包含已退出的 Agent'}" VerticalAlignment="Center" Click="OnFilterChanged"/>
                       <Grid Width="300" HorizontalAlignment="Left">
                         <TextBox x:Name="AgentSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索 Agent、任务或文件'}" TextChanged="OnSearchChanged"/>
                         <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
                       </Grid>
                     </DockPanel>
+                    <ItemsControl x:Name="AgentTiles" Visibility="Collapsed" Margin="0,0,0,4">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="250"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border x:Name="tile" Margin="0,0,10,10" Padding="12,10" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource B.Line}" Background="{DynamicResource B.Surface2}" ToolTip="{Binding ActivityName}">
+                            <DockPanel>
+                              <c:AgentAvatar x:Name="face" Who="{Binding Who}" Size="48" Margin="0,0,10,0" VerticalAlignment="Center" MouseLeftButtonUp="OnAvatarClick" MouseRightButtonUp="OnAvatarRightClick" Cursor="Hand"/>
+                              <StackPanel VerticalAlignment="Center">
+                                <DockPanel>
+                                  <StackPanel x:Name="light" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{Binding WakeTip}">
+                                    <Ellipse x:Name="dot" Width="7" Height="7" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding WakeText}" FontSize="10.5" Foreground="{DynamicResource B.Muted}" Margin="4,0,0,0"/>
+                                  </StackPanel>
+                                  <Button Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left" ToolTip="{Binding Who.Tip}">
+                                    <Button.Template><ControlTemplate TargetType="Button"><TextBlock x:Name="name" Text="{Binding Who.Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis"/>
+                                      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="name" Property="Foreground" Value="{DynamicResource B.Orange}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
+                                  </Button>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Owner}" ToolTip="{Binding Owner}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                                <Border x:Name="subagents" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="6,0" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource B.Line}" Background="{DynamicResource B.Surface3}"><TextBlock Text="{Binding Subagents}" FontSize="10.5" Foreground="{DynamicResource B.Text2}"/></Border>
+                              </StackPanel>
+                            </DockPanel>
+                          </Border>
+                          <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Activity}" Value="active"><Setter TargetName="tile" Property="BorderBrush" Value="{DynamicResource B.Mint}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Activity}" Value="idle"><Setter TargetName="tile" Property="BorderBrush" Value="{DynamicResource B.Orange}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Activity}" Value="offline"><Setter TargetName="tile" Property="Opacity" Value=".45"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Wakes}" Value="True"><Setter TargetName="dot" Property="Fill" Value="{DynamicResource B.Mint}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding WakeText}" Value=""><Setter TargetName="light" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Subagents}" Value=""><Setter TargetName="subagents" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="tile" Property="Background" Value="{DynamicResource B.OrangeSoft}"/></DataTrigger>
+                          </DataTemplate.Triggers>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <ContentControl x:Name="AgentTable" Style="{StaticResource Card}">
                       <StackPanel>
-                        <Border Background="{DynamicResource B.Surface2}" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0">
+                        <Border x:Name="AgentTableHead" Background="{DynamicResource B.Surface2}" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0">
                           <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="30*"/><ColumnDefinition Width="15*"/><ColumnDefinition Width="16*"/><ColumnDefinition Width="12*"/><ColumnDefinition Width="21*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource TableHead}" Text="{l:T 'Agent / 任务'}"/>
-                            <TextBlock Grid.Column="1" Style="{StaticResource TableHead}" Text="{l:T '状态'}"/>
-                            <TextBlock Grid.Column="2" Style="{StaticResource TableHead}" Text="{l:T '模型'}"/>
-                            <TextBlock Grid.Column="3" Style="{StaticResource TableHead}" Text="{l:T '文件'}"/>
-                            <TextBlock Grid.Column="4" Style="{StaticResource TableHead}" Text="{l:T '心跳 / 租约'}"/>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="32*"/><ColumnDefinition Width="20*"/><ColumnDefinition Width="31*"/><ColumnDefinition Width="17*"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource TableHead}" Text="Agent"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource TableHead}" Text="{l:T '模型 / 思考强度'}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource TableHead}" Text="{l:T '任务'}"/>
+                            <TextBlock Grid.Column="3" Style="{StaticResource TableHead}" Text="{l:T '状态'}"/>
                           </Grid>
                         </Border>
                         <ItemsControl x:Name="AgentRows">
@@ -468,49 +523,52 @@
                               <Border x:Name="row" BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Background="Transparent">
                                 <Grid>
                                   <Border x:Name="edge" Width="3" HorizontalAlignment="Left" Background="{DynamicResource B.Orange}" Visibility="Hidden"/>
-                                  <Grid TextElement.FontSize="12">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30*"/><ColumnDefinition Width="15*"/><ColumnDefinition Width="16*"/><ColumnDefinition Width="12*"/><ColumnDefinition Width="21*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="14">
-                                      <Button Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left">
-                                        <Button.Template>
-                                          <ControlTemplate TargetType="Button">
-                                            <DockPanel Background="Transparent" ToolTip="{Binding Who.Tip}"><c:AgentAvatar Who="{Binding Who}" Size="24" Margin="0,0,8,0"/><TextBlock x:Name="name" Text="{Binding Who.Name}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextWrapping="Wrap"/></DockPanel>
-                                            <ControlTemplate.Triggers>
-                                              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="name" Property="Foreground" Value="{DynamicResource B.Orange}"/><Setter TargetName="name" Property="TextDecorations" Value="Underline"/></Trigger>
-                                            </ControlTemplate.Triggers>
-                                          </ControlTemplate>
-                                        </Button.Template>
-                                      </Button>
-                                      <TextBlock x:Name="where" Text="{Binding Where}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource B.Mint}" Margin="0,4,0,0"/>
-                                      <TextBlock Text="{Binding Task}" ToolTip="{Binding Task}" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
-                                      <TextBlock x:Name="progress" Text="{Binding Progress}" ToolTip="{Binding Progress}" FontSize="11" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                                      <StackPanel x:Name="origin" Orientation="Horizontal" Margin="0,4,0,0">
-                                        <c:Icon Kind="monitor" Size="12" Foreground="{DynamicResource B.Blue}"/>
-                                        <TextBlock Text="{Binding Origin}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="5,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                  <Grid x:Name="cells" TextElement.FontSize="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="32*"/><ColumnDefinition Width="20*"/><ColumnDefinition Width="31*"/><ColumnDefinition Width="17*"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+                                    <DockPanel Margin="14,10">
+                                      <c:AgentAvatar Who="{Binding Who}" Size="24" Margin="0,1,8,0" VerticalAlignment="Top" MouseLeftButtonUp="OnAvatarClick" MouseRightButtonUp="OnAvatarRightClick" Cursor="Hand"/>
+                                      <StackPanel>
+                                        <Button Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left" ToolTip="{Binding Who.Tip}">
+                                          <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                              <TextBlock x:Name="name" Text="{Binding Who.Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis" Background="Transparent"/>
+                                              <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="name" Property="Foreground" Value="{DynamicResource B.Orange}"/><Setter TargetName="name" Property="TextDecorations" Value="Underline"/></Trigger>
+                                              </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                          </Button.Template>
+                                        </Button>
+                                        <DockPanel Margin="0,3,0,0">
+                                          <StackPanel x:Name="light" Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="{Binding WakeTip}">
+                                            <Ellipse x:Name="dot" Width="7" Height="7" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding WakeText}" FontSize="10.5" Foreground="{DynamicResource B.Muted}" Margin="4,0,0,0"/>
+                                          </StackPanel>
+                                          <TextBlock Text="{Binding Owner}" ToolTip="{Binding Owner}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </DockPanel>
                                       </StackPanel>
-                                      <StackPanel x:Name="client" Orientation="Horizontal" Margin="0,3,0,0">
-                                        <c:Icon Kind="app-window" Size="12" Foreground="{DynamicResource B.Blue}"/>
-                                        <TextBlock Text="{Binding Client}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="5,0,0,0" TextTrimming="CharacterEllipsis"/>
-                                      </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel Grid.Column="1" Margin="14,10">
+                                      <WrapPanel>
+                                        <TextBlock Text="{Binding ModelName}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        <Border x:Name="effort" Margin="5,0,0,0" Padding="6,0" CornerRadius="8" Background="{DynamicResource B.Surface3}" VerticalAlignment="Center"><TextBlock Text="{Binding Effort}" FontSize="10.5" Foreground="{DynamicResource B.Text2}"/></Border>
+                                      </WrapPanel>
+                                      <TextBlock x:Name="code" Text="{Binding ModelCode}" ToolTip="{Binding ModelCode}" FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <c:Badge Grid.Column="1" Margin="14,14,4,14" VerticalAlignment="Top" Tone="{Binding Status}" Text="{Binding StatusName}"/>
-                                    <StackPanel Grid.Column="2" Margin="14">
-                                      <TextBlock Text="{Binding ModelName}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextWrapping="Wrap"/>
-                                      <TextBlock x:Name="code" Text="{Binding ModelCode}" ToolTip="{Binding ModelCode}" FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                      <TextBlock x:Name="effort" Text="{Binding Effort}" FontSize="10.5" Foreground="{DynamicResource B.Text2}" Margin="0,3,0,0"/>
+                                    <StackPanel Grid.Column="2" Margin="14,10">
+                                      <TextBlock Text="{Binding Task}" ToolTip="{Binding Task}" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
+                                      <TextBlock x:Name="progress" Text="{Binding Progress}" ToolTip="{Binding Progress}" FontSize="11" Foreground="{DynamicResource B.Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="3" Margin="14">
-                                      <StackPanel Orientation="Horizontal"><c:Icon Kind="files" Size="13" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{Binding Files}" Foreground="{DynamicResource B.Text2}" Margin="5,0,0,0"/></StackPanel>
-                                      <TextBlock Text="{Binding Claims}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0"/>
-                                      <Button x:Name="conflicts" Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left" Margin="0,5,0,0">
+                                    <StackPanel Grid.Column="3" Margin="14,10">
+                                      <WrapPanel>
+                                        <c:Badge Margin="0,0,4,0" Tone="{Binding Status}" Text="{Binding StatusName}"/>
+                                        <Border x:Name="subagents" Padding="6,0" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource B.Line}" Background="{DynamicResource B.Surface3}" VerticalAlignment="Center"><TextBlock Text="{Binding Subagents}" FontSize="10.5" Foreground="{DynamicResource B.Text2}"/></Border>
+                                      </WrapPanel>
+                                      <TextBlock Text="{Binding Claims}" ToolTip="{Binding HeartbeatTip}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                      <Button x:Name="conflicts" Tag="{Binding Id}" Click="OnSelectSession" Cursor="Hand" HorizontalAlignment="Left" Margin="0,4,0,0">
                                         <Button.Template><ControlTemplate TargetType="Button"><TextBlock Text="{Binding Conflicts}" FontSize="11" Foreground="{DynamicResource B.Danger}"/></ControlTemplate></Button.Template>
                                       </Button>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="4" Margin="14">
-                                      <TextBlock Text="{Binding Heartbeat}" ToolTip="{Binding HeartbeatTip}" Foreground="{DynamicResource B.Text2}"/>
-                                      <TextBlock x:Name="lease" Text="{Binding Lease}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="5" VerticalAlignment="Top" Margin="0,10,0,0">
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,8,6,0">
                                       <Button Style="{StaticResource IconButton}" Tag="{Binding AgentId}" ToolTip="{Binding HistoryTip}" Click="OnModelHistory"><c:Icon Kind="history" Size="14"/></Button>
                                       <Button x:Name="cancel" Style="{StaticResource DangerIconButton}" Tag="{Binding Id}" ToolTip="{Binding CancelTip}" Click="OnCancelSession"><c:Icon Kind="square" Size="14"/></Button>
                                       <Button x:Name="leave" Style="{StaticResource DangerIconButton}" Tag="{Binding AgentId}" ToolTip="{Binding LeaveTip}" Click="OnDepartAgent"><c:Icon Kind="log-out" Size="14"/></Button>
@@ -519,16 +577,15 @@
                                 </Grid>
                               </Border>
                               <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Origin}" Value=""><Setter TargetName="origin" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Conflicts}" Value=""><Setter TargetName="conflicts" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                <DataTrigger Binding="{Binding Expired}" Value="True"><Setter TargetName="lease" Property="Foreground" Value="{DynamicResource B.Danger}"/></DataTrigger>
-                                <DataTrigger Binding="{Binding Active}" Value="False"><Setter TargetName="cancel" Property="Visibility" Value="Collapsed"/><Setter TargetName="where" Property="Foreground" Value="{DynamicResource B.Muted}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Active}" Value="False"><Setter TargetName="cancel" Property="Visibility" Value="Collapsed"/><Setter TargetName="cells" Property="Opacity" Value=".6"/></DataTrigger>
                                 <DataTrigger Binding="{Binding CanLeave}" Value="False"><Setter TargetName="leave" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                <DataTrigger Binding="{Binding Where}" Value=""><Setter TargetName="where" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Progress}" Value=""><Setter TargetName="progress" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                <DataTrigger Binding="{Binding Client}" Value=""><Setter TargetName="client" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <DataTrigger Binding="{Binding ModelCode}" Value=""><Setter TargetName="code" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Effort}" Value=""><Setter TargetName="effort" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Wakes}" Value="True"><Setter TargetName="dot" Property="Fill" Value="{DynamicResource B.Mint}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding WakeText}" Value=""><Setter TargetName="light" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Subagents}" Value=""><Setter TargetName="subagents" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource B.Hover}"/></Trigger>
                                 <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource B.OrangeSoft}"/><Setter TargetName="edge" Property="Visibility" Value="Visible"/></DataTrigger>
                               </DataTemplate.Triggers>

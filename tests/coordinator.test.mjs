@@ -125,3 +125,27 @@ test('an agent leaves a project by itself or is sent away, and registering bring
   project = c.project(f.project.id);assert.deepEqual(project.departed.map(d => d.agentId), ['agent-b']);
   await assert.rejects(c.leave(b.id, {reason: 'completed',depart: 'yes'}, b.token), {status: 400});
 });
+test('a subagent works under its parent, takes no part in the conversation and ends with it', async t => {
+  const f = await fixture(t),c = f.coordinator,parent = (await f.join('main-agent', ['public/a.js'])).session;
+  await assert.rejects(c.join({projectId: f.project.id,agentId: 'helper',task: 'x',files: [],parentAgentId: 'nobody'}), {status: 409});
+  await assert.rejects(c.join({projectId: f.project.id,agentId: 'main-agent-2',task: 'x',files: [],parentAgentId: 'main-agent-2'}), {status: 400});
+  const child = (await c.join({projectId: f.project.id,agentId: 'helper',task: 'Write tests',files: ['public/b.js'],parentAgentId: 'main-agent'})).session;
+  assert.equal(child.parentAgentId, 'main-agent');assert.equal(child.parentSessionId, parent.id);assert.equal(child.tag, undefined);assert.equal(child.status, 'working');
+  await assert.rejects(c.join({projectId: f.project.id,agentId: 'grandchild',task: 'x',files: [],parentAgentId: 'helper'}), {status: 409});
+  // Its claims count like any other.
+  assert.equal((await f.join('other', ['public/b.js'])).session.status, 'waiting');
+  for (const action of [
+    () => c.sendMessage({projectId: f.project.id,toAgentId: '*',text: 'hi'}, child.token),
+    () => c.postNote(f.project.id, {title: 't',text: 'x'}, child.token),
+    () => c.depart(f.project.id, 'helper', child.token),
+    () => c.updateRoadmap(f.project.id, {baseRevision: 0,html: '<p>x</p>'}, child.token, {claim: true})
+  ]) await assert.rejects(action(), {status: 403,message: /Subagents take no part/});
+  await c.sendMessage({projectId: f.project.id,toAgentId: '*',text: 'everyone'}, parent.token);
+  assert.equal(c.inbox(child.id, child.token).messages.length, 0, 'messages are not delivered to subagents');
+  await assert.rejects(c.update(child.id, {subagents: 1}, child.token), {status: 400});
+  assert.equal((await c.update(parent.id, {subagents: 3}, parent.token)).session.subagents, 3);
+  await c.leave(parent.id, {reason: 'completed',summary: 'Main done.'}, parent.token);
+  assert.equal(c.session(child.id).status, 'cancelled', 'the subagent ends with its parent');
+  await c.leave(child.id, {reason: 'completed',summary: 'Child summary'}, child.token).catch(() => {});
+  assert.ok(!c.state.notes.some(n => n.text === 'Child summary'), 'a subagent leaves no handoff note');
+});

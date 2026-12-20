@@ -26,10 +26,10 @@ const {chromium}=require('playwright');
   // Download button.
   const button=page.locator('#client-download');assert.equal(await button.getAttribute('href'),'downloads/AgentDesk-1.2.3-Portable.zip');assert.match(await button.getAttribute('title'),/1\.2\.3/);const [file]=await Promise.all([page.waitForEvent('download'),button.click()]);assert.equal(file.suggestedFilename(),'AgentDesk-1.2.3-Portable.zip');assert.equal(await fs.readFile(await file.path(),'utf8'),'package');
   // One computer: no frames. A second user's computer: one colour per user and computer, with names in the list and the tip.
-  assert.equal(await page.locator('[class*="frame-"]').count(),0);assert.match(await page.locator('#agent-rows').innerText(),/用户 ann · 电脑 Desk/);
+  assert.equal(await page.locator('[class*="frame-"]').count(),0);assert.match(await page.locator('#agent-rows').innerText(),/ann · Desk/);
   await c.mutate(state=>{Object.assign(state.sessions.find(s=>s.agentId===ids.codex2),{username:'bob',issuedByUserId:'u2',deviceId:'pc2',deviceName:'Laptop'});});await page.reload();await page.waitForSelector('#agent-rows tr');
   const frame=async id=>(await page.locator('#agent-rows tr',{has:page.locator(`[data-session-id="${c.state.sessions.find(s=>s.agentId===id).id}"]`)}).locator('.avatar').first().getAttribute('class')).match(/frame-\d/)?.[0];
-  assert.equal(await frame(ids.codex1),await frame(ids.claude));assert.ok(await frame(ids.codex2));assert.notEqual(await frame(ids.codex1),await frame(ids.codex2));assert.match(await page.locator('#agent-rows').innerText(),/用户 bob · 电脑 Laptop/);
+  assert.equal(await frame(ids.codex1),await frame(ids.claude));assert.ok(await frame(ids.codex2));assert.notEqual(await frame(ids.codex1),await frame(ids.codex2));assert.match(await page.locator('#agent-rows').innerText(),/bob · Laptop/);
   await page.click('#tab-messages');const tip=await page.locator('.chat-message',{has:page.locator('[data-message-id="m4"]')}).locator('.avatar title').first().textContent();assert.match(tip,/用户：bob\n电脑：Laptop/);assert.ok(tip.includes('ID：'+ids.codex2));await shot('frames-chat.png');await page.click('#tab-board');await shot('frames-list.png');
   await page.setViewportSize({width:360,height:760});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow on a phone');await shot('frames-phone.png');
   assert.deepEqual(errors,[]);console.log('PASS app sign-in, download and frames');

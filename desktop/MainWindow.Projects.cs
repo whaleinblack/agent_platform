@@ -446,8 +446,12 @@ namespace AgentDesk
                     name.MinHeight = 32;
                     name.FontSize = 13;
                     name.IsEnabled = !pending;
-                    var meta = Ui.Text(I18n.T("配对于 {time}", "time", Format.Date(J.Time(device, "createdAt"))) + " · " + I18n.T("最近在线 {time}", "time", Format.Relative(J.Time(device, "lastSeenAt"))), 11, "B.Muted", margin: new Thickness(0, 3, 0, 0));
+                    var here = id == J.Str(J.Obj(bridge?.Status, "device"), "id");
+                    var meta = Ui.Text((here ? I18n.T("这台电脑") + " · " : "") + I18n.T("配对于 {time}", "time", Format.Date(J.Time(device, "createdAt"))) + " · " + I18n.T("最近在线 {time}", "time", Format.Relative(J.Time(device, "lastSeenAt"))), 11, "B.Muted", margin: new Thickness(0, 3, 0, 0));
                     var main = new StackPanel { Margin = new Thickness(10, 0, 10, 0), Children = { name, meta } };
+                    // What is left on the clients this computer reported, and whether agents may see it.
+                    if (J.Obj(device, "quota") is Dictionary<string, object> quota && QuotaSummary(quota) is var summary && summary != "")
+                        main.Children.Add(Ui.Text(summary + " · " + I18n.T(J.Bool(quota, "share") ? "已共享给 Agent" : "仅自己可见"), 11, "B.Text2", margin: new Thickness(0, 3, 0, 0)));
                     var saveName = Ui.Button("SecondaryButton", "保存名称", compact: true);
                     saveName.IsEnabled = false;
                     name.TextChanged += (s, e) => saveName.IsEnabled = !pending && name.Text.Trim() != "" && name.Text.Trim() != J.Str(device, "name");
@@ -516,14 +520,17 @@ namespace AgentDesk
             var body = new StackPanel
             {
                 Children = {
-                    Ui.Section("配对新电脑", true),
+                    AccountSection(), new Border { Height = 8 },
+                    Ui.Section("这台电脑的额度"), LocalQuotaSection(), new Border { Height = 12 },
+                    Ui.Section("这台电脑的 Agent 客户端"), new Border { Height = 8 }, LocalClientsSection(), new Border { Height = 12 },
+                    Ui.Section("已连接的电脑与云服务"), new Border { Height = 10 }, list, empty, listFeedback,
+                    Ui.Text(I18n.T("撤销后，这台电脑上的 Agent 会话立即停止，需要重新配对才能再接入。"), 12, "B.Muted", margin: new Thickness(0, 7, 0, 0)), new Border { Height = 12 },
+                    Ui.Section("配对新电脑"),
                     Ui.Text(I18n.T("在要接入的电脑上运行下面的命令，再在这里输入它显示的配对码并确认。每台电脑只需配对一次。"), 12, "B.Muted", margin: new Thickness(0, 7, 0, 8)),
-                    command, pairRow, approve, pairFeedback, new Border { Height = 12 },
-                    Ui.Section("已配对的电脑"), new Border { Height = 10 }, list, empty, listFeedback,
-                    Ui.Text(I18n.T("撤销后，这台电脑上的 Agent 会话立即停止，需要重新配对才能再接入。"), 12, "B.Muted", margin: new Thickness(0, 7, 0, 0))
+                    command, pairRow, approve, pairFeedback
                 }
             };
-            ShowDialog(DialogCard("我的电脑", I18n.T("已配对的电脑上，Agent 可按你的项目权限直接接入。"), body, Enumerable.Empty<Button>(), 600), () => !pending, code != "" ? (FrameworkElement)approve : userCode);
+            ShowDialog(DialogCard("控制面板", I18n.T("你的账号、已连接的电脑和客户端，以及各平台剩余额度。"), body, Enumerable.Empty<Button>(), 640), () => !pending, code != "" ? (FrameworkElement)approve : null);
             Paint();
             _ = Load();
         }

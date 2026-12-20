@@ -40,12 +40,19 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
   const nameInput=page.locator(`[data-device-name="${paired.device.id}"]`);await nameInput.waitFor();await nameInput.fill('Studio laptop');
   await page.locator(`[data-device-save="${paired.device.id}"]`).click();await page.waitForFunction(()=>document.getElementById('devices-feedback').textContent==='名称已保存。');
   assert.equal(c.state.devices.find(d=>d.id===paired.device.id).name,'Studio laptop');await shot('devices-dark');await page.locator('[data-action="close-devices"]').first().click();
+  // The control panel opens from the account picture at the top left and shows the usage each computer reported.
+  await ok('/api/device/quota',{method:'POST',token:paired.token,body:{share:false,providers:[{id:'claude',plan:'max',account:'preview@example.test',checkedAt:new Date().toISOString(),windows:[{id:'5h',usedPercent:92,resetsAt:new Date(Date.now()+3600e3).toISOString()},{id:'7d',usedPercent:40}]},{id:'codex',error:'token_expired',windows:[]}]}});
+  assert.equal(await page.locator('#brand-button strong').innerText(),'控制面板');assert.equal(await page.locator('#brand-user').innerText(),'preview');
+  await page.locator('#brand-button').click();await page.locator('#devices-dialog[open] .quota-device').waitFor();
+  assert.equal(await page.locator('#panel-name').innerText(),'preview');
+  assert.match(await page.locator('#quota-groups').innerText(),/Studio laptop[\s\S]*仅自己可见[\s\S]*Claude Code[\s\S]*max[\s\S]*preview@example\.test[\s\S]*5h[\s\S]*剩 8%[\s\S]*7d[\s\S]*剩 60%[\s\S]*Codex[\s\S]*令牌已过期/);
+  assert.equal(await page.locator('.quota-window.low').count(),1);await shot('control-panel');await page.locator('[data-action="close-devices"]').first().click();
 
   // An agent on the paired computer joins directly (no per-session credential) and shows where it comes from.
   const joined=await ok('/api/agents/join',{method:'POST',token:paired.token,body:{projectId:alpha.id,agentId:'codex-local',task:'Wire per-computer folders',files:[]}});
   assert.equal(joined.session.deviceName,'Studio laptop');assert.equal(joined.session.username,'preview');
   await page.locator(`[data-project-id="${alpha.id}"]`).click();await page.locator('#refresh-button').click();
-  await page.waitForFunction(()=>document.getElementById('agent-rows').textContent.includes('用户 preview · 电脑 Studio laptop'));
+  await page.waitForFunction(()=>document.getElementById('agent-rows').textContent.includes('preview · Studio laptop'));
 
   // Shared lists in settings (manage): repositories and page addresses, several entries each.
   await page.locator('#project-settings-button').click();assert.equal(await page.locator('#settings-root').isVisible(),false,'Online settings have no single root');

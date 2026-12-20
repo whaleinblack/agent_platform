@@ -39,7 +39,11 @@ const {chromium}=require('playwright');
   await page.locator('[data-resize=compose]').dblclick();near((await size('#message-text')).height,field,'restored field');
   // With the header shortened its account menu still opens in full; a phone keeps its own layout.
   await drag('.section-toolbar + [data-resize=lift]',0,-95);await page.click('#account-button');await shot('layout-menu.png');const menu=await page.locator('#account-logout').boundingBox();assert.ok(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('#account-logout'),{x:menu.x+20,y:menu.y+8}),'the menu is on top');await page.keyboard.press('Escape');
-  await page.setViewportSize({width:360,height:760});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow on a phone');assert.equal(await page.locator('[data-resize]:visible').count(),0);assert.ok(await page.locator('#project-title').isVisible());await shot('layout-phone.png');
+  await page.setViewportSize({width:360,height:760});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow on a phone');assert.equal(await page.locator('[data-resize]:visible').count(),0);
+  // In the conversation a phone shows the project row, the tabs, the messages and the field, all on one screen.
+  assert.ok(await page.locator('.project-button[aria-current="page"]').isVisible());const box=await page.locator('#message-text').boundingBox(),log=await page.locator('#message-list').boundingBox();
+  assert.ok(box.y+box.height<=760&&log.height>=380,'the field is on screen below a tall conversation: '+JSON.stringify({box,log}));await shot('layout-phone.png');
+  await page.click('#tab-agents');assert.ok(await page.locator('#project-title').isVisible(),'other tabs keep the project header');
   assert.deepEqual(errors,[]);console.log('layout ok');
  }finally{await browser?.close();await f.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

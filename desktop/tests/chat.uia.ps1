@@ -64,8 +64,9 @@ try {
   Check ([bool](Find-Text 'GPT-6 Luna b402')) 'sessions of one client are told apart by model'
   # The agent list: one row per agent with where it runs and the model ID it declared.
   Check ([bool](Find-Text 'claude-opus-5-5-20260901')) 'the agent list shows the declared model ID'
-  Wait-Until { @(Find-All $automation::NameProperty ('Active ' + [char]0xB7 + ' Local')).Count -ge 4 } 'where agents run' | Out-Null
-  Check $true 'online agents are marked as running through a local service'
+  Wait-Until { @(Find-All $automation::NameProperty 'Cannot be woken').Count -ge 4 } 'where agents run' | Out-Null
+  Check $true 'every agent shows whether it can be woken'
+  Check ([bool](Find-Text ('ann ' + [char]0xB7 + ' Desk ' + [char]0xB7 + ' Codex ' + [char]0xB7 + ' Local'))) 'online agents are marked as running through a local service'
   Check ([bool](Find 'NotifyButton') -and [bool](Find 'RequestButton')) 'the message form is in the side pane, with @ and request'
   # Files from the start options: two are attached, the third is too large.
   Wait-Until { (Find-Text 'Remove the file gemini-portrait.jpg') -and (Find-Text 'Remove the file notes one.txt') } 'attached files' | Out-Null

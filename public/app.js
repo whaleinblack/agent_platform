@@ -554,13 +554,16 @@
   // One entry per agent: all its sessions, the latest (or the live one), the computer it is linked to and whether it left.
   function agentRoster(data = snapshot()) {
     const byAgent = new Map(), links = new Map(list(data?.agentLinks).map(link => [link.agentId, link])), departed = new Map(list(data?.project?.departed).map(item => [item.agentId, item]));
-    for (const session of [...list(data?.agents)].sort((a, b) => (stamp(a.joinedAt) ?? 0) - (stamp(b.joinedAt) ?? 0))) {
+    const children = list(data?.agents).filter(session => session.parentAgentId);
+    for (const session of [...list(data?.agents)].filter(session => !session.parentAgentId).sort((a, b) => (stamp(a.joinedAt) ?? 0) - (stamp(b.joinedAt) ?? 0))) {
       if (!byAgent.has(session.agentId)) byAgent.set(session.agentId, {id: session.agentId, agentId: session.agentId, sessions: []});
       byAgent.get(session.agentId).sessions.push(session);
     }
     return [...byAgent.values()].map(entry => {
       const live = entry.sessions.findLast(active), latest = live || entry.sessions.at(-1), gone = departed.get(entry.agentId);
-      return {...entry, latest, live: !!live, link: links.get(entry.agentId) || null, departed: !live && gone && (stamp(gone.at) ?? 0) >= (stamp(latest.joinedAt) ?? 0) ? gone : null};
+      // Subagents count under their parent: the number it reports, or those registered, whichever is larger.
+      const subagents = live ? Math.max(live.subagents || 0, children.filter(child => child.parentSessionId === live.id && active(child)).length) : 0;
+      return {...entry, latest, live: !!live, subagents, link: links.get(entry.agentId) || null, departed: !live && gone && (stamp(gone.at) ?? 0) >= (stamp(latest.joinedAt) ?? 0) ? gone : null};
     });
   }
   // Local: runs through a computer's local service (AgentDesk). Cloud: joined through the hosted MCP endpoint, so no
@@ -578,10 +581,10 @@
       where.wakes && `<span class="where-badge wakes">${t("可唤醒")}</span>`, entry.departed && `<span class="where-badge gone">${t("已退出项目")}</span>`].filter(Boolean).join("");
   }
   // The declared model: its name for people, the ID it was declared with (version and code name), and the reasoning effort.
-  function modelMarkup(session) {
+  function modelMarkup(session, {long = false} = {}) {
     const raw = session?.model || "", label = raw ? modelLabel(raw) : "";
     if (!raw) return `<span class="subtle-empty">${t("未申报模型")}</span>`;
-    return `<div class="model-name">${escape(label)}</div>${raw !== label ? `<div class="model-code" translate="no" title="${escape(raw)}">${escape(raw)}</div>` : ""}${session.effort ? `<span class="effort-chip">${escape(t("思考强度 {effort}", {effort: session.effort}))}</span>` : ""}`;
+    return `<div class="model-name">${escape(label)}${session.effort ? ` <span class="effort-chip" title="${escape(t("思考强度 {effort}", {effort: session.effort}))}">${escape(long ? t("思考强度 {effort}", {effort: session.effort}) : session.effort)}</span>` : ""}</div>${raw !== label ? `<div class="model-code" translate="no" title="${escape(raw)}">${escape(raw)}</div>` : ""}`;
   }
   // Every model and effort the agent declared, across its sessions, newest first.
   function modelHistory(entry) {
@@ -601,8 +604,29 @@
     if (!online) return true;
     return !!access().manage || !!state.account.user && [entry.latest?.username, entry.link?.username].includes(state.account.user.username);
   }
+  // Active: a working session that reported something in the last five minutes. Idle: live but quiet. Offline: no session.
+  function activityOf(entry) {
+    if (!entry.live) return "offline";
+    return entry.latest.status === "working" && Date.now() - (stamp(entry.latest.lastActivityAt || entry.latest.joinedAt) ?? 0) < 5 * 60_000 ? "active" : "idle";
+  }
+  function wakeLight(entry) {
+    if (entry.departed) return "";
+    const wakes = !!whereOf(entry).wakes;
+    return `<span class="wake-light ${wakes ? "on" : "off"}" title="${escape(t(wakes ? "其他人可以唤醒它的对话" : "它的电脑离线，或没有开启唤醒"))}"><i aria-hidden="true"></i>${t(wakes ? "可唤醒" : "不可唤醒")}</span>`;
+  }
+  // Who runs the agent and where: person · computer · client, and whether it joined through a computer or the cloud.
+  function ownerLine(entry) {
+    const agent = entry.latest, where = whereOf(entry), client = clientName(entry);
+    const parts = [agent.userDisplayName || agent.username || entry.link?.username, agent.deviceName || entry.link?.deviceName || (online ? "" : t("本机")), client, where.cloud ? t("远程") : where.local ? t("本地") : ""].filter(Boolean);
+    return parts.length ? `<div class="agent-owner" translate="no" title="${escape(parts.join(" · "))}">${escape(parts.join(" · "))}</div>` : "";
+  }
+  function subagentChip(entry) { return entry.subagents ? `<span class="subagent-chip" title="${escape(t("它正在运行的子代理数"))}">${escape(t("子代理 {n}", {n: entry.subagents}))}</span>` : ""; }
+  const agentViewKey = "agent-coordinator-agent-view";
+  // Phones start with the grid: the table needs a wide screen.
+  function agentLayout() { let saved = null; try { saved = localStorage.getItem(agentViewKey); } catch {} return saved === "grid" || saved === "list" ? saved : innerWidth <= 720 ? "grid" : "list"; }
+  function setAgentLayout(value) { try { localStorage.setItem(agentViewKey, value); } catch {} renderAgents(); }
   function renderAgents() {
-    const data = snapshot(), agents = list(data?.agents), roster = agentRoster(data), query = $("agent-search").value;
+    const data = snapshot(), agents = list(data?.agents).filter(agent => !agent.parentAgentId), roster = agentRoster(data), query = $("agent-search").value, layout = agentLayout();
     const visible = roster.filter(entry => ($("show-history").checked || !entry.departed) && matches(query, entry.agentId, identity(entry.agentId).name, entry.latest.task, entry.latest.progress, entry.latest.model || "", entry.latest.id, list(entry.latest.files), entry.latest.userDisplayName || "", entry.latest.username || "", entry.latest.deviceName || ""));
     // Online agents first, then the most recently active.
     visible.sort((a, b) => Number(b.live) - Number(a.live) || (stamp(b.latest.lastActivityAt || b.latest.joinedAt) ?? 0) - (stamp(a.latest.lastActivityAt || a.latest.joinedAt) ?? 0));
@@ -614,19 +638,27 @@
     $("stat-conflicts").title = t("存在文件冲突的活动会话数");
     setText("stat-total", agents.length);
     setText("agents-count", roster.filter(entry => entry.live).length);
-    reconcile($("agent-rows"), visible, () => element("tr"), (node, entry) => {
-      const agent = entry.latest, who = identity(entry.agentId), conflictCount = list(agent.conflicts).length, client = clientName(entry);
-      const expired = active(agent) && stamp(agent.leaseExpiresAt) !== null && stamp(agent.leaseExpiresAt) <= Date.now();
+    for (const button of document.querySelectorAll("[data-agent-layout]")) button.setAttribute("aria-pressed", String(button.dataset.agentLayout === layout));
+    $("agent-table-wrap").hidden = layout !== "list";
+    $("agent-grid").hidden = layout !== "grid";
+    if (layout === "grid") reconcile($("agent-grid"), visible, () => element("li", "agent-tile"), (node, entry) => {
+      const agent = entry.latest, who = identity(entry.agentId), activity = activityOf(entry);
+      node.className = `agent-tile ${activity}${agent.id === state.selectedSession ? " selected" : ""}`;
+      node.title = t({active: "活跃", idle: "空闲", offline: "离线或未知"}[activity]);
+      markup(node, `${avatar(who, "large")}<div class="tile-body"><div class="tile-name"><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" title="${escape(agentTip(who))}"><span>${escape(who.name)}</span></button>${wakeLight(entry)}</div>${ownerLine(entry)}${subagentChip(entry)}</div>`);
+    });
+    else reconcile($("agent-rows"), visible, () => element("tr"), (node, entry) => {
+      const agent = entry.latest, who = identity(entry.agentId), conflictCount = list(agent.conflicts).length;
       node.classList.toggle("selected", agent.id === state.selectedSession);
       node.classList.toggle("offline", !entry.live);
-      markup(node, `<td><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" aria-expanded="${agent.id === state.selectedSession}" aria-controls="session-detail" title="${escape(agentTip(who))}">${avatar(who, "small")}<span>${escape(who.name)}</span></button><div class="where-badges">${whereMarkup(entry)}</div><div class="task-summary" title="${escape(agent.task)}">${escape(agent.task)}</div>${entry.live && agent.progress ? `<div class="task-progress">${progressMarkup(agent.progress)}</div>` : ""}${originMarkup(agent)}${client ? `<div class="agent-origin">${icon("app-window")}<span>${escape(t("客户端：{name}", {name: client}))}</span></div>` : ""}</td>
-        <td>${entry.departed ? `<span class="badge">${t("已退出项目")}</span>` : badge(agent.status)}</td><td class="model-cell">${modelMarkup(agent)}</td>
-        <td><div class="file-count">${icon("files")}<span>${list(agent.files).length}</span></div><div class="lease">${t("申领 {n}", {n: list(agent.claimedFiles).length})}</div>${conflictCount ? `<button type="button" class="conflict-link" data-action="select-session" data-session-id="${escape(agent.id)}">${t("{n} 处冲突", {n: conflictCount})}</button>` : ""}</td>
-        <td><div class="heartbeat" title="${escape(date(agent.lastHeartbeatAt))}">${escape(relative(agent.lastHeartbeatAt))}</div><div class="lease ${expired ? "expired" : ""}">${escape(lease(agent))}</div></td>
+      markup(node, `<td><div class="agent-cell">${avatar(who, "small")}<div class="agent-cell-text"><button type="button" class="agent-name" data-action="select-session" data-session-id="${escape(agent.id)}" aria-expanded="${agent.id === state.selectedSession}" aria-controls="session-detail" title="${escape(agentTip(who))}"><span>${escape(who.name)}</span></button><div class="agent-meta">${wakeLight(entry)}${ownerLine(entry)}</div></div></div></td>
+        <td class="model-cell">${modelMarkup(agent)}</td>
+        <td><div class="task-summary" title="${escape(agent.task)}">${escape(agent.task)}</div>${entry.live && agent.progress ? `<div class="task-progress" title="${escape(agent.progress)}">${escape(agent.progress)}</div>` : ""}</td>
+        <td><div class="status-line">${entry.departed ? `<span class="badge">${t("已退出项目")}</span>` : badge(agent.status)}${subagentChip(entry)}</div><div class="lease" title="${escape(date(agent.lastActivityAt || agent.lastHeartbeatAt))}">${escape(t("申领 {n}", {n: list(agent.claimedFiles).length}))} · ${escape(relative(agent.lastActivityAt || agent.lastHeartbeatAt))}</div>${conflictCount ? `<button type="button" class="conflict-link" data-action="select-session" data-session-id="${escape(agent.id)}">${t("{n} 处冲突", {n: conflictCount})}</button>` : ""}</td>
         <td class="row-actions"><button type="button" class="icon-button" data-action="model-history" data-agent-id="${escape(entry.agentId)}" title="${escape(t("{agent} 的模型历史", {agent: who.name}))}" aria-label="${escape(t("{agent} 的模型历史", {agent: who.name}))}">${icon("history")}</button>${entry.live ? `<button type="button" class="icon-button" data-action="cancel-session" data-session-id="${escape(agent.id)}" title="${escape(t("终止 {agent} 的会话", {agent: who.name}))}" aria-label="${escape(t("终止 {agent} 的会话", {agent: who.name}))}">${icon("square")}</button>` : ""}${!entry.departed && canDepart(entry) ? `<button type="button" class="icon-button" data-action="depart-agent" data-agent-id="${escape(entry.agentId)}" title="${escape(t("让 {agent} 退出项目", {agent: who.name}))}" aria-label="${escape(t("让 {agent} 退出项目", {agent: who.name}))}">${icon("log-out")}</button>` : ""}</td>`);
     });
     $("agent-empty").hidden = visible.length > 0;
-    setText("agent-empty", !data ? (state.syncError ? "会话暂不可用，正在重试…" : "正在加载会话…") : query ? "没有匹配的 Agent" : roster.length === 0 ? "暂无 Agent" : "暂无 Agent");
+    setText("agent-empty", !data ? (state.syncError ? "会话暂不可用，正在重试…" : "正在加载会话…") : query ? "没有匹配的 Agent" : "暂无 Agent");
     const selected = agents.find(agent => agent.id === state.selectedSession);
     if (!selected) state.selectedSession = "";
     $("session-detail").hidden = !selected;
@@ -681,7 +713,7 @@
     const entry = agentRoster(data).find(item => item.agentId === id), session = entry?.latest, client = entry ? clientName(entry) : "";
     openCard(`<div class="card-head">${avatar(who, "large")}<div><strong>${escape(who.name)}</strong><small translate="no">${escape(id)}</small></div></div>
       ${entry ? `<div class="where-badges">${whereMarkup(entry)}${session ? badge(session.status) : ""}</div>` : ""}
-      <div class="card-model">${modelMarkup(session)}</div>
+      <div class="card-model">${modelMarkup(session, {long: true})}</div>
       ${session && (session.username || session.deviceName || client) ? `<p class="card-line">${icon("monitor")}<span>${escape([session.userDisplayName || session.username, session.deviceName, client].filter(Boolean).join(" · "))}</span></p>` : ""}
       ${entry?.live && session.task ? `<p class="card-task">${escape(session.task)}</p>` : ""}
       ${actions || `<div class="card-actions">`}${entry ? `<button type="button" class="secondary-button compact" data-action="model-history" data-agent-id="${escape(id)}">${icon("history")}<span>${t("模型历史")}</span></button><button type="button" class="secondary-button compact" data-action="show-agent" data-session-id="${escape(session.id)}">${icon("panel-right")}<span>${t("查看详情")}</span></button>` : ""}</div>`, anchor);
@@ -1269,6 +1301,8 @@
   function placeComposer() {
     const chatting = state.tab === "messages", home = $(chatting ? "chat-compose" : "side-compose"), form = $("message-form");
     document.querySelector(".workspace-grid").classList.toggle("chatting", chatting);
+    // On a phone the conversation takes the whole screen (styles.css, body.chatting).
+    document.body.classList.toggle("chatting", chatting);
     // Moving the form keeps its text, selection of recipient and listeners; only focus needs care.
     if (form.parentElement !== home) home.append(form);
     // The field's height first: the chat scrolls to its end in the room that is left.
@@ -1931,12 +1965,21 @@
     $("welcome-login").href = notice?.href || account.loginUrl;
     setText("welcome-login-text", notice?.action || "使用 chufa.wang 账户登录");
     $("account-menu-wrap").hidden = !account.authenticated;
-    for (const id of ["account-name", "account-menu-name"]) setText(id, name, true);
-    setText("account-avatar", name.slice(0, 1).toUpperCase(), true);
+    for (const id of ["account-name", "account-menu-name", "panel-name"]) setText(id, name, true);
+    // The account's picture when chufa.wang has one, otherwise its first letter: top right, top left and in the control panel.
+    for (const id of ["account-avatar", "brand-avatar", "panel-avatar"]) paintAccountAvatar($(id), account.user);
+    setText("brand-user", name || "在线工作区", !!name);
     setText("account-menu-role", account.user?.role ? message("全站角色：{role}", {role: account.user.role}) : "");
+    setText("panel-role", account.user?.role ? message("全站角色：{role}", {role: account.user.role}) : "");
+    $("panel-logout").disabled = state.logoutPending;
     $("account-logout").disabled = state.logoutPending;
     setLabel($("account-logout"), state.logoutPending ? "退出中…" : "退出登录");
     if (!account.authenticated) closeAccountMenu();
+  }
+  function paintAccountAvatar(node, user) {
+    const picture = [user?.avatarUrl, user?.avatar, user?.picture].find(value => typeof value === "string" && /^(\/(?!\/)|https:\/\/)/.test(value));
+    if (picture) { if (node.querySelector("img")?.getAttribute("src") !== picture) markup(node, `<img src="${escape(picture)}" alt="" referrerpolicy="no-referrer">`); }
+    else setText(node.id, String(user?.username || "?").slice(0, 1).toUpperCase(), true);
   }
   const accountMenu = $("account-menu"), accountItems = () => [...accountMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
   function closeAccountMenu(restore = false) {
@@ -1989,13 +2032,13 @@
     closeProjectMenu();
     closeAccountMenu();
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
-    Object.assign(devices, {data: null, pending: false});
+    Object.assign(devices, {data: null, apps: [], pending: false});
     Object.assign(dirs, {project: "", devices: null, pending: false});
     dirs.drafts.clear();
     Object.assign(members, {project: "", data: null, pending: false});
     Object.assign(rules, {project: "", data: null, loadedAt: 0});
     for (const store of [rules.drafts, rules.inflight, state.messageDrafts, state.noteDrafts, state.policyFeedback]) store.clear();
-    for (const id of ["devices-list", "dirs-groups", "members-list", "rules-grant-list"]) { $(id).replaceChildren(); delete $(id)._markup; }
+    for (const id of ["devices-list", "app-sessions-list", "quota-groups", "dirs-groups", "members-list", "rules-grant-list"]) { $(id).replaceChildren(); delete $(id)._markup; }
     for (const id of ["devices-code", "devices-name", "members-username", "settings-name", "settings-description", "settings-members", "settings-root", "rules-project-text", "rules-local-text", "rules-grant-reason", "message-text", "note-title", "note-text", "note-tags", "cancel-summary"]) $(id).value = "";
     for (const id of ["dirs-context", "members-context", "settings-context", "delete-project-name", "delete-project-root", "cancel-target", "note-project-name", "rules-platform-source", "rules-local-source"]) setText(id, "", true);
     for (const id of ["settings-repositories", "settings-pages"]) $(id).replaceChildren();
@@ -2160,7 +2203,7 @@
     devices.data = null;
     paintDevices();
     if (!$("devices-dialog").open) $("devices-dialog").showModal();
-    (code ? $("devices-approve") : $("devices-code")).focus();
+    (code ? $("devices-approve") : $("devices-dialog").querySelector('[data-action="close-devices"]')).focus();
     void loadDevices();
   }
   function offerPendingPair() {
@@ -2184,9 +2227,24 @@
     });
     $("app-sessions").hidden = !devices.apps.length;
     reconcile($("app-sessions-list"), devices.apps, () => element("li", "member-row device-row"), (node, session) => markup(node, `<span class="account-avatar" aria-hidden="true">${icon("monitor")}</span><div class="device-main"><strong>${escape(session.name)}</strong><small>${escape(t("登录于 {time}", {time: date(session.createdAt)}))} · ${escape(t("最近使用 {time}", {time: relative(session.lastSeenAt)}))}</small></div><div class="device-actions"><button type="button" class="secondary-button compact danger-text" data-app-revoke="${escape(session.id)}"${devices.pending ? " disabled" : ""}><span>${escape(t("让它退出"))}</span></button></div>`));
+    paintQuota(rows);
     $("devices-empty").hidden = rows.length > 0;
     setText("devices-empty", devices.data ? "暂无已配对的电脑" : "正在加载电脑…");
     $("devices-approve").disabled = devices.pending;
+  }
+  // Usage left on each computer's coding clients, as its local service last reported it.
+  const quotaErrors = {not_signed_in: "未登录", token_expired: "令牌已过期，打开该客户端后会自动续期", no_usage_yet: "还没有用量记录"};
+  const providerNames = {claude: "Claude Code", codex: "Codex", gemini: "Gemini CLI", antigravity: "Antigravity", qwen: "Qwen Code", kimi: "Kimi", deepseek: "DeepSeek", grok: "Grok", copilot: "GitHub Copilot", cursor: "Cursor"};
+  function quotaWindows(provider) {
+    return list(provider.windows).map(w => {
+      const left = Math.max(0, Math.round(100 - w.usedPercent)), tone = left <= 10 ? "low" : left <= 30 ? "mid" : "ok";
+      return `<div class="quota-window ${tone}" title="${escape(t("已用 {n}%", {n: w.usedPercent}))}"><span class="quota-label" translate="no">${escape(w.id)}</span><span class="quota-bar"><i style="width:${left}%"></i></span><span class="quota-left">${escape(t("剩 {n}%", {n: left}))}</span>${w.resetsAt ? `<small>${escape(t("{time} 重置", {time: date(w.resetsAt)}))}</small>` : ""}</div>`;
+    }).join("");
+  }
+  function paintQuota(rows) {
+    const reported = rows.filter(device => list(device.quota?.providers).length);
+    $("quota-empty").hidden = reported.length > 0;
+    reconcile($("quota-groups"), reported, () => element("section", "quota-device"), (node, device) => markup(node, `<h4>${icon("monitor")}<span>${escape(device.name)}</span><span class="badge">${escape(t(device.quota.share ? "已共享给 Agent" : "仅自己可见"))}</span><small>${escape(t("截至 {time}", {time: relative(device.quota.reportedAt)}))}</small></h4>${device.quota.providers.map(provider => `<div class="quota-provider"><div class="quota-head"><strong>${escape(providerNames[provider.id] || provider.id)}</strong>${provider.plan ? `<span class="effort-chip">${escape(provider.plan)}</span>` : ""}${provider.account ? `<small translate="no">${escape(provider.account)}</small>` : ""}</div>${provider.error ? `<p class="subtle-empty">${escape(t(quotaErrors[provider.error] || "暂时无法读取"))}</p>` : quotaWindows(provider)}</div>`).join("")}`));
   }
   async function devicesRequest(path, body, success, target) {
     if (devices.pending) return false;
@@ -2236,6 +2294,7 @@
     await loadDevices();
   });
   $("devices-dialog").addEventListener("cancel", event => { if (devices.pending) event.preventDefault(); });
+  $("panel-logout").addEventListener("click", () => { $("devices-dialog").close(); $("account-logout").click(); });
 
   // Shared repository and page-address lists in project settings (add/remove rows; new rows get server IDs).
   function listRow(container, entry = {}) {
@@ -2564,7 +2623,7 @@
   document.addEventListener("click", event => {
     // An avatar in the conversation or the agent list opens a card about who it is.
     const face = event.target.closest?.("[data-who]");
-    if (face && face.dataset.who && face.closest("#message-list, #agent-rows, #recent-messages, #session-detail")) { event.preventDefault(); event.stopPropagation(); openWhoCard(face.dataset.who, face); return; }
+    if (face && face.dataset.who && face.closest("#message-list, #agent-rows, #agent-grid, #recent-messages, #session-detail")) { event.preventDefault(); event.stopPropagation(); openWhoCard(face.dataset.who, face); return; }
     if ($("who-card") && !$("who-card").hidden && !event.target.closest("#who-card") && !event.target.closest('[data-action="model-history"]')) closeCard();
     const project = event.target.closest("[data-project-id]");
     if (project) { selectProject(project.dataset.projectId); return; }
@@ -2645,6 +2704,7 @@
   const searches = {"project-search": renderProjects, "agent-search": renderAgents, "note-search": renderNotes, "message-search": renderMessages, "event-search": renderEvents};
   for (const [id, renderSearch] of Object.entries(searches)) $(id).addEventListener("input", () => { renderSearch(); renderConnection(); });
   $("show-history").addEventListener("change", () => { renderAgents(); renderConnection(); });
+  for (const button of document.querySelectorAll("[data-agent-layout]")) button.addEventListener("click", () => setAgentLayout(button.dataset.agentLayout));
   $("message-filter").addEventListener("change", renderMessages);
   document.addEventListener("input", event => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) event.target.setCustomValidity("");
@@ -2663,7 +2723,7 @@
   // Right click (or a long press on phones) on an avatar notifies that person or agent with the next message.
   document.addEventListener("contextmenu", event => {
     const face = event.target.closest?.("[data-who]");
-    if (!face || !face.dataset.who || !face.closest("#message-list, #agent-rows, #recent-messages, #session-detail, #who-card")) return;
+    if (!face || !face.dataset.who || !face.closest("#message-list, #agent-rows, #agent-grid, #recent-messages, #session-detail, #who-card")) return;
     event.preventDefault(); closeCard(); notifyFromAvatar(face.dataset.who);
   });
   document.addEventListener("keydown", event => { if (event.key === "Escape" && $("who-card") && !$("who-card").hidden) closeCard(); });

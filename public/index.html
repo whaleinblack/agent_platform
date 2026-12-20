@@ -19,7 +19,8 @@
   <div class="app-shell">
     <aside class="sidebar" aria-label="项目导航">
       <div class="resizer resizer-x" data-resize="sidebar" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整侧栏宽度" title="拖动调整大小，双击恢复默认"></div>
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i data-lucide="network"></i></span><div><strong>Agent 协调台</strong><span class="local-only">本地工作区</span><span class="online-only">在线工作区</span></div></div>
+      <div class="brand local-only"><span class="brand-mark" aria-hidden="true"><i data-lucide="network"></i></span><div><strong>Agent 协调台</strong><span>本地工作区</span></div></div>
+      <button id="brand-button" type="button" class="brand brand-button online-only" data-action="open-devices" title="控制面板：账号、电脑、客户端和额度"><span id="brand-avatar" class="account-avatar brand-avatar" aria-hidden="true" translate="no"></span><div><strong>控制面板</strong><span id="brand-user" translate="no">在线工作区</span></div></button>
       <div class="sidebar-heading"><h2>项目 <span id="project-count" class="count">0</span></h2><button type="button" class="icon-button" data-action="open-project" aria-label="新增项目" title="新增项目"><i data-lucide="plus"></i></button></div>
       <div class="search-wrap sidebar-search"><i data-lucide="search" aria-hidden="true"></i><input id="project-search" type="search" aria-label="搜索项目" placeholder="搜索项目" autocomplete="off"></div>
       <nav id="project-list" class="project-list" aria-label="项目列表" aria-busy="true"></nav>
@@ -36,7 +37,7 @@
               <button id="account-button" type="button" class="secondary-button account-button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu"><span id="account-avatar" class="account-avatar" aria-hidden="true" translate="no"></span><span id="account-name" class="account-name" translate="no"></span><i data-lucide="chevron-down" aria-hidden="true"></i></button>
               <div id="account-menu" class="project-context-menu account-menu" role="menu" aria-label="账户" hidden>
                 <p class="account-meta"><strong id="account-menu-name" translate="no"></strong><span id="account-menu-role"></span></p>
-                <button id="account-devices" type="button" role="menuitem" tabindex="-1" data-action="open-devices"><i data-lucide="monitor-smartphone" aria-hidden="true"></i><span>我的电脑</span></button>
+                <button id="account-devices" type="button" role="menuitem" tabindex="-1" data-action="open-devices"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>控制面板</span></button>
                 <a id="account-settings-link" role="menuitem" tabindex="-1" href="/account/"><i data-lucide="user-cog" aria-hidden="true"></i><span>账户设置</span></a>
                 <button id="account-logout" type="button" role="menuitem" tabindex="-1"><i data-lucide="log-out" aria-hidden="true"></i><span>退出登录</span></button>
               </div>
@@ -71,10 +72,11 @@
             </div>
 
             <section id="panel-agents" class="tab-panel" role="tabpanel" aria-labelledby="tab-agents" tabindex="0">
-              <div class="section-toolbar"><div class="search-wrap"><i data-lucide="search" aria-hidden="true"></i><input id="agent-search" type="search" aria-label="搜索 Agent" placeholder="搜索 Agent、任务或文件" autocomplete="off"></div><label class="switch-label"><input id="show-history" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span>包含已退出的 Agent</label></div>
+              <div class="section-toolbar"><div class="search-wrap"><i data-lucide="search" aria-hidden="true"></i><input id="agent-search" type="search" aria-label="搜索 Agent" placeholder="搜索 Agent、任务或文件" autocomplete="off"></div><label class="switch-label"><input id="show-history" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span>包含已退出的 Agent</label><div class="segmented" role="group" aria-label="显示方式"><button type="button" data-agent-layout="list" aria-pressed="true" title="列表"><i data-lucide="list" aria-hidden="true"></i><span>列表</span></button><button type="button" data-agent-layout="grid" aria-pressed="false" title="网格"><i data-lucide="layout-grid" aria-hidden="true"></i><span>网格</span></button></div></div>
               <div id="agent-table-wrap" class="table-wrap" aria-busy="true">
-                <table class="agent-table"><caption class="sr-only">项目 Agent 会话</caption><thead><tr><th scope="col">Agent / 任务</th><th scope="col">状态</th><th scope="col">模型</th><th scope="col">文件</th><th scope="col">心跳 / 租约</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead><tbody id="agent-rows"></tbody></table>
+                <table class="agent-table"><caption class="sr-only">项目 Agent 会话</caption><thead><tr><th scope="col">Agent</th><th scope="col">模型 / 思考强度</th><th scope="col">任务</th><th scope="col">状态</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead><tbody id="agent-rows"></tbody></table>
               </div>
+              <ul id="agent-grid" class="agent-grid" aria-label="项目 Agent" hidden></ul>
               <p id="agent-empty" class="empty-state" role="status">正在加载会话…</p>
               <section id="workspaces" class="workspaces" aria-labelledby="workspaces-title" hidden><h3 id="workspaces-title">代码工作区</h3><ul id="workspace-rows"></ul></section>
               <section id="session-detail" class="session-detail" aria-label="会话详情" hidden></section>
@@ -255,13 +257,11 @@
   </dialog>
   <dialog id="devices-dialog" class="settings-dialog devices-dialog" aria-labelledby="devices-title">
     <form id="devices-form">
-      <div class="dialog-heading"><div><h2 id="devices-title">我的电脑</h2><p class="dialog-context">已配对的电脑上，Agent 可按你的项目权限直接接入。</p></div><button type="button" class="icon-button" data-action="close-devices" aria-label="关闭我的电脑" title="关闭"><i data-lucide="x"></i></button></div>
-      <section class="settings-section" aria-labelledby="devices-pair-title"><h3 id="devices-pair-title">配对新电脑</h3>
-        <p class="settings-help">在要接入的电脑上运行下面的命令，再在这里输入它显示的配对码并确认。每台电脑只需配对一次。</p>
-        <pre id="devices-command" class="rules-pre" translate="no"></pre>
-        <div class="devices-pair-row"><div><label for="devices-code">配对码</label><input id="devices-code" autocomplete="off" spellcheck="false" maxlength="20" placeholder="例如 3F9A-C21B-7D04"></div><div><label for="devices-name">电脑昵称 <span class="optional">可选</span></label><input id="devices-name" autocomplete="off" maxlength="100" placeholder="沿用命令里的名称"></div></div>
-        <div class="rules-card-actions"><button id="devices-approve" type="submit" class="primary-button compact"><i data-lucide="check" aria-hidden="true"></i><span>确认配对</span></button></div>
-        <p id="devices-pair-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+      <div class="dialog-heading"><div><h2 id="devices-title">控制面板</h2><p class="dialog-context">你的账号、已连接的电脑和客户端，以及各平台剩余额度。</p></div><button type="button" class="icon-button" data-action="close-devices" aria-label="关闭我的电脑" title="关闭"><i data-lucide="x"></i></button></div>
+      <section class="settings-section panel-account" aria-label="账号"><span id="panel-avatar" class="account-avatar panel-avatar" aria-hidden="true" translate="no"></span><div class="panel-account-text"><strong id="panel-name" translate="no"></strong><small id="panel-role"></small></div><a class="secondary-button compact" href="/account/"><i data-lucide="user-cog" aria-hidden="true"></i><span>账户设置</span></a><button id="panel-logout" type="button" class="secondary-button compact danger-text"><i data-lucide="log-out" aria-hidden="true"></i><span>退出登录</span></button></section>
+      <section class="settings-section" aria-labelledby="quota-title"><h3 id="quota-title">各平台余量</h3>
+        <div id="quota-groups" class="quota-groups"></div>
+        <p id="quota-empty" class="settings-help">还没有电脑上报额度。在 AgentDesk 的控制面板里打开“额度监控”后，这里会显示 Claude Code、Codex 等客户端的剩余用量。</p>
       </section>
       <section class="settings-section" aria-labelledby="devices-list-title"><h3 id="devices-list-title">已配对的电脑</h3>
         <ul id="devices-list" class="members-list devices-list" aria-label="已配对的电脑"></ul><p id="devices-empty" class="subtle-empty">正在加载电脑…</p>
@@ -271,6 +271,13 @@
       <section id="app-sessions" class="settings-section" aria-labelledby="app-sessions-title" hidden><h3 id="app-sessions-title">已登录的客户端</h3>
         <ul id="app-sessions-list" class="members-list devices-list" aria-label="已登录的客户端"></ul>
         <p class="settings-help">通过浏览器登录的 Agent 协调台客户端。退出后，那台电脑上的程序需要重新登录。</p>
+      </section>
+      <section class="settings-section" aria-labelledby="devices-pair-title"><h3 id="devices-pair-title">配对新电脑</h3>
+        <p class="settings-help">在要接入的电脑上运行下面的命令，再在这里输入它显示的配对码并确认。每台电脑只需配对一次。</p>
+        <pre id="devices-command" class="rules-pre" translate="no"></pre>
+        <div class="devices-pair-row"><div><label for="devices-code">配对码</label><input id="devices-code" autocomplete="off" spellcheck="false" maxlength="20" placeholder="例如 3F9A-C21B-7D04"></div><div><label for="devices-name">电脑昵称 <span class="optional">可选</span></label><input id="devices-name" autocomplete="off" maxlength="100" placeholder="沿用命令里的名称"></div></div>
+        <div class="rules-card-actions"><button id="devices-approve" type="submit" class="primary-button compact"><i data-lucide="check" aria-hidden="true"></i><span>确认配对</span></button></div>
+        <p id="devices-pair-feedback" class="form-feedback" role="status" aria-live="polite"></p>
       </section>
     </form>
   </dialog>
@@ -739,6 +746,37 @@
     "本地": ["ローカル", "Local"],
     "远程": ["リモート", "Cloud"],
     "可唤醒": ["起こせる", "Can be woken"],
+    "控制面板": ["コントロールパネル", "Control panel"],
+    "控制面板：账号、电脑、客户端和额度": ["コントロールパネル：アカウント、コンピューター、クライアント、使用量", "Control panel: account, computers, clients and usage"],
+    "你的账号、已连接的电脑和客户端，以及各平台剩余额度。": ["アカウント、接続済みのコンピューターとクライアント、各サービスの残り使用量。", "Your account, connected computers and clients, and the usage left on each service."],
+    "账号": ["アカウント", "Account"],
+    "各平台余量": ["各サービスの残り", "Usage left"],
+    "还没有电脑上报额度。在 AgentDesk 的控制面板里打开“额度监控”后，这里会显示 Claude Code、Codex 等客户端的剩余用量。": ["まだ使用量を報告したコンピューターはありません。AgentDesk のコントロールパネルで「使用量の監視」をオンにすると、Claude Code や Codex の残りがここに表示されます。", "No computer has reported usage yet. Turn on usage monitoring in AgentDesk's control panel to see what is left on Claude Code, Codex and others."],
+    "已用 {n}%": ["使用 {n}%", "{n}% used"],
+    "剩 {n}%": ["残り {n}%", "{n}% left"],
+    "{time} 重置": ["{time} にリセット", "resets {time}"],
+    "已共享给 Agent": ["Agent と共有中", "Shared with agents"],
+    "仅自己可见": ["自分だけ", "Only you"],
+    "未登录": ["未ログイン", "Not signed in"],
+    "令牌已过期，打开该客户端后会自动续期": ["トークンの期限切れ。クライアントを開くと更新されます", "Token expired; opening the client renews it"],
+    "还没有用量记录": ["使用記録がまだありません", "No usage recorded yet"],
+    "暂时无法读取": ["今は読み取れません", "Cannot be read right now"],
+    "截至 {time}": ["{time} 時点", "as of {time}"],
+    "不可唤醒": ["起こせない", "Cannot be woken"],
+    "其他人可以唤醒它的对话": ["ほかの人がこの会話を起こせます", "Others can wake its conversation"],
+    "它的电脑离线，或没有开启唤醒": ["コンピューターがオフラインか、起こす設定がありません", "Its computer is offline or waking is off"],
+    "本机": ["このコンピューター", "This computer"],
+    "子代理 {n}": ["サブエージェント {n}", "{n} subagents"],
+    "它正在运行的子代理数": ["実行中のサブエージェント数", "Subagents it is running"],
+    "活跃": ["稼働中", "Active"],
+    "空闲": ["待機中", "Idle"],
+    "离线或未知": ["オフラインまたは不明", "Offline or unknown"],
+    "显示方式": ["表示方法", "Layout"],
+    "列表": ["リスト", "List"],
+    "网格": ["グリッド", "Grid"],
+    "任务": ["タスク", "Task"],
+    "模型 / 思考强度": ["モデル / 推論の強さ", "Model / effort"],
+    "项目 Agent": ["プロジェクトの Agent", "Project agents"],
     "已退出项目": ["プロジェクトから退出", "Left the project"],
     "未申报模型": ["モデル未申告", "Model not declared"],
     "思考强度 {effort}": ["推論の強さ {effort}", "Effort {effort}"],
