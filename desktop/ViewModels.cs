@@ -54,7 +54,7 @@ namespace AgentDesk
 
     public sealed class AgentRow : Observable
     {
-        string agentId, task, origin, status, statusName, progress, files, claims, conflicts, heartbeat, heartbeatTip, lease, cancelTip; bool expired, active, selected;
+        string agentId, task, origin, status, statusName, progress, files, claims, conflicts, heartbeat, heartbeatTip, lease, cancelTip, where, modelName, modelCode, effort, client, historyTip, leaveTip; bool expired, active, selected, canLeave;
         Core.Who who;
         public Core.Who Who { get => who; set => Set(ref who, value); }
         public string AgentId { get => agentId; set => Set(ref agentId, value); }
@@ -73,8 +73,18 @@ namespace AgentDesk
         public bool Expired { get => expired; set => Set(ref expired, value); }
         public bool Active { get => active; set => Set(ref active, value); }
         public bool Selected { get => selected; set => Set(ref selected, value); }
+        // Online, local or cloud, wakeable, left the project; the declared model, its ID and the reasoning effort.
+        public string Where { get => where; set => Set(ref where, value); }
+        public string ModelName { get => modelName; set => Set(ref modelName, value); }
+        public string ModelCode { get => modelCode; set => Set(ref modelCode, value); }
+        public string Effort { get => effort; set => Set(ref effort, value); }
+        public string Client { get => client; set => Set(ref client, value); }
+        public string HistoryTip { get => historyTip; set => Set(ref historyTip, value); }
+        public string LeaveTip { get => leaveTip; set => Set(ref leaveTip, value); }
+        public bool CanLeave { get => canLeave; set => Set(ref canLeave, value); }
         public void CopyFrom(AgentRow o)
         {
+            Where = o.Where; ModelName = o.ModelName; ModelCode = o.ModelCode; Effort = o.Effort; Client = o.Client; HistoryTip = o.HistoryTip; LeaveTip = o.LeaveTip; CanLeave = o.CanLeave;
             AgentId = o.AgentId; Who = o.Who; Task = o.Task; Origin = o.Origin; Status = o.Status; StatusName = o.StatusName; Progress = o.Progress; Files = o.Files; Claims = o.Claims;
             Conflicts = o.Conflicts; Heartbeat = o.Heartbeat; HeartbeatTip = o.HeartbeatTip; Lease = o.Lease; CancelTip = o.CancelTip; Expired = o.Expired; Active = o.Active; Selected = o.Selected;
         }

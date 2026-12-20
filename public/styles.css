@@ -366,6 +366,8 @@ form .checkbox-label:not(.radio-segment label) { display: flex; margin-top: 18px
 /* Messages and activity */
 .avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: block; }
 .avatar.small { width: 24px; height: 24px; }
+.avatar.large { width: 56px; height: 56px; }
+[data-who] { cursor: pointer; }
 .avatar.picture { object-fit: cover; background: #fff; box-shadow: 0 0 0 1px var(--line-strong); }
 .avatar.ring-1 { box-shadow: 0 0 0 2px var(--orange); }
 .avatar.ring-2 { box-shadow: 0 0 0 2px var(--mint); }
@@ -884,3 +886,31 @@ a:is(.primary-button, .secondary-button) { text-decoration: none; }
 .request-details { margin-top: 16px; display: grid; gap: 12px; font-size: 12px; }
 .request-details dt { color: var(--muted); }
 .request-details dd { margin: 3px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Agent list: where an agent runs, its model and its history */
+.where-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.where-badges:empty { display: none; }
+.where-badge { padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 17px; color: var(--text-2); background: var(--surface-3); border: 1px solid var(--line); }
+.where-badge.live { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 45%, transparent); }
+.where-badge.cloud { color: var(--blue, #4d9dff); border-color: color-mix(in srgb, var(--blue, #4d9dff) 45%, transparent); }
+.where-badge.wakes { color: var(--orange); border-color: color-mix(in srgb, var(--orange) 45%, transparent); }
+.where-badge.gone { color: var(--muted); }
+#agent-rows tr.offline .agent-name { opacity: .72; }
+.task-progress { margin-top: 2px; font-size: 11.5px; color: var(--text-2); }
+.model-cell .model-name { font-weight: 600; }
+.model-cell .model-code, .who-card .model-code { font-size: 11px; color: var(--muted); font-family: var(--mono, ui-monospace, monospace); overflow-wrap: anywhere; }
+.effort-chip { display: inline-block; white-space: nowrap; margin-top: 3px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; line-height: 17px; color: var(--text-2); background: var(--surface-3); }
+.model-history { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.model-history li { display: grid; grid-template-columns: auto 1fr; gap: 10px; font-size: 12.5px; }
+.model-history time { color: var(--muted); white-space: nowrap; }
+.model-history code { font-size: 11px; color: var(--muted); }
+/* Card about an agent or a person: a left click on an avatar */
+.who-card { position: fixed; z-index: 60; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 18px 48px rgba(0, 0, 0, .35); display: grid; gap: 8px; }
+.who-card[hidden] { display: none; }
+.who-card .card-head { display: flex; align-items: center; gap: 12px; }
+.who-card .card-head > div { display: grid; min-width: 0; }
+.who-card .card-head small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.who-card .card-line { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--text-2); }
+.who-card .card-line svg { width: 14px; height: 14px; flex: none; }
+.who-card .card-task { margin: 0; font-size: 12.5px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.who-card .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }

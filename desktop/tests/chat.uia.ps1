@@ -62,6 +62,10 @@ try {
   $app = Start-Process $exe -ArgumentList '--base', "$($dev.origin)/agents", '--dev-cookie', $dev.cookie, '--lang', 'en', '--theme', 'dark', '--attach', "`"$picture|$(Join-Path $work 'notes one.txt')|$(Join-Path $work 'huge.bin')`"" -PassThru
   Wait-Until { Find-Text 'GPT-6.3 Astra a401' } 'sessions named after their model' | Out-Null
   Check ([bool](Find-Text 'GPT-6 Luna b402')) 'sessions of one client are told apart by model'
+  # The agent list: one row per agent with where it runs and the model ID it declared.
+  Check ([bool](Find-Text 'claude-opus-5-5-20260901')) 'the agent list shows the declared model ID'
+  Wait-Until { @(Find-All $automation::NameProperty ('Active ' + [char]0xB7 + ' Local')).Count -ge 4 } 'where agents run' | Out-Null
+  Check $true 'online agents are marked as running through a local service'
   Check ([bool](Find 'NotifyButton') -and [bool](Find 'RequestButton')) 'the message form is in the side pane, with @ and request'
   # Files from the start options: two are attached, the third is too large.
   Wait-Until { (Find-Text 'Remove the file gemini-portrait.jpg') -and (Find-Text 'Remove the file notes one.txt') } 'attached files' | Out-Null

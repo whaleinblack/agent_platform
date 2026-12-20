@@ -352,39 +352,118 @@ namespace AgentDesk
         }
         internal static string StatusName(string status) => I18n.T(StatusNames.TryGetValue(status, out var name) ? name : status == "" ? "未知状态" : status);
 
+        // One entry per agent: its sessions, the live (or latest) one, its computer link and whether it left the project.
+        sealed class RosterEntry { public string AgentId; public List<Dictionary<string, object>> Sessions; public Dictionary<string, object> Latest, Link, Departed; public bool Live; }
+        List<RosterEntry> Roster(Dictionary<string, object> data)
+        {
+            var links = J.Objs(data, "agentLinks").GroupBy(l => J.Str(l, "agentId")).ToDictionary(g => g.Key, g => g.First());
+            var departed = J.Objs(J.Obj(data, "project"), "departed").GroupBy(d => J.Str(d, "agentId")).ToDictionary(g => g.Key, g => g.Last());
+            return J.Objs(data, "agents").OrderBy(a => J.Time(a, "joinedAt") ?? DateTime.MinValue).GroupBy(a => J.Str(a, "agentId")).Select(g =>
+            {
+                var sessions = g.ToList();
+                var live = sessions.LastOrDefault(Active);
+                var latest = live ?? sessions.Last();
+                departed.TryGetValue(g.Key, out var gone);
+                links.TryGetValue(g.Key, out var link);
+                return new RosterEntry { AgentId = g.Key, Sessions = sessions, Latest = latest, Live = live != null, Link = link, Departed = live == null && gone != null && (J.Time(gone, "at") ?? DateTime.MinValue) >= (J.Time(latest, "joinedAt") ?? DateTime.MinValue) ? gone : null };
+            }).ToList();
+        }
+        // Local: runs through a computer's local service; cloud: joined through the hosted MCP endpoint (no computer is linked).
+        string WhereText(Dictionary<string, object> data, RosterEntry entry)
+        {
+            var localDevices = new HashSet<string>(J.Objs(data, "agentLinks").Select(l => J.Str(l, "deviceId")));
+            var local = entry.Link != null || localDevices.Contains(J.Str(entry.Latest, "deviceId"));
+            var cloud = !local && J.Str(entry.Latest, "deviceId") != "";
+            var wakes = entry.Link != null && J.Str(entry.Link, "wake") == "command" && J.Get(entry.Link, "online") is bool on && on;
+            return string.Join(" · ", new[] { entry.Live ? I18n.T("在线") : "", local ? I18n.T("本地") : "", cloud ? I18n.T("远程") : "", wakes ? I18n.T("可唤醒") : "", entry.Departed != null ? I18n.T("已退出项目") : "" }.Where(s => s != ""));
+        }
+        static IEnumerable<(string model, string effort, DateTime? at)> ModelHistory(RosterEntry entry)
+        {
+            var items = new List<(string model, string effort, DateTime? at)>();
+            foreach (var session in entry.Sessions)
+            {
+                var declared = J.Objs(session, "models").Select(m => (J.Str(m, "model"), J.Str(m, "effort"), J.Time(m, "at"))).ToList();
+                if (declared.Count == 0 && J.Str(session, "model") != "") declared.Add((J.Str(session, "model"), J.Str(session, "effort"), J.Time(session, "joinedAt")));
+                foreach (var item in declared) if (items.Count == 0 || items[items.Count - 1].model != item.Item1 || items[items.Count - 1].effort != item.Item2) items.Add(item);
+            }
+            items.Reverse();
+            return items;
+        }
+        bool CanDepart(RosterEntry entry) => Access()["manage"] || accountUser != null && new[] { J.Str(entry.Latest, "username"), J.Str(entry.Link, "username") }.Contains(J.Str(accountUser, "username"));
         void RenderAgents()
         {
             var data = Snapshot();
             var agents = J.Objs(data, "agents").ToList();
+            var roster = Roster(data);
             var query = AgentSearch.Text;
-            var visible = agents.Where(a => (ShowHistory.IsChecked == true || Active(a)) && Matches(query, J.Str(a, "agentId"), J.Str(a, "task"), J.Str(a, "progress"), J.Str(a, "id"), string.Join("\n", J.Strs(a, "files")), J.Str(a, "userDisplayName"), J.Str(a, "username"), J.Str(a, "deviceName")))
-                .OrderByDescending(a => Active(a)).ThenByDescending(a => J.Time(a, "joinedAt") ?? DateTime.MinValue).ToList();
+            var visible = roster.Where(e => (ShowHistory.IsChecked == true || e.Departed == null) && Matches(query, e.AgentId, Person(e.AgentId).Name, J.Str(e.Latest, "task"), J.Str(e.Latest, "progress"), J.Str(e.Latest, "model"), J.Str(e.Latest, "id"), string.Join("\n", J.Strs(e.Latest, "files")), J.Str(e.Latest, "userDisplayName"), J.Str(e.Latest, "username"), J.Str(e.Latest, "deviceName")))
+                .OrderByDescending(e => e.Live).ThenByDescending(e => J.Time(e.Latest, "lastActivityAt") ?? J.Time(e.Latest, "joinedAt") ?? DateTime.MinValue).ToList();
             StatWorking.Text = agents.Count(a => J.Str(a, "status") == "working").ToString(CultureInfo.InvariantCulture);
             StatWaiting.Text = agents.Count(a => J.Str(a, "status") == "waiting").ToString(CultureInfo.InvariantCulture);
             var conflicts = agents.Count(a => Active(a) && J.Arr(a, "conflicts").Any());
             StatConflicts.Text = conflicts.ToString(CultureInfo.InvariantCulture);
             StatConflicts.SetResourceReference(TextBlock.ForegroundProperty, conflicts > 0 ? "B.Danger" : "B.Text");
             StatTotal.Text = agents.Count.ToString(CultureInfo.InvariantCulture);
-            AgentsCount.Text = agents.Count(Active).ToString(CultureInfo.InvariantCulture);
-            var rows = visible.Select(a =>
+            AgentsCount.Text = roster.Count(e => e.Live).ToString(CultureInfo.InvariantCulture);
+            var rows = visible.Select(e =>
             {
+                var a = e.Latest;
+                var who = Person(e.AgentId);
                 var conflictCount = J.Arr(a, "conflicts").Count();
                 var expired = Active(a) && J.Time(a, "leaseExpiresAt") is DateTime lease && lease <= DateTime.UtcNow;
+                var model = J.Str(a, "model");
+                var kind = J.Str(e.Link, "runtime") is var runtime && runtime != "" ? runtime : who.Kind;
                 return new AgentRow
                 {
-                    Id = J.Str(a, "id"), AgentId = J.Str(a, "agentId"), Who = Person(J.Str(a, "agentId")), Task = J.Str(a, "task"), Origin = Origin(a), Status = J.Str(a, "status"), StatusName = StatusName(J.Str(a, "status")),
-                    Progress = Progress(a), Files = J.Arr(a, "files").Count().ToString(CultureInfo.InvariantCulture), Claims = I18n.T("申领 {n}", "n", J.Arr(a, "claimedFiles").Count()),
+                    Id = J.Str(a, "id"), AgentId = e.AgentId, Who = who, Task = J.Str(a, "task"), Origin = Origin(a), Status = e.Departed != null ? "idle" : J.Str(a, "status"), StatusName = e.Departed != null ? I18n.T("已退出项目") : StatusName(J.Str(a, "status")),
+                    Progress = e.Live && J.Str(a, "progress") != "" ? Progress(a) : "", Files = J.Arr(a, "files").Count().ToString(CultureInfo.InvariantCulture), Claims = I18n.T("申领 {n}", "n", J.Arr(a, "claimedFiles").Count()),
                     Conflicts = conflictCount > 0 ? I18n.T("{n} 处冲突", "n", conflictCount) : "", Heartbeat = Format.Relative(J.Time(a, "lastHeartbeatAt")), HeartbeatTip = Format.Date(J.Time(a, "lastHeartbeatAt")),
-                    Lease = Lease(a), Expired = expired, Active = Active(a), Selected = J.Str(a, "id") == selectedSession, CancelTip = I18n.T("终止 {agent} 的会话", "agent", Person(J.Str(a, "agentId")).Name)
+                    Lease = Lease(a), Expired = expired, Active = e.Live, Selected = J.Str(a, "id") == selectedSession, CancelTip = I18n.T("终止 {agent} 的会话", "agent", who.Name),
+                    Where = WhereText(data, e), ModelName = model != "" ? Identities.ModelLabel(model) : I18n.T("未申报模型"), ModelCode = model != "" && Identities.ModelLabel(model) != model ? model : "",
+                    Effort = J.Str(a, "effort") is var effort && effort != "" ? I18n.T("思考强度 {effort}", "effort", effort) : "",
+                    Client = Identities.ClientName(kind) is var client && client != "" ? I18n.T("客户端：{name}", "name", client) : "",
+                    HistoryTip = I18n.T("{agent} 的模型历史", "agent", who.Name), LeaveTip = I18n.T("让 {agent} 退出项目", "agent", who.Name), CanLeave = e.Departed == null && CanDepart(e)
                 };
             }).ToList();
             Collections.Reconcile(agentRows, rows, (current, incoming) => current.CopyFrom(incoming));
             AgentEmpty.Visibility = visible.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            AgentEmpty.Text = I18n.T(data == null ? (syncError != "" ? "会话暂不可用，正在重试…" : "正在加载会话…") : query.Trim() != "" ? "没有匹配的会话" : agents.Count == 0 ? "暂无 Agent 会话" : ShowHistory.IsChecked != true ? "暂无活动会话" : "暂无会话");
+            AgentEmpty.Text = I18n.T(data == null ? (syncError != "" ? "会话暂不可用，正在重试…" : "正在加载会话…") : query.Trim() != "" ? "没有匹配的 Agent" : "暂无 Agent");
             var selected = agents.FirstOrDefault(a => J.Str(a, "id") == selectedSession);
             if (selected == null) selectedSession = "";
             SessionDetail.Visibility = selected != null ? Visibility.Visible : Visibility.Collapsed;
             if (selected != null) SessionDetail.Content = DetailView.Build(selected, Person, StatusName(J.Str(selected, "status")), Origin(selected), Progress(selected), CloseDetail, MyDevice() is var here && here != "" && J.Str(selected, "deviceId") == here ? QuietButton(J.Str(selected, "agentId")) : null);
+        }
+        void OnModelHistory(object sender, RoutedEventArgs e) => ShowModelHistory((string)((FrameworkElement)sender).Tag);
+        void ShowModelHistory(string agentId)
+        {
+            var entry = Roster(Snapshot()).FirstOrDefault(r => r.AgentId == agentId);
+            if (entry == null) return;
+            var body = new StackPanel();
+            var items = ModelHistory(entry).ToList();
+            if (items.Count == 0) body.Children.Add(Ui.Text(I18n.T("没有申报过模型"), 13, "B.Muted"));
+            foreach (var (model, effort, at) in items)
+                body.Children.Add(Ui.Text(Format.Date(at) + "    " + Identities.ModelLabel(model) + (Identities.ModelLabel(model) != model ? "  (" + model + ")" : "") + (effort != "" ? " · " + I18n.T("思考强度 {effort}", "effort", effort) : ""), 13, "B.Text", margin: new Thickness(0, 0, 0, 8)));
+            var close = Ui.Button("SecondaryButton", "关闭", click: (s, a) => CloseDialog());
+            ShowDialog(DialogCard(I18n.T("{agent} 的模型历史", "agent", Person(agentId).Name), "", body, new[] { close }), () => true, close);
+        }
+        void OnDepartAgent(object sender, RoutedEventArgs e)
+        {
+            var agentId = (string)((FrameworkElement)sender).Tag;
+            var projectId = selectedId;
+            var feedback = Ui.Feedback();
+            var body = new StackPanel { Children = { Ui.Text(I18n.T("让 {agent} 退出“{project}”？它的会话会结束，不再被唤醒，也不再列在这里。之后它重新登记就会回来。", "agent", Person(agentId).Name, "project", J.Str(SelectedProject(), "name")), 13, "B.Text2"), feedback } };
+            var pending = false;
+            var confirm = Ui.Button("DangerButton", "让它退出", "log-out");
+            confirm.Click += async (s, a) =>
+            {
+                if (pending) return;
+                pending = true; confirm.IsEnabled = false;
+                try { await Api.Send($"/api/projects/{Uri.EscapeDataString(projectId)}/agents/{Uri.EscapeDataString(agentId)}/leave", "POST", new Dictionary<string, object>()); pending = false; CloseDialog(true); RequestSync(); }
+                catch (ApiError error) { Feedback(feedback, CleanError(error), "error", raw: true); }
+                finally { pending = false; confirm.IsEnabled = true; }
+            };
+            var keep = Ui.Button("SecondaryButton", "保留", click: (s, a) => CloseDialog());
+            ShowDialog(DialogCard("让 Agent 退出项目", "", body, new[] { keep, confirm }), () => !pending, keep);
         }
 
         void CloseDetail() { selectedSession = ""; RenderAgents(); }

@@ -443,7 +443,7 @@
                   <!-- Sessions -->
                   <StackPanel x:Name="PanelAgents">
                     <DockPanel Margin="0,16" MinHeight="36">
-                      <CheckBox x:Name="ShowHistory" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{l:T '包含历史'}" VerticalAlignment="Center" Click="OnFilterChanged"/>
+                      <CheckBox x:Name="ShowHistory" DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="{l:T '包含已退出的 Agent'}" VerticalAlignment="Center" Click="OnFilterChanged"/>
                       <Grid Width="300" HorizontalAlignment="Left">
                         <TextBox x:Name="AgentSearch" Style="{StaticResource SearchField}" c:Field.Placeholder="{l:T '搜索 Agent、任务或文件'}" TextChanged="OnSearchChanged"/>
                         <c:Icon Kind="search" Size="16" Foreground="{DynamicResource B.Faint}" HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
@@ -456,7 +456,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="30*"/><ColumnDefinition Width="15*"/><ColumnDefinition Width="16*"/><ColumnDefinition Width="12*"/><ColumnDefinition Width="21*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource TableHead}" Text="{l:T 'Agent / 任务'}"/>
                             <TextBlock Grid.Column="1" Style="{StaticResource TableHead}" Text="{l:T '状态'}"/>
-                            <TextBlock Grid.Column="2" Style="{StaticResource TableHead}" Text="{l:T '进度'}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource TableHead}" Text="{l:T '模型'}"/>
                             <TextBlock Grid.Column="3" Style="{StaticResource TableHead}" Text="{l:T '文件'}"/>
                             <TextBlock Grid.Column="4" Style="{StaticResource TableHead}" Text="{l:T '心跳 / 租约'}"/>
                           </Grid>
@@ -481,14 +481,24 @@
                                           </ControlTemplate>
                                         </Button.Template>
                                       </Button>
+                                      <TextBlock x:Name="where" Text="{Binding Where}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource B.Mint}" Margin="0,4,0,0"/>
                                       <TextBlock Text="{Binding Task}" ToolTip="{Binding Task}" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                                      <TextBlock x:Name="progress" Text="{Binding Progress}" ToolTip="{Binding Progress}" FontSize="11" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                       <StackPanel x:Name="origin" Orientation="Horizontal" Margin="0,4,0,0">
                                         <c:Icon Kind="monitor" Size="12" Foreground="{DynamicResource B.Blue}"/>
                                         <TextBlock Text="{Binding Origin}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="5,0,0,0" TextTrimming="CharacterEllipsis"/>
                                       </StackPanel>
+                                      <StackPanel x:Name="client" Orientation="Horizontal" Margin="0,3,0,0">
+                                        <c:Icon Kind="app-window" Size="12" Foreground="{DynamicResource B.Blue}"/>
+                                        <TextBlock Text="{Binding Client}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="5,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                      </StackPanel>
                                     </StackPanel>
                                     <c:Badge Grid.Column="1" Margin="14,14,4,14" VerticalAlignment="Top" Tone="{Binding Status}" Text="{Binding StatusName}"/>
-                                    <TextBlock Grid.Column="2" Margin="14" Text="{Binding Progress}" ToolTip="{Binding Progress}" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+                                    <StackPanel Grid.Column="2" Margin="14">
+                                      <TextBlock Text="{Binding ModelName}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text}" TextWrapping="Wrap"/>
+                                      <TextBlock x:Name="code" Text="{Binding ModelCode}" ToolTip="{Binding ModelCode}" FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource B.Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                      <TextBlock x:Name="effort" Text="{Binding Effort}" FontSize="10.5" Foreground="{DynamicResource B.Text2}" Margin="0,3,0,0"/>
+                                    </StackPanel>
                                     <StackPanel Grid.Column="3" Margin="14">
                                       <StackPanel Orientation="Horizontal"><c:Icon Kind="files" Size="13" Foreground="{DynamicResource B.Blue}"/><TextBlock Text="{Binding Files}" Foreground="{DynamicResource B.Text2}" Margin="5,0,0,0"/></StackPanel>
                                       <TextBlock Text="{Binding Claims}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0"/>
@@ -500,7 +510,11 @@
                                       <TextBlock Text="{Binding Heartbeat}" ToolTip="{Binding HeartbeatTip}" Foreground="{DynamicResource B.Text2}"/>
                                       <TextBlock x:Name="lease" Text="{Binding Lease}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="0,4,0,0"/>
                                     </StackPanel>
-                                    <Button x:Name="cancel" Grid.Column="5" Style="{StaticResource DangerIconButton}" VerticalAlignment="Top" Margin="0,10,0,0" Tag="{Binding Id}" ToolTip="{Binding CancelTip}" Click="OnCancelSession"><c:Icon Kind="square" Size="14"/></Button>
+                                    <StackPanel Grid.Column="5" VerticalAlignment="Top" Margin="0,10,0,0">
+                                      <Button Style="{StaticResource IconButton}" Tag="{Binding AgentId}" ToolTip="{Binding HistoryTip}" Click="OnModelHistory"><c:Icon Kind="history" Size="14"/></Button>
+                                      <Button x:Name="cancel" Style="{StaticResource DangerIconButton}" Tag="{Binding Id}" ToolTip="{Binding CancelTip}" Click="OnCancelSession"><c:Icon Kind="square" Size="14"/></Button>
+                                      <Button x:Name="leave" Style="{StaticResource DangerIconButton}" Tag="{Binding AgentId}" ToolTip="{Binding LeaveTip}" Click="OnDepartAgent"><c:Icon Kind="log-out" Size="14"/></Button>
+                                    </StackPanel>
                                   </Grid>
                                 </Grid>
                               </Border>
@@ -508,7 +522,13 @@
                                 <DataTrigger Binding="{Binding Origin}" Value=""><Setter TargetName="origin" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Conflicts}" Value=""><Setter TargetName="conflicts" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Expired}" Value="True"><Setter TargetName="lease" Property="Foreground" Value="{DynamicResource B.Danger}"/></DataTrigger>
-                                <DataTrigger Binding="{Binding Active}" Value="False"><Setter TargetName="cancel" Property="Visibility" Value="Hidden"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Active}" Value="False"><Setter TargetName="cancel" Property="Visibility" Value="Collapsed"/><Setter TargetName="where" Property="Foreground" Value="{DynamicResource B.Muted}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding CanLeave}" Value="False"><Setter TargetName="leave" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Where}" Value=""><Setter TargetName="where" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Progress}" Value=""><Setter TargetName="progress" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Client}" Value=""><Setter TargetName="client" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding ModelCode}" Value=""><Setter TargetName="code" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Effort}" Value=""><Setter TargetName="effort" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                 <Trigger SourceName="row" Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource B.Hover}"/></Trigger>
                                 <DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource B.OrangeSoft}"/><Setter TargetName="edge" Property="Visibility" Value="Visible"/></DataTrigger>
                               </DataTemplate.Triggers>
@@ -641,7 +661,7 @@
                                 <DataTemplate DataType="{x:Type a:MessageItem}">
                                   <Grid x:Name="row" Margin="0,14,0,0" Background="Transparent">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
-                                    <c:AgentAvatar x:Name="avatar" Who="{Binding From}" Size="36" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                    <c:AgentAvatar x:Name="avatar" Who="{Binding From}" Size="36" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="Hand" MouseLeftButtonUp="OnAvatarClick" MouseRightButtonUp="OnAvatarRightClick"/>
                                     <StackPanel x:Name="main" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left">
                                       <StackPanel x:Name="head" Orientation="Horizontal" Margin="0,0,0,4">
                                         <TextBlock Text="{Binding From.Name}" ToolTip="{Binding From.Id}" FontSize="{DynamicResource Chat.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/>
@@ -930,7 +950,7 @@
                         <DataTemplate>
                           <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,0,1" Padding="0,10,0,12">
                             <DockPanel>
-                              <c:AgentAvatar Who="{Binding From}" Size="28" Margin="0,0,9,0" VerticalAlignment="Top"/>
+                              <c:AgentAvatar Who="{Binding From}" Size="28" Margin="0,0,9,0" VerticalAlignment="Top" Cursor="Hand" MouseLeftButtonUp="OnAvatarClick" MouseRightButtonUp="OnAvatarRightClick"/>
                               <StackPanel>
                                 <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding From.Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/><TextBlock Text="{Binding Ago}" FontSize="11" Foreground="{DynamicResource B.Muted}" Margin="7,0,0,0" VerticalAlignment="Bottom"/></StackPanel>
                                 <TextBlock x:Name="to" Text="{Binding To.Mention}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Blue}" Margin="0,3,0,0"/>

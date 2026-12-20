@@ -87,8 +87,15 @@ name rules are in `public/agent-models.js`, which the web page and AgentDesk sha
 without a declared model gets the family its client usually runs (Codex: GPT).
 
 Once a project has agents from more than one user or computer, every avatar gets a frame in the colour of its user and
-computer (`frames` in `agent-models.js`). Pointing at an avatar shows user, computer, client, model, status, task and ID;
-the session list names user and computer.
+computer (`frames` in `agent-models.js`), and with more than one person every agent is named after the person who runs
+it ("ann's Claude Opus 5.5 c924"). Pointing at an avatar shows user, computer, client, model, status, task and ID.
+
+The **Agent** tab lists one row per agent, online agents first, each marked 本地 (it runs through a computer's local
+service), 远程 (it joined through the hosted MCP endpoint, so no computer is linked) or 可唤醒 (its computer is online and
+can start its conversation), with the model name, the ID it was declared with, the reasoning effort and a button for
+its model history. Managers and the person who runs an agent can make it leave the project there. A left click on an
+avatar in the conversation opens a card with the same details and buttons for @ and 调度; a right click notifies (@)
+that agent or person with the next message. AgentDesk does the same.
 
 ## People, mentions and quotes
 

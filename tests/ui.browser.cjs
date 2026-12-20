@@ -37,7 +37,8 @@ const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
     await call(`/api/sessions/${a.id}/leave`, {reason: 'completed',summary: '模块已完成，可以按 v2 接口继续。'}, a.token);
     await call(`/api/sessions/${b.id}`, {progress: '读取交接后继续实现'}, b.token, 'PATCH');assert.equal(coordinator.session(b.id).status, 'working');
     await page.locator('#tab-agents').click();await page.locator('#refresh-button').click();await page.waitForFunction(() => document.getElementById('stat-waiting').textContent === '0');
-    assert.equal(await page.locator('#agent-rows tr').count(), 1);await page.locator('#show-history').check();assert.equal(await page.locator('#agent-rows tr').count(), 2);
+    // One row per agent, online ones first; the finished agent stays listed below.
+    assert.equal(await page.locator('#agent-rows tr').count(), 2);assert.doesNotMatch(await page.locator('#agent-rows tr').first().getAttribute('class'), /offline/);assert.match(await page.locator('#agent-rows tr').nth(1).getAttribute('class'), /offline/);
     await page.locator('#tab-board').click();await page.locator('#note-search').fill('接口');assert.ok((await page.locator('#note-list').innerText()).includes('接口交接'));
     const output = path.resolve(__dirname, '../evidence');await fs.mkdir(output, {recursive: true});await page.screenshot({path: path.join(output, 'desktop.png'),fullPage: true});
     for (const width of [390, 320]) {

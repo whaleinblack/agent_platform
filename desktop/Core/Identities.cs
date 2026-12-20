@@ -129,6 +129,8 @@ namespace AgentDesk.Core
             if (tag != "" && (model != "" || kind != "other")) return client + " " + tag;
             return model == "" && (kind == "other" || id.IndexOf(kind, StringComparison.OrdinalIgnoreCase) >= 0) ? id : client + " " + id;
         }
+        // The client's name for people, or "" for an unknown client or a vendor mark.
+        public static string ClientName(string kind) => kind != "other" && Kinds.TryGetValue(kind, out var client) && !client.Vendor ? client.Name : "";
         static bool IsPerson(string id) => id == "owner" || id.StartsWith("user:", StringComparison.Ordinal);
 
         // Colours follow the order in which sessions of one client first appeared, so they stay put while new ones join.
@@ -198,11 +200,14 @@ namespace AgentDesk.Core
                 if (!origins.ContainsKey(id)) Own(link);
                 if (origins.TryGetValue(id, out var origin) && origin.device == J.Str(link, "deviceName") && !J.Bool(link, "online")) offline.Add(id);
             }
+            // With several people in a project an agent is named after the person who runs it: "ann's Claude Opus 5.5 c924".
+            var several = Math.Max(J.Objs(snapshot, "people").Count(), origins.Values.Select(o => o.user).Where(u => u != "").Distinct().Count()) > 1;
             foreach (var who in people.Values)
             {
                 var lines = new List<string>();
                 if (origins.TryGetValue(who.Id, out var origin))
                 {
+                    if (several && origin.user != "") who.Name = origin.user + "'s " + who.Name;
                     if (owners.Count > 1) who.Frame = Frames[owners.IndexOf(origin.key) % Frames.Length];
                     if (origin.user != "") lines.Add(I18n.T("用户：{name}", "name", origin.user));
                     if (origin.device != "") lines.Add(I18n.T("电脑：{name}", "name", origin.device) + (offline.Contains(who.Id) ? " · " + I18n.T("离线") : ""));
