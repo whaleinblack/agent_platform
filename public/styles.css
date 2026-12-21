@@ -1035,3 +1035,8 @@ a:is(.primary-button, .secondary-button) { text-decoration: none; }
   #panel-agents .section-toolbar .switch-label { margin-left: 0; margin-right: auto; }
   .agent-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.quota-balance { display: flex; align-items: baseline; gap: 8px; font-size: 12px; margin-top: 4px; }
+.quota-balance span { min-width: 62px; color: var(--text-2); }
+.quota-balance strong { font-size: 14px; }
+.quota-balance small { color: var(--muted); }

@@ -157,10 +157,14 @@ test('the local service reads usage only after the user turns it on, and reports
  const read=async()=>{reads++;return [{id:'claude',name:'Claude Code',plan:'max',account:'ann@example.test',checkedAt:new Date().toISOString(),windows:[{id:'5h',usedPercent:20}]}];};
  const service=await serveLocal(config,{quotaOptions:{read,firstMs:60_000},hubOptions:{deviceStore,fetchImpl:f.fetch,fetchMinutes:0,store:new CredentialStore(path.join(f.dir,'sessions'))}});f.cleanup.push(()=>service.close({release:true}));await until(()=>service.hub.connection.state==='online','service online');
  const local=(route,body)=>fetch('http://127.0.0.1:'+service.port+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}).then(r=>r.json());
- assert.deepEqual(await local('/quota'),{enabled:false,share:false,providers:[],checkedAt:null});assert.equal(reads,0,'nothing is read before the user turns it on');
+ assert.deepEqual(await local('/quota'),{enabled:false,share:false,providers:[],checkedAt:null,keys:{deepseek:false}});assert.equal(reads,0,'nothing is read before the user turns it on');
  const on=await local('/settings',{quota:{enabled:true,share:true}});assert.equal(on.enabled,true,JSON.stringify(on));assert.equal(on.providers[0].account,'ann@example.test');assert.equal(reads,1);
  assert.equal(JSON.parse(await readFile(config.file,'utf8')).quota.share,true);
  await until(()=>f.c.state.quotas?.[desk.device.id]?.share===true,'report on the platform');assert.equal(service.hub.status().quota.providers[0].id,'claude');
+ // A key typed by the user is kept on this computer and only reported as set.
+ assert.equal((await local('/quota/keys',{deepseek:'short'})).error,'Invalid key.');const keyed=await local('/quota/keys',{deepseek:'sk-test-12345678'});assert.equal(keyed.keys.deepseek,true);assert.doesNotMatch(JSON.stringify(keyed),/sk-test/);
+ assert.equal(JSON.parse(await readFile(path.join(data,'keys.json'),'utf8')).deepseek,'sk-test-12345678');assert.equal((await local('/quota/keys',{deepseek:null})).keys.deepseek,false);
+ await service.hub.client.request('POST','/api/device/quota',{share:true,providers:[{id:'deepseek',checkedAt:new Date().toISOString(),windows:[],balances:[{currency:'CNY',total:110.35}]},{id:'qwen',checkedAt:new Date().toISOString(),windows:[],totals:[{id:'today',requests:2,tokens:150}]}]},{token:await service.hub.deviceToken()});assert.deepEqual(f.c.state.quotas[desk.device.id].providers.map(p=>p.balances?.[0]?.total??p.totals?.[0]?.tokens),[110.35,150]);
  const off=await local('/settings',{quota:{enabled:false}});assert.deepEqual(off.providers,[]);await until(()=>f.c.state.quotas[desk.device.id].providers.length===0,'cleared report');
 });
 test('lost sessions stop the agent, then renew with the same claims and say so',async t=>{

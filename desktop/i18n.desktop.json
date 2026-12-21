@@ -786,5 +786,41 @@
   "管理接入与唤起": [
     "接続と起動の管理",
     "Manage connections and waking"
+  ],
+  "未填写 API Key：在下面填写后可查看余额": [
+    "API キー未設定：下で入力すると残高を表示します",
+    "No API key: enter one below to see the balance"
+  ],
+  "已填写（不会再显示）": [
+    "入力済み（再表示しません）",
+    "Set (never shown again)"
+  ],
+  "未填写": [
+    "未入力",
+    "Not set"
+  ],
+  "保存": [
+    "保存",
+    "Save"
+  ],
+  "正在保存…": [
+    "保存中…",
+    "Saving…"
+  ],
+  "已删除。": [
+    "削除しました。",
+    "Deleted."
+  ],
+  "DeepSeek API Key（只保存在这台电脑，用来查询余额）": [
+    "DeepSeek API キー（このコンピューターにのみ保存し、残高の確認に使います）",
+    "DeepSeek API key (kept on this computer only, used to check the balance)"
+  ],
+  "打开后，协调台每 5 分钟读取这台电脑上 Claude Code、Codex 的剩余额度，Qwen Code 的用量，以及用你填写的 Key 查询的 DeepSeek 余额。只读取，不会改动这些客户端的登录。": [
+    "オンにすると、5 分ごとにこのコンピューターの Claude Code と Codex の残り、Qwen Code の使用量、入力したキーで DeepSeek の残高を読み取ります。読み取るだけで、ログインは変更しません。",
+    "When on, AgentDesk reads every 5 minutes what is left on Claude Code and Codex, what Qwen Code used, and the DeepSeek balance for the key you entered. It only reads; it never changes their sign-in."
+  ],
+  "这台电脑上没有找到 Claude Code、Codex、DeepSeek 或 Qwen Code。": [
+    "このコンピューターに Claude Code、Codex、DeepSeek、Qwen Code が見つかりません。",
+    "No Claude Code, Codex, DeepSeek or Qwen Code was found on this computer."
   ]
 }

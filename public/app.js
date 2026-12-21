@@ -2233,7 +2233,14 @@
     $("devices-approve").disabled = devices.pending;
   }
   // Usage left on each computer's coding clients, as its local service last reported it.
-  const quotaErrors = {not_signed_in: "未登录", token_expired: "令牌已过期，打开该客户端后会自动续期", no_usage_yet: "还没有用量记录"};
+  const quotaErrors = {not_signed_in: "未登录", token_expired: "令牌已过期，打开该客户端后会自动续期", no_usage_yet: "还没有用量记录", no_key: "未填写 API Key：在 AgentDesk 的控制面板里填写后可查看余额", key_rejected: "API Key 无效或已停用", insufficient: "余额不足"};
+  const usagePeriods = {today: "今天", month: "本月"};
+  // A prepaid balance (DeepSeek) and plain usage counts (Qwen Code) for clients that publish no percentage.
+  function quotaExtras(provider) {
+    const balances = list(provider.balances).map(b => `<div class="quota-balance"><span>${escape(t("余额"))}</span><strong translate="no">${escape(b.currency === "CNY" ? "¥" : b.currency + " ")}${escape(b.total.toFixed(2))}</strong>${b.granted ? `<small>${escape(t("含赠送 {n}", {n: b.granted.toFixed(2)}))}</small>` : ""}</div>`);
+    const totals = list(provider.totals).map(u => `<div class="quota-balance"><span>${escape(t(usagePeriods[u.id] || u.id))}</span><strong>${escape(t("{n} 次请求", {n: u.requests ?? 0}))}</strong><small>${escape(t("{n} tokens", {n: new Intl.NumberFormat(document.documentElement.lang || "zh", {notation: "compact", maximumFractionDigits: 1}).format(u.tokens || 0)}))}</small></div>`);
+    return balances.concat(totals).join("");
+  }
   const providerNames = {claude: "Claude Code", codex: "Codex", gemini: "Gemini CLI", antigravity: "Antigravity", qwen: "Qwen Code", kimi: "Kimi", deepseek: "DeepSeek", grok: "Grok", copilot: "GitHub Copilot", cursor: "Cursor"};
   function quotaWindows(provider) {
     return list(provider.windows).map(w => {
@@ -2244,7 +2251,7 @@
   function paintQuota(rows) {
     const reported = rows.filter(device => list(device.quota?.providers).length);
     $("quota-empty").hidden = reported.length > 0;
-    reconcile($("quota-groups"), reported, () => element("section", "quota-device"), (node, device) => markup(node, `<h4>${icon("monitor")}<span>${escape(device.name)}</span><span class="badge">${escape(t(device.quota.share ? "已共享给 Agent" : "仅自己可见"))}</span><small>${escape(t("截至 {time}", {time: relative(device.quota.reportedAt)}))}</small></h4>${device.quota.providers.map(provider => `<div class="quota-provider"><div class="quota-head"><strong>${escape(providerNames[provider.id] || provider.id)}</strong>${provider.plan ? `<span class="effort-chip">${escape(provider.plan)}</span>` : ""}${provider.account ? `<small translate="no">${escape(provider.account)}</small>` : ""}</div>${provider.error ? `<p class="subtle-empty">${escape(t(quotaErrors[provider.error] || "暂时无法读取"))}</p>` : quotaWindows(provider)}</div>`).join("")}`));
+    reconcile($("quota-groups"), reported, () => element("section", "quota-device"), (node, device) => markup(node, `<h4>${icon("monitor")}<span>${escape(device.name)}</span><span class="badge">${escape(t(device.quota.share ? "已共享给 Agent" : "仅自己可见"))}</span><small>${escape(t("截至 {time}", {time: relative(device.quota.reportedAt)}))}</small></h4>${device.quota.providers.map(provider => `<div class="quota-provider"><div class="quota-head"><strong>${escape(providerNames[provider.id] || provider.id)}</strong>${provider.plan ? `<span class="effort-chip">${escape(provider.plan)}</span>` : ""}${provider.account ? `<small translate="no">${escape(provider.account)}</small>` : ""}</div>${provider.error ? `<p class="subtle-empty">${escape(t(quotaErrors[provider.error] || "暂时无法读取"))}</p>` : ""}${quotaWindows(provider)}${quotaExtras(provider)}</div>`).join("")}`));
   }
   async function devicesRequest(path, body, success, target) {
     if (devices.pending) return false;

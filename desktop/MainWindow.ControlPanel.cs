@@ -51,7 +51,13 @@ namespace AgentDesk
         }
 
         static readonly Dictionary<string, string> ProviderNames = new Dictionary<string, string> { ["claude"] = "Claude Code", ["codex"] = "Codex", ["gemini"] = "Gemini CLI", ["antigravity"] = "Antigravity", ["qwen"] = "Qwen Code", ["kimi"] = "Kimi", ["deepseek"] = "DeepSeek", ["grok"] = "Grok", ["copilot"] = "GitHub Copilot", ["cursor"] = "Cursor" };
-        static string QuotaError(string code) => I18n.T(code == "not_signed_in" ? "未登录" : code == "token_expired" ? "令牌已过期，打开该客户端后会自动续期" : code == "no_usage_yet" ? "还没有用量记录" : "暂时无法读取");
+        static string QuotaError(string code) => I18n.T(code == "not_signed_in" ? "未登录" : code == "token_expired" ? "令牌已过期，打开该客户端后会自动续期" : code == "no_usage_yet" ? "还没有用量记录" : code == "no_key" ? "未填写 API Key：在下面填写后可查看余额" : code == "key_rejected" ? "API Key 无效或已停用" : code == "insufficient" ? "余额不足" : "暂时无法读取");
+        static string Money(Dictionary<string, object> b) => (J.Str(b, "currency") == "CNY" ? "¥" : J.Str(b, "currency") + " ") + (J.Num(b, "total") ?? 0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        // 2602万 in Chinese and Japanese, 26M in English.
+        static string Tokens(double tokens) => I18n.Language == "en"
+            ? (tokens >= 1e6 ? (tokens / 1e6).ToString("0.#") + "M" : tokens >= 1e3 ? (tokens / 1e3).ToString("0.#") + "k" : tokens.ToString("0"))
+            : (tokens >= 1e8 ? (tokens / 1e8).ToString("0.#") + (I18n.Language == "ja" ? "億" : "亿") : tokens >= 1e4 ? (tokens / 1e4).ToString("0.#") + "万" : tokens.ToString("0"));
+        static string UsageLine(Dictionary<string, object> u) => I18n.T(J.Str(u, "id") == "today" ? "今天" : J.Str(u, "id") == "month" ? "本月" : J.Str(u, "id")) + "  " + I18n.T("{n} 次请求", "n", (int)(J.Num(u, "requests") ?? 0)) + " · " + I18n.T("{n} tokens", "n", Tokens(J.Num(u, "tokens") ?? 0));
 
         // One client's usage: a bar per window with what is left and when it resets.
         static FrameworkElement QuotaView(Dictionary<string, object> provider)
@@ -62,7 +68,11 @@ namespace AgentDesk
             if (J.Str(provider, "plan") != "") head.Children.Add(QuotaChip(J.Str(provider, "plan")));
             if (J.Str(provider, "account") != "") head.Children.Add(Ui.Text(J.Str(provider, "account"), 11, "B.Muted", margin: new Thickness(8, 1, 0, 0)));
             panel.Children.Add(head);
-            if (J.Str(provider, "error") != "") { panel.Children.Add(Ui.Text(QuotaError(J.Str(provider, "error")), 12, "B.Muted", margin: new Thickness(0, 4, 0, 0))); return panel; }
+            if (J.Str(provider, "error") != "") panel.Children.Add(Ui.Text(QuotaError(J.Str(provider, "error")), 12, "B.Muted", margin: new Thickness(0, 4, 0, 0)));
+            // A prepaid balance (DeepSeek) and plain usage counts (Qwen Code) for clients that publish no percentage.
+            foreach (var balance in J.Objs(provider, "balances"))
+                panel.Children.Add(Ui.Text(I18n.T("余额") + "  " + Money(balance) + ((J.Num(balance, "granted") ?? 0) > 0 ? "  (" + I18n.T("含赠送 {n}", "n", (J.Num(balance, "granted") ?? 0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) + ")" : ""), 13, "B.Text", FontWeights.SemiBold, new Thickness(0, 5, 0, 0)));
+            foreach (var usage in J.Objs(provider, "totals")) panel.Children.Add(Ui.Text(UsageLine(usage), 12, "B.Text2", margin: new Thickness(0, 4, 0, 0)));
             foreach (var window in J.Objs(provider, "windows"))
             {
                 var used = J.Num(window, "usedPercent") ?? 0;
@@ -100,8 +110,9 @@ namespace AgentDesk
             return chip;
         }
         // A line for a computer in the list: what is left on each client it reported.
-        static string QuotaSummary(Dictionary<string, object> quota) => string.Join("  ·  ", J.Objs(quota, "providers").Where(p => J.Objs(p, "windows").Any()).Select(p =>
-            (ProviderNames.TryGetValue(J.Str(p, "id"), out var name) ? name : J.Str(p, "id")) + " " + string.Join(" ", J.Objs(p, "windows").Select(w => J.Str(w, "id") + " " + I18n.T("剩 {n}%", "n", Math.Max(0, (int)Math.Round(100 - (J.Num(w, "usedPercent") ?? 0))))))));
+        static string QuotaSummary(Dictionary<string, object> quota) => string.Join("  ·  ", J.Objs(quota, "providers").Where(p => J.Objs(p, "windows").Any() || J.Objs(p, "balances").Any() || J.Objs(p, "totals").Any()).Select(p =>
+            (ProviderNames.TryGetValue(J.Str(p, "id"), out var name) ? name : J.Str(p, "id")) + " " + string.Join(" ", J.Objs(p, "windows").Select(w => J.Str(w, "id") + " " + I18n.T("剩 {n}%", "n", Math.Max(0, (int)Math.Round(100 - (J.Num(w, "usedPercent") ?? 0)))))
+                .Concat(J.Objs(p, "balances").Select(Money)).Concat(J.Objs(p, "totals").Where(u => J.Str(u, "id") == "today").Select(UsageLine)))));
 
         FrameworkElement AccountSection()
         {
@@ -140,14 +151,27 @@ namespace AgentDesk
             var feedback = Ui.Feedback();
             var refresh = Ui.Button("SecondaryButton", "立即刷新", "refresh-cw", compact: true);
             refresh.IsEnabled = running && J.Bool(state, "enabled");
+            // DeepSeek has no local sign-in to read: its balance needs an API key the user enters here, kept on this computer only.
+            var keySet = false;
+            var keyBox = new PasswordBox { Width = 260, IsEnabled = running };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(keyBox, "DeepSeekKey");
+            keyBox.SetResourceReference(StyleProperty, "PasswordField");
+            var keyState = Ui.Text("", 11, "B.Muted", margin: new Thickness(8, 0, 8, 0));
+            keyState.VerticalAlignment = VerticalAlignment.Center;
+            var saveKey = Ui.Button("SecondaryButton", "保存", compact: true);
+            var forget = Ui.Button("SecondaryButton", "删除", compact: true);
+            forget.Margin = new Thickness(6, 0, 0, 0);
             void Paint(Dictionary<string, object> current)
             {
                 list.Children.Clear();
                 var providers = J.Objs(current, "providers").ToList();
-                if (!J.Bool(current, "enabled")) list.Children.Add(Ui.Text(I18n.T("打开后，协调台每 5 分钟读取这台电脑上 Claude Code 和 Codex 已登录账号的剩余用量。只读取，不会改动这些客户端的登录。"), 12, "B.Muted"));
-                else if (providers.Count == 0) list.Children.Add(Ui.Text(I18n.T("这台电脑上没有找到 Claude Code 或 Codex。"), 12, "B.Muted"));
+                if (!J.Bool(current, "enabled")) list.Children.Add(Ui.Text(I18n.T("打开后，协调台每 5 分钟读取这台电脑上 Claude Code、Codex 的剩余额度，Qwen Code 的用量，以及用你填写的 Key 查询的 DeepSeek 余额。只读取，不会改动这些客户端的登录。"), 12, "B.Muted"));
+                else if (providers.Count == 0) list.Children.Add(Ui.Text(I18n.T("这台电脑上没有找到 Claude Code、Codex、DeepSeek 或 Qwen Code。"), 12, "B.Muted"));
                 foreach (var provider in providers) list.Children.Add(Box(QuotaView(provider)));
                 share.IsEnabled = refresh.IsEnabled = running && J.Bool(current, "enabled");
+                keySet = J.Bool(J.Obj(current, "keys"), "deepseek");
+                keyState.Text = I18n.T(keySet ? "已填写（不会再显示）" : "未填写");
+                forget.Visibility = keySet ? Visibility.Visible : Visibility.Collapsed;
             }
             async Task Save(Dictionary<string, object> change)
             {
@@ -157,6 +181,16 @@ namespace AgentDesk
                 catch (ApiError error) { Feedback(feedback, CleanError(error), "error", raw: true); }
                 finally { enabled.IsEnabled = running; }
             }
+            async Task SaveKey(string value)
+            {
+                saveKey.IsEnabled = forget.IsEnabled = false;
+                Feedback(feedback, "正在保存…");
+                try { var result = await bridge.Send("/quota/keys", new Dictionary<string, object> { ["deepseek"] = value }); keyBox.Clear(); Paint(result); Feedback(feedback, value == null ? "已删除。" : "已保存。", "success"); }
+                catch (ApiError error) { Feedback(feedback, CleanError(error), "error", raw: true); }
+                finally { saveKey.IsEnabled = forget.IsEnabled = running; }
+            }
+            saveKey.Click += async (s, e) => { if (keyBox.Password.Trim() != "") await SaveKey(keyBox.Password.Trim()); };
+            forget.Click += async (s, e) => await SaveKey(null);
             enabled.Click += async (s, e) => await Save(new Dictionary<string, object> { ["enabled"] = enabled.IsChecked == true });
             share.Click += async (s, e) => await Save(new Dictionary<string, object> { ["share"] = share.IsChecked == true });
             refresh.Click += async (s, e) => await Save(null);
@@ -167,6 +201,9 @@ namespace AgentDesk
             refresh.HorizontalAlignment = HorizontalAlignment.Left;
             refresh.Margin = new Thickness(0, 4, 0, 0);
             panel.Children.Add(refresh);
+            var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { keyBox, keyState, saveKey, forget } };
+            panel.Children.Add(Ui.Text(I18n.T("DeepSeek API Key（只保存在这台电脑，用来查询余额）"), 12, "B.Text2", margin: new Thickness(0, 12, 0, 0)));
+            panel.Children.Add(keyRow);
             panel.Children.Add(feedback);
             Paint(state ?? new Dictionary<string, object>());
             return panel;

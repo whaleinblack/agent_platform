@@ -41,11 +41,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
   await page.locator(`[data-device-save="${paired.device.id}"]`).click();await page.waitForFunction(()=>document.getElementById('devices-feedback').textContent==='名称已保存。');
   assert.equal(c.state.devices.find(d=>d.id===paired.device.id).name,'Studio laptop');await shot('devices-dark');await page.locator('[data-action="close-devices"]').first().click();
   // The control panel opens from the account picture at the top left and shows the usage each computer reported.
-  await ok('/api/device/quota',{method:'POST',token:paired.token,body:{share:false,providers:[{id:'claude',plan:'max',account:'preview@example.test',checkedAt:new Date().toISOString(),windows:[{id:'5h',usedPercent:92,resetsAt:new Date(Date.now()+3600e3).toISOString()},{id:'7d',usedPercent:40}]},{id:'codex',error:'token_expired',windows:[]}]}});
+  await ok('/api/device/quota',{method:'POST',token:paired.token,body:{share:false,providers:[{id:'claude',plan:'max',account:'preview@example.test',checkedAt:new Date().toISOString(),windows:[{id:'5h',usedPercent:92,resetsAt:new Date(Date.now()+3600e3).toISOString()},{id:'7d',usedPercent:40}]},{id:'codex',error:'token_expired',windows:[]},{id:'deepseek',windows:[],balances:[{currency:'CNY',total:110.35,granted:10}]},{id:'qwen',plan:'subscription',windows:[],totals:[{id:'today',requests:2,tokens:150},{id:'month',requests:233,tokens:26022432}]}]}});
   assert.equal(await page.locator('#brand-button strong').innerText(),'控制面板');assert.equal(await page.locator('#brand-user').innerText(),'preview');
   await page.locator('#brand-button').click();await page.locator('#devices-dialog[open] .quota-device').waitFor();
   assert.equal(await page.locator('#panel-name').innerText(),'preview');
   assert.match(await page.locator('#quota-groups').innerText(),/Studio laptop[\s\S]*仅自己可见[\s\S]*Claude Code[\s\S]*max[\s\S]*preview@example\.test[\s\S]*5h[\s\S]*剩 8%[\s\S]*7d[\s\S]*剩 60%[\s\S]*Codex[\s\S]*令牌已过期/);
+  assert.match(await page.locator('#quota-groups').innerText(),/DeepSeek[\s\S]*余额[\s\S]*¥110\.35[\s\S]*含赠送 10\.00[\s\S]*Qwen Code[\s\S]*今天[\s\S]*2 次请求[\s\S]*本月[\s\S]*233 次请求/);
   assert.equal(await page.locator('.quota-window.low').count(),1);await shot('control-panel');await page.locator('[data-action="close-devices"]').first().click();
 
   // An agent on the paired computer joins directly (no per-session credential) and shows where it comes from.

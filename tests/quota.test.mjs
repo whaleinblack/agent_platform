@@ -35,3 +35,20 @@ test('Codex limits come from its newest session log, and clients that are not in
   assert.deepEqual(codex.windows, [{id: '5h', usedPercent: 42.5, resetsAt: '2026-12-20T12:00:00.000Z'}, {id: '7d', usedPercent: 55, resetsAt: new Date(1798000000 * 1000).toISOString()}]);
   assert.doesNotMatch(JSON.stringify(codex), /secret/);assert.equal(codexLimits('not json\n'), null);
 });
+
+test('DeepSeek reports its balance for a key the user entered, and Qwen Code what it used', async t => {
+  const dir = await home(t);await mkdir(path.join(dir, '.dsh'));await mkdir(path.join(dir, '.qwen', 'usage'), {recursive: true});
+  const now = () => new Date(2026, 11, 21, 9, 0).getTime();
+  assert.equal((await readQuotas({providers: ['deepseek'], env: {}, home: dir, now}))[0].error, 'no_key', 'installed without a key');
+  const calls = [];
+  const fetchImpl = async (url, options) => {calls.push([url, options.headers.Authorization]);return new Response(JSON.stringify({is_available: true, balance_infos: [{currency: 'CNY', total_balance: '110.35', granted_balance: '10.00', topped_up_balance: '100.35'}]}));};
+  const [deep] = await readQuotas({providers: ['deepseek'], env: {}, home: dir, now, fetchImpl, keys: {deepseek: 'sk-test-key'}});
+  assert.deepEqual(calls, [['https://api.deepseek.com/user/balance', 'Bearer sk-test-key']]);
+  assert.deepEqual(deep.balances, [{currency: 'CNY', total: 110.35, granted: 10, toppedUp: 100.35}]);assert.doesNotMatch(JSON.stringify(deep), /sk-test-key/);
+  const rejected = await readQuotas({providers: ['deepseek'], env: {}, home: dir, now, keys: {deepseek: 'sk-bad'}, fetchImpl: async () => new Response('{}', {status: 401})});assert.equal(rejected[0].error, 'key_rejected');
+  await writeFile(path.join(dir, '.qwen', 'settings.json'), JSON.stringify({security: {auth: {selectedType: 'qwen-subscription'}}}));
+  const row = (date, tokens) => JSON.stringify({localDate: date, totalTokens: tokens});
+  await writeFile(path.join(dir, '.qwen', 'usage', 'token-usage-2026-12.jsonl'), [row('2026-12-20', 500), row('2026-12-21', 100), row('2026-12-21', 50), 'broken'].join('\n'));
+  const [qwen] = await readQuotas({providers: ['qwen'], env: {}, home: dir, now});
+  assert.equal(qwen.plan, 'subscription');assert.deepEqual(qwen.totals, [{id: 'today', requests: 2, tokens: 150}, {id: 'month', requests: 3, tokens: 650}]);
+});

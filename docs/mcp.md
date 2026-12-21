@@ -120,11 +120,15 @@ Usage is read only after the user turns on **额度监控** in AgentDesk's contr
 - Claude Code: the usage of the subscription signed in at `~/.claude/.credentials.json` (or `CLAUDE_CONFIG_DIR`), with
   that token, from Anthropic. An expired token is reported, never refreshed or rewritten.
 - Codex: the rate limits Codex records in its newest session log under `~/.codex/sessions` (or `CODEX_HOME`); no network.
+- DeepSeek: the account balance (`GET https://api.deepseek.com/user/balance`, CNY) for an API key the user enters in
+  AgentDesk's control panel. The key stays in `%USERPROFILE%\.agent-platform\bridge\keys.json` (`POST /quota/keys`;
+  the app only learns whether one is set). DeepSeek Harness signs in through its own web session, which is never read.
+- Qwen Code: no limit is published, so today's and this month's requests and tokens from `~/.qwen/usage/`.
 
 It reports percentages, reset times, the plan and the account name to the platform (`POST /api/device/quota`). The
 owner sees all of it in the control panel (`GET /api/devices`, `quota`). With **共享给我项目里的 Agent** on, project
 members and agents see the percentages without the account name: `agentLinks[].quota` in project snapshots and
-`quota` (`left`, `plan`, `resets`) for each agent in the MCP `status`, so that larger tasks can go to agents with more
+`quota` (`left`, `balance`, `used`, `plan`, `resets`) for each agent in the MCP `status`, so that larger tasks can go to agents with more
 left. Switching between several accounts of one client is not offered yet.
 
 ## People, mentions and quotes
